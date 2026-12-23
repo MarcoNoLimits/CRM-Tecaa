@@ -323,3 +323,101 @@ export type ActivityWithRelations = Activity & {
 export type TaskWithAssignee = Task & {
   profiles: Pick<Profile, 'id' | 'full_name' | 'avatar_url'> | null;
 };
+
+// ─── Shop (supabase/migrations/0005_shop.sql) ────────────────────────────────
+
+export const PAYMENT_METHODS = ['cash', 'orange_money', 'moov_money', 'wave', 'card', 'transfer'] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+export interface Org {
+  id: string;
+  name: string;
+  currency: string;
+  phone: string | null;
+  address: string | null;
+  tax_id: string | null;
+  tax_rate: number;
+  receipt_note: string | null;
+}
+
+export interface Product {
+  id: string;
+  name: string;
+  category: string | null;
+  barcode: string | null;
+  price: number;
+  cost: number;
+  stock: number;
+  low_stock: number;
+  created_at: string;
+  updated_at: string;
+}
+export type ProductInput = Pick<Product, 'name' | 'category' | 'barcode' | 'price' | 'cost' | 'low_stock'>;
+
+export const DOCUMENT_TYPES = ['quote', 'proforma', 'invoice', 'delivery_note', 'credit_note'] as const;
+export type DocumentType = (typeof DOCUMENT_TYPES)[number];
+
+export interface DocumentItem {
+  id: string;
+  document_id: string;
+  position: number;
+  product_id: string | null;
+  name: string;
+  quantity: number;
+  unit_price: number;
+  unit_cost: number;
+}
+
+export interface Payment {
+  id: string;
+  document_id: string;
+  method: PaymentMethod;
+  amount: number;
+  created_at: string;
+}
+
+/** Quote, proforma, invoice, delivery note or credit note. A till sale is a paid invoice. */
+export interface ShopDocument {
+  id: string;
+  type: DocumentType;
+  year: number;
+  number: number;
+  source_id: string | null;
+  deal_id: string | null;
+  contact_id: string | null;
+  company_id: string | null;
+  customer_name: string | null;
+  due_date: string | null;
+  notes: string | null;
+  discount: number;
+  /** Prices include tax; this is the rate to show on the document. */
+  tax_rate: number;
+  total: number;
+  paid: number;
+  owed: number;
+  status: 'issued' | 'invoiced' | 'cancelled';
+  created_at: string;
+}
+
+export type DocumentWithDetails = ShopDocument & {
+  contacts: Pick<Contact, 'id' | 'phone' | 'email'> | null;
+  document_items: DocumentItem[];
+  payments: Payment[];
+};
+
+export interface StockMovement {
+  id: string;
+  product_id: string;
+  document_id: string | null;
+  change: number;
+  reason: 'sale' | 'refund' | 'restock' | 'correction';
+  created_at: string;
+}
+
+export interface ShopSummary {
+  days: Array<{ day: string; total: number; sales: number; profit: number }>;
+  owed: number;
+  unpaid: number;
+  low_stock: number;
+  top: Array<{ name: string; quantity: number; total: number }>;
+}

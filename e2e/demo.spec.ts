@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
+const PATHS: Record<string, string> = { Customers: 'contacts' };
 const open = async (page: Page, name: string) => {
-  await page.goto(`/${name.toLowerCase()}`);
+  await page.goto(`/${PATHS[name] ?? name.toLowerCase()}`);
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
 };
 
@@ -20,15 +21,15 @@ test.describe('Demo', () => {
     expect((page as Page & { problems?: string[] }).problems).toEqual([]);
   });
 
-  test('creates, edits and deletes a contact', async ({ page }) => {
-    await open(page, 'Contacts');
-    await expect(page.getByText('240 contacts')).toBeVisible();
-    await page.getByRole('button', { name: 'New Contact' }).click();
+  test('creates, edits and deletes a customer', async ({ page }) => {
+    await open(page, 'Customers');
+    await expect(page.getByText('240 customers')).toBeVisible();
+    await page.getByRole('button', { name: 'New Customer' }).click();
     await page.getByPlaceholder('Sarah', { exact: true }).fill('Zuleica');
     await page.getByPlaceholder('Connor').fill('Teste');
-    await page.getByRole('button', { name: 'Create Contact' }).click();
-    await expect(page.getByText('241 contacts')).toBeVisible();
-    await page.getByPlaceholder('Search contacts…').fill('Zuleica');
+    await page.getByRole('button', { name: 'Create Customer' }).click();
+    await expect(page.getByText('241 customers')).toBeVisible();
+    await page.getByPlaceholder('Search customers…').fill('Zuleica');
     await page.getByText('Zuleica Teste').click();
     await page.getByRole('button', { name: 'Edit' }).click();
     await page.getByPlaceholder('Connor').fill('Changed');
@@ -38,17 +39,17 @@ test.describe('Demo', () => {
     await expect(page.getByRole('heading', { name: 'Zuleica Changed' })).toBeVisible();
     await page.getByRole('button', { name: 'Delete' }).click();
     await page.getByRole('button', { name: 'Click again to delete' }).click();
-    await expect(page.getByText('240 contacts')).toBeVisible();
+    await expect(page.getByText('240 customers')).toBeVisible();
   });
 
-  test('bulk-deletes selected contacts', async ({ page }) => {
-    await open(page, 'Contacts');
+  test('bulk-deletes selected customers', async ({ page }) => {
+    await open(page, 'Customers');
     await page.getByRole('checkbox').nth(1).check();
     await page.getByRole('checkbox').nth(2).check();
     await expect(page.getByText('2 selected')).toBeVisible();
     await page.getByRole('button', { name: 'Delete' }).click();
     await page.getByRole('button', { name: 'Click again to delete' }).click();
-    await expect(page.getByText('238 contacts')).toBeVisible();
+    await expect(page.getByText('238 customers')).toBeVisible();
   });
 
   test('edits and deletes a company', async ({ page }) => {
@@ -63,13 +64,14 @@ test.describe('Demo', () => {
     await expect(page.getByText('47 companies')).toBeVisible();
   });
 
-  test('drags a deal to an empty stage and closes it by dropping on won', async ({ page }) => {
+  test('drags a lead to an empty stage and closes it by dropping on won', async ({ page }) => {
     await page.setViewportSize({ width: 2600, height: 1000 });
     await page.goto('/settings');
+    await page.getByRole('tab', { name: 'Pipeline' }).click();
     await page.getByPlaceholder('Stage name…').fill('Empty stage');
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Move Empty stage up' }).click();
-    await page.getByRole('link', { name: 'Pipeline' }).click();
+    await page.getByRole('link', { name: 'Leads' }).click();
     const column = (name: string) => page.getByTestId(`stage-${name}`);
     const drag = async (from: string, to: string) => {
       const card = column(from).getByRole('button').first();
@@ -82,20 +84,20 @@ test.describe('Demo', () => {
       await page.mouse.up();
       await page.waitForTimeout(300);
     };
-    await expect(column('Empty stage').getByText('No deals')).toBeVisible();
-    await drag('Lead', 'Empty stage');
+    await expect(column('Empty stage').getByText('No leads')).toBeVisible();
+    await drag('New', 'Empty stage');
     await expect(column('Empty stage').getByRole('button')).toHaveCount(1);
-    await expect(column('Lead').getByRole('button')).toHaveCount(25);
-    await drag('Empty stage', 'Closed Won');
-    await expect(column('Closed Won').getByRole('button')).toHaveCount(25);
-    await column('Closed Won').getByRole('button').first().scrollIntoViewIfNeeded();
-    await drag('Qualified', 'Empty stage');
+    await expect(column('New').getByRole('button')).toHaveCount(25);
+    await drag('Empty stage', 'Won');
+    await expect(column('Won').getByRole('button')).toHaveCount(25);
+    await column('Won').getByRole('button').first().scrollIntoViewIfNeeded();
+    await drag('Interested', 'Empty stage');
     await page.getByRole('link', { name: 'Dashboard' }).click();
     // 86 open deals at the start, one of them now won.
-    await expect(page.getByRole('button', { name: /Active Deals\s*85/ })).toBeVisible();
-    await page.getByRole('link', { name: 'Pipeline' }).click();
+    await expect(page.getByRole('button', { name: /^85 open/ })).toBeVisible();
+    await page.getByRole('link', { name: 'Leads' }).click();
     await column('Empty stage').getByRole('button').click();
-    await expect(page.getByRole('heading', { name: 'Edit Deal' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Edit Lead' })).toBeVisible();
     await page.getByRole('button', { name: 'Cancel' }).click();
   });
 
@@ -108,7 +110,7 @@ test.describe('Demo', () => {
     await page.getByRole('button', { name: 'Click again to delete' }).click();
     await expect(page.getByText('139 tasks')).toBeVisible();
     await page.getByRole('button', { name: 'Board view' }).click();
-    await expect(page.getByText('In Progress')).toBeVisible();
+    await expect(page.getByText('In progress', { exact: true }).first()).toBeVisible();
 
     await open(page, 'Activities');
     await expect(page.getByText('420 activities')).toBeVisible();
@@ -119,14 +121,14 @@ test.describe('Demo', () => {
     await expect(page.getByText('419 activities')).toBeVisible();
   });
 
-  test('finds a deal with the command palette, resets and leaves', async ({ page }) => {
+  test('finds a lead with the command palette, resets and leaves', async ({ page }) => {
     await page.keyboard.press('Control+k');
-    await page.getByPlaceholder(/Search contacts, companies/).fill('website redesign');
-    await page.getByRole('dialog').getByText(/Website redesign for/).first().click();
-    await expect(page.getByRole('heading', { name: 'Edit Deal' })).toBeVisible();
+    await page.getByPlaceholder(/Search customers, companies/).fill('solar kit');
+    await page.getByRole('dialog').getByText(/Solar kit for/).first().click();
+    await expect(page.getByRole('heading', { name: 'Edit Lead' })).toBeVisible();
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Start over' }).click();
-    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+    await expect(page.getByText('Sold today')).toBeVisible();
     await page.getByRole('button', { name: 'Leave demo' }).click();
     await expect(page).toHaveURL(/login/);
   });

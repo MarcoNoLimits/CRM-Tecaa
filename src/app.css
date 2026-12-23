@@ -82,3 +82,34 @@
     display: none;
   }
 }
+
+/* Printing prints only the receipt, sized by the printer's own paper (58 or 80 mm rolls, or A4). */
+@media print {
+  @page {
+    margin: 4mm;
+  }
+
+  body * {
+    visibility: hidden;
+    overflow: visible !important;
+  }
+
+  [role='dialog'] {
+    position: static !important;
+  }
+
+  .receipt,
+  .receipt * {
+    visibility: visible;
+    color: #000;
+  }
+
+  .receipt {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    max-width: 80mm;
+    padding: 0;
+    background: none;
+  }
+}

@@ -7,8 +7,11 @@ import { Skeleton } from '../../components/ui';
 import { ConfirmButton } from '../../components/ui/confirm-button';
 import { useDeleteContact } from '../../hooks/use-contacts';
 import { useUIStore } from '../../stores/ui-store';
-import { format } from 'date-fns';
 import type { ContactWithCompany, ActivityWithRelations, DealWithRelations, TaskWithAssignee } from '../../types/schema';
+import { t } from '../../lib/i18n';
+import { format } from '../../lib/format';
+import { money } from '../../lib/format';
+import { CustomerPurchases } from '../../components/shop/customer-purchases';
 
 const STATUS_STYLES: Record<string, string> = {
   active: 'bg-success/10 text-success',
@@ -102,7 +105,7 @@ export default function ContactDetail() {
 
   if (!contact) {
     return (
-      <div className="p-6 text-text-tertiary">Contact not found.</div>
+      <div className="p-6 text-text-tertiary">{t('Customer not found.')}</div>
     );
   }
 
@@ -115,7 +118,7 @@ export default function ContactDetail() {
           className="flex items-center gap-1 text-text-tertiary hover:text-text-primary transition-colors text-sm"
         >
           <ChevronLeft size={16} />
-          Contacts
+          {t('Customers')}
         </button>
         <span className="text-text-quaternary">/</span>
         <span className="text-sm text-text-primary font-[510]">
@@ -140,14 +143,14 @@ export default function ContactDetail() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className={`inline-flex items-center px-2.5 py-1 rounded-radius-full text-xs font-[510] ${STATUS_STYLES[contact.status]}`}>
-            {contact.status.charAt(0).toUpperCase() + contact.status.slice(1)}
+            {t(contact.status)}
           </span>
           <button
             type="button"
             onClick={() => openDrawer('contact', contact.id)}
             className="px-3 py-1.5 text-sm font-[510] text-text-secondary border border-border-default rounded-radius-md hover:bg-bg-hover transition-colors"
           >
-            Edit
+            {t('Edit')}
           </button>
           <ConfirmButton
             onConfirm={() => deleteContact.mutate(contact.id, { onSuccess: () => navigate('/contacts') })}
@@ -161,7 +164,7 @@ export default function ContactDetail() {
         <div className="lg:col-span-3 space-y-5">
           {/* Contact card */}
           <div className="bg-bg-panel border border-border-default rounded-radius-lg p-5 space-y-4">
-            <h2 className="text-sm font-[590] text-text-primary">Contact Information</h2>
+            <h2 className="text-sm font-[590] text-text-primary">{t('Customer Information')}</h2>
             <div className="space-y-3">
               {contact.email && (
                 <div className="flex items-center gap-3">
@@ -184,15 +187,17 @@ export default function ContactDetail() {
               <div className="flex items-center gap-3">
                 <Calendar size={15} className="text-text-quaternary shrink-0" />
                 <span className="text-sm text-text-tertiary">
-                  Added {format(new Date(contact.created_at), 'MMMM d, yyyy')}
+                  {t('Added')}{' '}{format(new Date(contact.created_at), 'MMMM d, yyyy')}
                 </span>
               </div>
             </div>
           </div>
 
+          <CustomerPurchases contact={contact} />
+
           {/* Activity timeline */}
           <div className="bg-bg-panel border border-border-default rounded-radius-lg p-5">
-            <h2 className="text-sm font-[590] text-text-primary mb-4">Activity Timeline</h2>
+            <h2 className="text-sm font-[590] text-text-primary mb-4">{t('Activity Timeline')}</h2>
             {activities && activities.length > 0 ? (
               <div className="space-y-3">
                 {activities.map((activity) => (
@@ -206,12 +211,12 @@ export default function ContactDetail() {
                         {format(new Date(activity.created_at), 'MMM d, yyyy')}
                       </p>
                     </div>
-                    <span className="text-xs text-text-quaternary capitalize shrink-0">{activity.type}</span>
+                    <span className="text-xs text-text-quaternary shrink-0">{t(activity.type)}</span>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-text-quaternary">No activities logged yet.</p>
+              <p className="text-sm text-text-quaternary">{t('No activities logged yet.')}</p>
             )}
           </div>
         </div>
@@ -221,7 +226,7 @@ export default function ContactDetail() {
           {/* Deals */}
           <div className="bg-bg-panel border border-border-default rounded-radius-lg p-5">
             <h2 className="text-sm font-[590] text-text-primary mb-3">
-              Deals ({deals?.length ?? 0})
+              {t('Leads (')}{deals?.length ?? 0})
             </h2>
             {deals && deals.length > 0 ? (
               <div className="space-y-2">
@@ -235,21 +240,21 @@ export default function ContactDetail() {
                     <span className="text-sm text-text-secondary truncate">{deal.title}</span>
                     {deal.value != null && (
                       <span className="text-sm font-[510] text-text-primary ml-2 shrink-0">
-                        ${deal.value.toLocaleString()}
+                        {money(deal.value)}
                       </span>
                     )}
                   </button>
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-text-quaternary">No deals linked.</p>
+              <p className="text-sm text-text-quaternary">{t('No leads linked.')}</p>
             )}
           </div>
 
           {/* Tasks */}
           <div className="bg-bg-panel border border-border-default rounded-radius-lg p-5">
             <h2 className="text-sm font-[590] text-text-primary mb-3">
-              Tasks ({tasks?.length ?? 0})
+              {t('Tasks (')}{tasks?.length ?? 0})
             </h2>
             {tasks && tasks.length > 0 ? (
               <div className="space-y-2">
@@ -271,7 +276,7 @@ export default function ContactDetail() {
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-text-quaternary">No tasks linked.</p>
+              <p className="text-sm text-text-quaternary">{t('No tasks linked.')}</p>
             )}
           </div>
         </div>

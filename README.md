@@ -1,6 +1,6 @@
 # CRM-Tecaa
 
-**A customer relationship manager for small teams: contacts, companies, a deal pipeline, activities and tasks.**
+**Quotes, invoices, stock and customers for small shops, in French and English.**
 
 **Live demo:** [crm.tecaa.xyz/demo](https://crm.tecaa.xyz/demo). No account needed. It runs on sample data in your own browser.
 
@@ -8,13 +8,16 @@
 
 | Module | What it does |
 |---|---|
-| **Dashboard** | Contact and open-deal totals, pipeline value, recent deals and upcoming activities |
-| **Contacts** | List and detail pages, edited in a side drawer |
-| **Companies** | Companies and their contacts and deals |
-| **Pipeline** | Deals on a drag-and-drop Kanban board by stage |
-| **Activities** | Calls, meetings, emails and notes logged against contacts and deals |
-| **Tasks** | To-dos with due dates |
-| **Settings** | App settings |
+| **Dashboard** | Today's sales and profit, unpaid invoices, low stock, latest leads |
+| **Till** | Quick sales by tapping or scanning products |
+| **Documents** | Quotes, proformas, invoices, delivery notes and credit notes, as PDF, on a receipt printer or on WhatsApp |
+| **Products** | Prices and stock. Scan a barcode with the phone camera to add a product |
+| **Customers, Companies** | Everyone you sell to, with their documents and what they owe |
+| **Leads** | Drag-and-drop board of possible sales, each one tap from a quote |
+| **Tasks, Activities** | To-dos, calls, meetings and notes |
+| **Settings** | Shop details, tax, currency, language, lead stages, team |
+
+What comes next is in [`docs/PLAN.md`](docs/PLAN.md).
 
 A command palette and side drawers (rather than modal dialogs) keep you in context, and every change is applied optimistically and rolled back if the server rejects it.
 
@@ -34,7 +37,7 @@ There's no API server: the React app talks to Supabase directly, and Postgres ro
 | Backend | Supabase: Postgres with RLS, Auth |
 | Quality | Biome (lint and format), Vitest + Testing Library, Playwright |
 
-The database schema is in [`supabase/migrations/`](supabase/migrations/): profiles, companies, contacts, pipeline stages, deals, activities and tasks, in a dedicated `crm` schema.
+The database schema is in [`supabase/migrations/`](supabase/migrations/): customers, leads, tasks, products, documents, payments and stock, in a dedicated `crm` schema.
 
 ## Running locally
 
@@ -48,7 +51,7 @@ npm run dev
 |---|---|
 | `npm run build` | Type-check and build |
 | `npm test` | Unit tests (Vitest) |
-| `npx playwright test` | End-to-end tests for sign-in, contacts and the pipeline |
+| `npx playwright test` | End-to-end tests for sign-in, the shop and the CRM |
 | `npm run lint` | Biome checks |
 
 ## Access
@@ -58,7 +61,8 @@ Accounts are invitation-only. The Supabase project is shared with other apps, so
 ```sql
 insert into crm.profiles (id, full_name) select id, 'Their Name' from auth.users where email = 'person@example.com'
   on conflict (id) do nothing;
-insert into crm.members (user_id) select id from auth.users where email = 'person@example.com';
+insert into crm.members (user_id, org_id) select u.id, o.id from auth.users u, crm.orgs o
+  where u.email = 'person@example.com' and o.name = 'Shop Name';
 ```
 
 ## Deployment

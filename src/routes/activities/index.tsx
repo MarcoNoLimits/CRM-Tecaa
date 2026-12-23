@@ -7,8 +7,10 @@ import { Skeleton } from '../../components/ui';
 import { ConfirmButton } from '../../components/ui/confirm-button';
 import { useDeleteActivity, useUpdateActivity } from '../../hooks/use-activities';
 import { useUIStore } from '../../stores/ui-store';
-import { format, isToday } from 'date-fns';
+import { isToday } from 'date-fns';
 import type { ActivityWithRelations } from '../../types/schema';
+import { t } from '../../lib/i18n';
+import { format } from '../../lib/format';
 
 type ActivityType = 'all' | 'call' | 'email' | 'meeting' | 'note';
 
@@ -62,9 +64,9 @@ export default function ActivitiesIndex() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-[590] text-text-primary">Activities</h1>
+          <h1 className="text-2xl font-[590] text-text-primary">{t('Activities')}</h1>
           <p className="text-sm text-text-tertiary mt-0.5">
-            {activities ? `${activities.length} activit${activities.length !== 1 ? 'ies' : 'y'}` : 'Loading…'}
+            {activities ? t('{count} activity|{count} activities', { count: activities.length }) : t('Loading…')}
           </p>
         </div>
         <button
@@ -72,7 +74,7 @@ export default function ActivitiesIndex() {
           className="flex items-center gap-1.5 px-3 py-1.5 bg-accent hover:bg-accent-hover text-text-primary text-sm font-[510] rounded-radius-md transition-colors"
         >
           <Plus size={15} />
-          Log Activity
+          {t('Log Activity')}
         </button>
       </div>
 
@@ -89,7 +91,7 @@ export default function ActivitiesIndex() {
             }`}
           >
             <Icon size={14} />
-            {label}
+            {t(label)}
           </button>
         ))}
       </div>
@@ -110,7 +112,7 @@ export default function ActivitiesIndex() {
           </div>
         ) : isError ? (
           <div className="px-4 py-8 text-center text-sm text-error">
-            Failed to load activities.
+            {t('Failed to load activities.')}
           </div>
         ) : activities && activities.length > 0 ? (
           <div className="divide-y divide-border-subtle">
@@ -141,12 +143,12 @@ export default function ActivitiesIndex() {
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
                     <span className="text-xs px-2 py-0.5 rounded-radius-full bg-bg-surface border border-border-subtle text-text-tertiary capitalize">
-                      {activity.type}
+                      {t(activity.type)}
                     </span>
                     <span className="text-xs text-text-quaternary">
                       {activity.due_date
                         ? isToday(new Date(activity.due_date))
-                          ? 'Today'
+                          ? t('Today')
                           : format(new Date(activity.due_date), 'MMM d')
                         : format(new Date(activity.created_at), 'MMM d')}
                     </span>
@@ -163,7 +165,7 @@ export default function ActivitiesIndex() {
                         activity.completed_at ? 'text-success' : 'text-text-tertiary'
                       }`}
                     >
-                      {activity.completed_at ? 'Done' : 'Mark done'}
+                      {activity.completed_at ? t('Done') : t('Mark done')}
                     </button>
                     <ConfirmButton
                       label=""
@@ -181,8 +183,8 @@ export default function ActivitiesIndex() {
               <div className="w-12 h-12 rounded-radius-full bg-bg-surface-2 flex items-center justify-center">
                 <FileText size={22} className="text-text-quaternary" />
               </div>
-              <p className="font-[510] text-text-secondary">No activities yet</p>
-              <p className="text-sm text-text-tertiary">Log a call, email, meeting, or note.</p>
+              <p className="font-[510] text-text-secondary">{t('No activities yet')}</p>
+              <p className="text-sm text-text-tertiary">{t('Log a call, email, meeting, or note.')}</p>
             </div>
           </div>
         )}

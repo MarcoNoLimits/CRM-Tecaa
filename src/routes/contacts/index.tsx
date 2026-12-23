@@ -6,8 +6,9 @@ import { useContacts, useDeleteContact, useUpdateContact } from '../../hooks/use
 import { useDebounce } from '../../hooks/use-debounce';
 import { Button, Skeleton } from '../../components/ui';
 import { ConfirmButton } from '../../components/ui/confirm-button';
-import { format } from 'date-fns';
 import type { ContactWithCompany } from '../../types/schema';
+import { t } from '../../lib/i18n';
+import { format } from '../../lib/format';
 
 const STATUS_STYLES: Record<string, { badge: string; label: string }> = {
   active:   { badge: 'bg-success/10 text-success border border-success/20', label: 'Active' },
@@ -20,7 +21,7 @@ function StatusBadge({ status }: { status: string }) {
   const s = STATUS_STYLES[status] ?? STATUS_STYLES.inactive;
   return (
     <span className={`inline-flex items-center px-2 py-0.5 rounded-radius-full text-xs font-[510] ${s.badge}`}>
-      {s.label}
+      {t(s.label)}
     </span>
   );
 }
@@ -65,9 +66,9 @@ export default function ContactsIndex() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-[590] text-text-primary">Contacts</h1>
+          <h1 className="text-2xl font-[590] text-text-primary">{t('Customers')}</h1>
           <p className="text-sm text-text-tertiary mt-0.5">
-            {contacts ? `${contacts.length} contact${contacts.length !== 1 ? 's' : ''}` : 'Loading…'}
+            {contacts ? t('{count} customer|{count} customers', { count: contacts.length }) : t('Loading…')}
           </p>
         </div>
         <Button
@@ -76,7 +77,7 @@ export default function ContactsIndex() {
           onClick={() => openDrawer('contact')}
         >
           <Plus size={16} className="mr-1.5" />
-          New Contact
+          {t('New Customer')}
         </Button>
       </div>
 
@@ -85,7 +86,7 @@ export default function ContactsIndex() {
         <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-quaternary pointer-events-none" />
         <input
           type="text"
-          placeholder="Search contacts…"
+          placeholder={t('Search customers…')}
           value={search}
           onChange={(e) => {
             setSearch(e.target.value);
@@ -98,9 +99,9 @@ export default function ContactsIndex() {
       {/* Bulk actions */}
       {selected.size > 0 && (
         <div className="flex flex-wrap items-center gap-3 px-4 py-2.5 bg-bg-surface border border-border-default rounded-radius-lg">
-          <span className="text-sm font-[510] text-text-primary">{selected.size} selected</span>
+          <span className="text-sm font-[510] text-text-primary">{t('{count} selected', { count: selected.size })}</span>
           <select
-            aria-label="Set status"
+            aria-label={t('Set status')}
             value=""
             onChange={(e) => {
               const status = e.target.value as ContactWithCompany['status'];
@@ -109,11 +110,11 @@ export default function ContactsIndex() {
             }}
             className="px-2 py-1.5 bg-bg-panel border border-border-default rounded-radius-md text-sm text-text-secondary"
           >
-            <option value="" disabled>Set status…</option>
-            <option value="active">Active</option>
-            <option value="lead">Lead</option>
-            <option value="inactive">Inactive</option>
-            <option value="archived">Archived</option>
+            <option value="" disabled>{t('Set status…')}</option>
+            <option value="active">{t('Active')}</option>
+            <option value="lead">{t('Lead')}</option>
+            <option value="inactive">{t('Inactive')}</option>
+            <option value="archived">{t('Archived')}</option>
           </select>
           <ConfirmButton
             onConfirm={() => {
@@ -122,7 +123,7 @@ export default function ContactsIndex() {
             }}
           />
           <button type="button" onClick={() => setSelected(new Set())} className="text-sm text-text-tertiary hover:text-text-primary">
-            Clear
+            {t('Clear')}
           </button>
         </div>
       )}
@@ -130,7 +131,7 @@ export default function ContactsIndex() {
       {/* Error */}
       {isError && (
         <div className="rounded-radius-lg border border-error/20 bg-error/5 px-4 py-3 text-sm text-error">
-          Failed to load contacts: {error instanceof Error ? error.message : 'Unknown error'}
+          {t('Failed to load customers:')}{' '}{error instanceof Error ? error.message : t('Unknown error')}
         </div>
       )}
 
@@ -142,17 +143,17 @@ export default function ContactsIndex() {
               <th className="px-4 py-3 text-left w-10">
                 <input
                   type="checkbox"
-                  aria-label="Select all contacts"
+                  aria-label={t('Select all customers')}
                   className="accent-accent"
                   checked={allSelected}
                   onChange={() => setSelected(allSelected ? new Set() : new Set((contacts ?? []).map((c) => c.id)))}
                 />
               </th>
-              <th className="px-4 py-3 text-left font-[510] text-text-tertiary">Name</th>
-              <th className="px-4 py-3 text-left font-[510] text-text-tertiary">Email</th>
-              <th className="px-4 py-3 text-left font-[510] text-text-tertiary">Company</th>
-              <th className="px-4 py-3 text-left font-[510] text-text-tertiary">Status</th>
-              <th className="px-4 py-3 text-left font-[510] text-text-tertiary">Created</th>
+              <th className="px-4 py-3 text-left font-[510] text-text-tertiary">{t('Name')}</th>
+              <th className="px-4 py-3 text-left font-[510] text-text-tertiary">{t('Email')}</th>
+              <th className="px-4 py-3 text-left font-[510] text-text-tertiary">{t('Company')}</th>
+              <th className="px-4 py-3 text-left font-[510] text-text-tertiary">{t('Status')}</th>
+              <th className="px-4 py-3 text-left font-[510] text-text-tertiary">{t('Created')}</th>
             </tr>
           </thead>
           <tbody>
@@ -200,15 +201,15 @@ export default function ContactsIndex() {
                     <div className="w-12 h-12 rounded-radius-full bg-bg-surface-2 flex items-center justify-center">
                       <Users size={22} className="text-text-quaternary" />
                     </div>
-                    <p className="font-[510] text-text-secondary">No contacts yet</p>
-                    <p className="text-sm text-text-tertiary">Get started by adding your first contact.</p>
+                    <p className="font-[510] text-text-secondary">{t('No customers yet')}</p>
+                    <p className="text-sm text-text-tertiary">{t('Get started by adding your first customer.')}</p>
                     <Button
                       variant="secondary"
                       size="sm"
                       onClick={() => openDrawer('contact')}
                     >
                       <Plus size={14} className="mr-1.5" />
-                      Add your first contact
+                      {t('Add your first customer')}
                     </Button>
                   </div>
                 </td>

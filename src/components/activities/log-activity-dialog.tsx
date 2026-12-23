@@ -16,6 +16,7 @@ import { useCreateActivity } from '../../hooks/use-activities';
 import { useContacts } from '../../hooks/use-contacts';
 import { useCompanies } from '../../hooks/use-companies';
 import { cn } from '../../lib/utils';
+import { t } from '../../lib/i18n';
 
 const schema = z.object({
   type: z.enum(['call', 'email', 'meeting', 'note']).default('call'),
@@ -53,7 +54,7 @@ function Field({
     <div className="flex flex-col gap-1.5">
       <label className="text-sm font-[510] text-text-secondary">{label}</label>
       {children}
-      {error && <p className="text-xs text-error">{error}</p>}
+      {error && <p className="text-xs text-error">{t(error)}</p>}
     </div>
   );
 }
@@ -106,8 +107,8 @@ export function LogActivityDialog({ open, onClose }: LogActivityDialogProps) {
               <Phone size={16} className="text-accent" />
             </div>
             <div>
-              <DrawerTitle>Log Activity</DrawerTitle>
-              <DrawerDescription>Record a call, email, meeting, or note</DrawerDescription>
+              <DrawerTitle>{t('Log Activity')}</DrawerTitle>
+              <DrawerDescription>{t('Record a call, email, meeting, or note')}</DrawerDescription>
             </div>
           </div>
         </DrawerHeader>
@@ -115,7 +116,7 @@ export function LogActivityDialog({ open, onClose }: LogActivityDialogProps) {
         <DrawerBody>
           <form id="activity-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             {/* Type selector */}
-            <Field label="Activity Type" error={errors.type?.message}>
+            <Field label={t('Activity Type')} error={errors.type?.message}>
               <div className="flex gap-2">
                 {ACTIVITY_TYPES.map(({ value, label, Icon }) => (
                   <button
@@ -130,30 +131,30 @@ export function LogActivityDialog({ open, onClose }: LogActivityDialogProps) {
                     )}
                   >
                     <Icon size={15} />
-                    {label}
+                    {t(label)}
                   </button>
                 ))}
               </div>
             </Field>
 
-            <Field label="Subject" error={errors.subject?.message}>
+            <Field label={t('Subject')} error={errors.subject?.message}>
               <Input
                 placeholder={
                   currentType === 'call'
-                    ? 'Discovery call with Sarah Connor'
+                    ? t('Discovery call with Sarah Connor')
                     : currentType === 'email'
-                    ? 'Sent pricing proposal'
+                    ? t('Sent pricing proposal')
                     : currentType === 'meeting'
-                    ? 'Product demo — TechCorp team'
-                    : 'Internal notes on deal status'
+                    ? t('Product demo — TechCorp team')
+                    : t('Internal notes on lead status')
                 }
                 {...register('subject')}
               />
             </Field>
 
-            <Field label="Notes" error={errors.description?.message}>
+            <Field label={t('Notes')} error={errors.description?.message}>
               <textarea
-                placeholder="What happened? Key takeaways, action items…"
+                placeholder={t('What happened? Key takeaways, action items…')}
                 rows={4}
                 className={cn(
                   'w-full px-3 py-2 bg-bg-surface border border-border-default rounded-radius-md',
@@ -164,14 +165,14 @@ export function LogActivityDialog({ open, onClose }: LogActivityDialogProps) {
               />
             </Field>
 
-            <Field label="Date / Time" error={errors.due_date?.message}>
+            <Field label={t('Date / Time')} error={errors.due_date?.message}>
               <div className="relative">
                 <Calendar size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-quaternary pointer-events-none" />
                 <Input type="datetime-local" className="pl-8" {...register('due_date')} />
               </div>
             </Field>
 
-            <Field label="Contact" error={errors.contact_id?.message}>
+            <Field label={t('Customer')} error={errors.contact_id?.message}>
               <select
                 {...register('contact_id')}
                 className={cn(
@@ -179,7 +180,7 @@ export function LogActivityDialog({ open, onClose }: LogActivityDialogProps) {
                   'text-sm text-text-primary appearance-none focus:outline-none focus:ring-2 focus:ring-accent',
                 )}
               >
-                <option value="">No contact</option>
+                <option value="">{t('No customer')}</option>
                 {(contacts ?? []).map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.first_name} {c.last_name}
@@ -188,7 +189,7 @@ export function LogActivityDialog({ open, onClose }: LogActivityDialogProps) {
               </select>
             </Field>
 
-            <Field label="Company" error={errors.company_id?.message}>
+            <Field label={t('Company')} error={errors.company_id?.message}>
               <select
                 {...register('company_id')}
                 className={cn(
@@ -196,7 +197,7 @@ export function LogActivityDialog({ open, onClose }: LogActivityDialogProps) {
                   'text-sm text-text-primary appearance-none focus:outline-none focus:ring-2 focus:ring-accent',
                 )}
               >
-                <option value="">No company</option>
+                <option value="">{t('No company')}</option>
                 {(companies ?? []).map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
@@ -206,7 +207,7 @@ export function LogActivityDialog({ open, onClose }: LogActivityDialogProps) {
         </DrawerBody>
 
         <DrawerFooter>
-          <Button variant="ghost" size="sm" onClick={onClose}>Cancel</Button>
+          <Button variant="ghost" size="sm" onClick={onClose}>{t('Cancel')}</Button>
           <Button
             variant="primary"
             size="sm"
@@ -214,7 +215,7 @@ export function LogActivityDialog({ open, onClose }: LogActivityDialogProps) {
             form="activity-form"
             disabled={isSubmitting}
           >
-            {isSubmitting ? 'Saving…' : 'Log Activity'}
+            {isSubmitting ? t('Saving…') : t('Log Activity')}
           </Button>
         </DrawerFooter>
       </DrawerContent>

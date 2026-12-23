@@ -6,6 +6,26 @@
 
 ---
 
+## Read first: what this app is now
+
+The CRM is growing into an invoicing and stock app for shops, with leads kept. `docs/PLAN.md` has the goal,
+the rules, what is done and what comes next. Where it differs from older sections below, it wins.
+
+| Where | What |
+|-------|------|
+| `supabase/migrations/0005_shop.sql` | Shops (`orgs`), products, documents, payments, stock, and the only functions allowed to change them |
+| `src/hooks/use-shop.ts` | All queries and calls for products, documents and payments |
+| `src/lib/documents.ts`, `src/lib/pdf.ts` | Names, numbers, WhatsApp texts; the A4 PDF |
+| `src/routes/{till,documents,products}`, `src/components/shop/` | The shop screens |
+| `src/lib/barcode.ts`, `src/components/shop/scanner.tsx` | Name lookup by barcode; camera scanner |
+| `src/lib/i18n.ts`, `src/lib/locales/fr.ts` | `t('English text')`; the test fails when a French text is missing |
+| `src/lib/demo/` | The demo. `shop.ts` mirrors the SQL functions: change both together |
+
+In the code a lead is still called `deal` and a customer `contact`; only the texts on screen changed.
+Every push to `main` publishes https://crm.tecaa.xyz. Commits carry no Claude attribution (owner's rule).
+
+---
+
 ## Tech Stack (locked — do not change without user request)
 
 | Layer | Choice | Rationale |

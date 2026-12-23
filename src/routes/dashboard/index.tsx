@@ -1,242 +1,163 @@
-import { BarChart3, Users, DollarSign, CheckSquare, Phone, Mail, Users2, FileText, type LucideIcon } from 'lucide-react';
-import { useDashboardStats } from '../../hooks/use-dashboard';
-import { useUIStore } from '../../stores/ui-store';
-import { Skeleton } from '../../components/ui';
-import { format, isToday } from 'date-fns';
 import { useNavigate } from 'react-router-dom';
+import { FileText, Store } from 'lucide-react';
+import { Button, Skeleton } from '../../components/ui';
+import { useDashboardStats } from '../../hooks/use-dashboard';
+import { useShopSummary } from '../../hooks/use-shop';
+import { format, formatNumber, money, shortMoney } from '../../lib/format';
+import { t } from '../../lib/i18n';
+import { cn } from '../../lib/utils';
+import { useUIStore } from '../../stores/ui-store';
 
-const ACTIVITY_ICONS: Record<string, LucideIcon> = {
-  call: Phone,
-  email: Mail,
-  meeting: Users2,
-  note: FileText,
-};
-
-const ACTIVITY_ICON_COLORS: Record<string, string> = {
-  call: 'text-accent',
-  email: 'text-success',
-  meeting: 'text-warning',
-  note: 'text-text-quaternary',
-};
-
-function KpiCard({
-  icon: Icon,
-  label,
-  value,
-  subtitle,
-  isLoading,
-  onClick,
-}: {
-  icon: LucideIcon;
-  label: string;
-  value: string | number;
-  subtitle?: string;
-  isLoading?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="text-left bg-bg-surface hover:bg-bg-surface-2 border border-border-default rounded-radius-lg p-4 sm:p-5 transition-colors"
-    >
-      <div className="flex items-center gap-2 mb-3">
-        <Icon size={18} className="text-text-tertiary" />
-        <span className="text-sm font-[510] text-text-tertiary">{label}</span>
-      </div>
-      {isLoading ? (
-        <Skeleton className="h-8 w-20" />
-      ) : (
-        <div className="text-2xl sm:text-3xl font-[590] text-text-primary">{value}</div>
-      )}
-      {subtitle && (
-        <p className="text-xs text-text-quaternary mt-1">{subtitle}</p>
-      )}
-    </button>
-  );
-}
+const panel = 'bg-bg-panel border border-border-default rounded-radius-lg p-5';
+const listButton =
+  'w-full flex items-center justify-between gap-4 py-2.5 text-left text-sm hover:text-text-primary transition-colors';
 
 export default function DashboardIndex() {
   const navigate = useNavigate();
   const { openDrawer } = useUIStore();
-  const stats = useDashboardStats();
+  const { data: summary, isError } = useShopSummary(14);
+  const crm = useDashboardStats();
+  const days = summary?.days ?? [];
+  const today = days.at(-1);
+  const highest = Math.max(1, ...days.map((day) => day.total));
+  const period = days.reduce((sum, day) => sum + day.total, 0);
+
+  const alerts = [
+    summary && summary.unpaid > 0 && {
+      text: t('{count} unpaid invoice|{count} unpaid invoices', { count: summary.unpaid }),
+      value: money(summary.owed),
+      go: '/documents?show=unpaid',
+    },
+    summary && summary.low_stock > 0 && {
+      text: t('{count} product running out|{count} products running out', { count: summary.low_stock }),
+      value: null,
+      go: '/products?show=low',
+    },
+    crm.tasksOverdue > 0 && {
+      text: t('{count} late task|{count} late tasks', { count: crm.tasksOverdue }),
+      value: null,
+      go: '/tasks',
+    },
+  ].filter((alert) => alert !== false && alert !== undefined);
 
   return (
-    <div className="p-6 space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-[590] text-text-primary">Dashboard</h1>
-        <p className="text-sm text-text-tertiary mt-0.5">
-          Here's what's happening today.
-        </p>
+    <div className="p-4 sm:p-6 space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-sm text-text-tertiary">{t('Sold today')}</p>
+          {today ? (
+            <>
+              <h1 className="text-3xl sm:text-4xl font-[590] text-text-primary tabular-nums">{money(today.total)}</h1>
+              <p className="text-sm text-text-tertiary mt-1">
+                {t('{count} sale, {profit} profit|{count} sales, {profit} profit', {
+                  count: today.sales,
+                  profit: money(today.profit),
+                })}
+              </p>
+            </>
+          ) : isError ? (
+            <p className="py-2 text-sm text-error">{t("Couldn't load the sales. Check your connection.")}</p>
+          ) : (
+            <Skeleton className="h-10 w-48 mt-1" />
+          )}
+        </div>
+        <div className="flex gap-2">
+          <Button variant="secondary" onClick={() => navigate('/documents/new')}>
+            <FileText size={16} className="mr-2" />
+            {t('New document')}
+          </Button>
+          <Button onClick={() => navigate('/till')}>
+            <Store size={16} className="mr-2" />
+            {t('Open the till')}
+          </Button>
+        </div>
       </div>
 
-      {/* KPI cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard
-          icon={Users}
-          label="Total Contacts"
-          onClick={() => navigate('/contacts')}
-          value={stats.totalContacts}
-          subtitle="In your CRM"
-          isLoading={stats.isLoading}
-        />
-        <KpiCard
-          icon={BarChart3}
-          label="Active Deals"
-          onClick={() => navigate('/pipeline')}
-          value={stats.activeDeals}
-          subtitle="Open in pipeline"
-          isLoading={stats.isLoading}
-        />
-        <KpiCard
-          icon={DollarSign}
-          label="Pipeline Value"
-          onClick={() => navigate('/pipeline')}
-          value={stats.isLoading ? '…' : `$${stats.pipelineValue.toLocaleString()}`}
-          subtitle="Sum of open deals"
-          isLoading={stats.isLoading}
-        />
-        <KpiCard
-          icon={CheckSquare}
-          label="Overdue Tasks"
-          onClick={() => navigate('/tasks')}
-          value={stats.tasksOverdue}
-          subtitle="Need attention"
-          isLoading={stats.isLoading}
-        />
-      </div>
-
-      {/* Open value by stage */}
-      {stats.byStage.length > 0 && (
-        <div className="bg-bg-panel border border-border-default rounded-radius-lg p-5">
-          <h2 className="text-sm font-[590] text-text-primary mb-4">Open deals by stage</h2>
-          <div className="space-y-3">
-            {stats.byStage.map((stage) => (
-              <button
-                type="button"
-                key={stage.id}
-                onClick={() => navigate('/pipeline')}
-                className="w-full flex items-center gap-3 text-sm text-left"
-              >
-                <span className="w-24 shrink-0 truncate text-text-secondary">{stage.name}</span>
-                <span className="flex-1 h-2 bg-bg-surface-2 rounded-radius-full overflow-hidden">
-                  <span
-                    className="block h-full rounded-radius-full"
-                    style={{ width: `${stage.share * 100}%`, backgroundColor: stage.color ?? undefined }}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <section className={`${panel} lg:col-span-2`}>
+          <div className="flex items-baseline justify-between gap-4 mb-5">
+            <h2 className="text-sm font-[590] text-text-primary">{t('Sales over the last 14 days')}</h2>
+            <span className="text-sm text-text-secondary tabular-nums">{money(period)}</span>
+          </div>
+          <div className="flex items-end gap-1.5 h-40">
+            {days.map((day, index) => {
+              const date = new Date(`${day.day}T12:00:00`);
+              return (
+                <div
+                  key={day.day}
+                  title={`${format(date, 'MMM d')}: ${money(day.total)}`}
+                  className="flex-1 h-full flex flex-col justify-end items-center gap-2"
+                >
+                  <div
+                    className={cn('w-full rounded-t', index === days.length - 1 ? 'bg-accent-hover' : 'bg-accent')}
+                    style={{ height: `${(day.total / highest) * 100}%`, minHeight: day.total > 0 ? 3 : 0 }}
                   />
-                </span>
-                <span className="w-32 shrink-0 text-right text-text-tertiary tabular-nums">
-                  {stage.count} · ${stage.value.toLocaleString()}
-                </span>
-              </button>
-            ))}
+                  <span className="text-[11px] text-text-tertiary tabular-nums">{format(date, 'd')}</span>
+                </div>
+              );
+            })}
           </div>
-        </div>
-      )}
+        </section>
 
-      {/* Two-column: Recent Deals + Upcoming Activities */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        {/* Recent Deals */}
-        <div className="bg-bg-panel border border-border-default rounded-radius-lg overflow-hidden">
-          <div className="flex items-center justify-between px-5 py-4 border-b border-border-default">
-            <h2 className="text-sm font-[590] text-text-primary">Recent Deals</h2>
+        <section className={panel}>
+          <h2 className="text-sm font-[590] text-text-primary mb-2">{t('To look at')}</h2>
+          {alerts.length > 0 ? (
+            <div className="divide-y divide-border-subtle">
+              {alerts.map((alert) => (
+                <button key={alert.go} type="button" onClick={() => navigate(alert.go)} className={listButton}>
+                  <span className="text-text-secondary">{alert.text}</span>
+                  {alert.value && <span className="text-warning tabular-nums shrink-0">{alert.value}</span>}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="py-2 text-sm text-text-tertiary">{t('Everything is in order.')}</p>
+          )}
+        </section>
+
+        <section className={panel}>
+          <h2 className="text-sm font-[590] text-text-primary mb-2">{t('Best sellers')}</h2>
+          {summary?.top.length ? (
+            <div className="divide-y divide-border-subtle">
+              {summary.top.map((product) => (
+                <div key={product.name} className="flex justify-between gap-4 py-2.5 text-sm">
+                  <span className="text-text-secondary truncate">{product.name}</span>
+                  <span className="text-text-tertiary tabular-nums shrink-0">{formatNumber(product.quantity, 3)}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="py-2 text-sm text-text-tertiary">{t('Your best sellers will appear here.')}</p>
+          )}
+        </section>
+
+        <section className={`${panel} lg:col-span-2`}>
+          <div className="flex items-baseline justify-between gap-4 mb-2">
+            <h2 className="text-sm font-[590] text-text-primary">{t('Latest leads')}</h2>
             <button
+              type="button"
               onClick={() => navigate('/pipeline')}
-              className="text-xs text-accent hover:text-accent-hover transition-colors"
+              className="text-sm text-accent-hover hover:underline tabular-nums"
             >
-              View all →
+              {t('{count} open, {value}', { count: crm.activeDeals, value: shortMoney(crm.pipelineValue) })}
             </button>
           </div>
-          <div className="divide-y divide-border-subtle">
-            {stats.isLoading ? (
-              Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="px-5 py-3 flex items-center gap-3">
-                  <Skeleton className="h-4 flex-1" />
-                  <Skeleton className="h-5 w-16 rounded-radius-full" />
-                  <Skeleton className="h-4 w-16" />
-                </div>
-              ))
-            ) : stats.recentDeals.length > 0 ? (
-              stats.recentDeals.map((deal) => (
-                <div key={deal.id} className="px-5 py-3 flex items-center gap-3 hover:bg-bg-hover transition-colors cursor-pointer" onClick={() => openDrawer('deal', deal.id)}>
-                  <span className="text-sm font-[510] text-text-primary flex-1 truncate">{deal.title}</span>
-                  {deal.pipeline_stages && (
-                    <span
-                      className="text-xs px-2 py-0.5 rounded-radius-full border font-[510] shrink-0"
-                      style={{
-                        color: deal.pipeline_stages.color ?? '#5e6ad2',
-                        borderColor: `${deal.pipeline_stages.color ?? '#5e6ad2'}33`,
-                        backgroundColor: `${deal.pipeline_stages.color ?? '#5e6ad2'}11`,
-                      }}
-                    >
-                      {deal.pipeline_stages.name}
-                    </span>
-                  )}
-                  {deal.value != null && (
-                    <span className="text-sm font-[510] text-text-secondary shrink-0">
-                      ${deal.value.toLocaleString()}
-                    </span>
-                  )}
-                </div>
-              ))
-            ) : (
-              <div className="px-5 py-8 text-center text-sm text-text-quaternary">
-                No deals yet. <button className="text-accent hover:underline" onClick={() => navigate('/pipeline')}>Go to Pipeline →</button>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Upcoming Activities */}
-        <div className="bg-bg-panel border border-border-default rounded-radius-lg overflow-hidden">
-          <div className="flex items-center justify-between px-5 py-4 border-b border-border-default">
-            <h2 className="text-sm font-[590] text-text-primary">Upcoming Activities</h2>
-            <button
-              onClick={() => navigate('/activities')}
-              className="text-xs text-accent hover:text-accent-hover transition-colors"
-            >
-              View all →
-            </button>
-          </div>
-          <div className="divide-y divide-border-subtle">
-            {stats.isLoading ? (
-              Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="px-5 py-3 flex items-center gap-3">
-                  <Skeleton className="w-7 h-7 rounded-radius-full" />
-                  <div className="flex-1 space-y-1">
-                    <Skeleton className="h-4 w-40" />
-                    <Skeleton className="h-3 w-24" />
-                  </div>
-                </div>
-              ))
-            ) : stats.upcomingActivities.length > 0 ? (
-              stats.upcomingActivities.map((activity) => {
-                const Icon = ACTIVITY_ICONS[activity.type] ?? FileText;
-                return (
-                  <div key={activity.id} className="px-5 py-3 flex items-center gap-3 hover:bg-bg-hover transition-colors cursor-pointer" onClick={() => navigate(activity.contact_id ? `/contacts/${activity.contact_id}` : '/activities')}>
-                    <div className="w-7 h-7 rounded-radius-full bg-bg-surface-2 flex items-center justify-center shrink-0">
-                      <Icon size={13} className={ACTIVITY_ICON_COLORS[activity.type]} />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-[510] text-text-primary truncate">{activity.subject}</p>
-                      <p className="text-xs text-text-quaternary capitalize">{activity.type}</p>
-                    </div>
-                    {activity.due_date && (
-                      <span className={`text-xs shrink-0 font-[510] ${isToday(new Date(activity.due_date)) ? 'text-warning' : 'text-text-quaternary'}`}>
-                        {isToday(new Date(activity.due_date)) ? 'Today' : format(new Date(activity.due_date), 'MMM d')}
-                      </span>
-                    )}
-                  </div>
-                );
-              })
-            ) : (
-              <div className="px-5 py-8 text-center text-sm text-text-quaternary">
-                No upcoming activities. <button className="text-accent hover:underline" onClick={() => navigate('/activities')}>Log one →</button>
-              </div>
-            )}
-          </div>
-        </div>
+          {crm.recentDeals.length ? (
+            <div className="divide-y divide-border-subtle">
+              {crm.recentDeals.map((deal) => (
+                <button key={deal.id} type="button" onClick={() => openDrawer('deal', deal.id)} className={listButton}>
+                  <span className="min-w-0 truncate text-text-secondary">{deal.title}</span>
+                  <span className="flex items-center gap-4 shrink-0">
+                    <span className="hidden sm:inline text-xs text-text-tertiary">{deal.pipeline_stages?.name}</span>
+                    <span className="tabular-nums text-text-primary">{money(deal.value)}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="py-2 text-sm text-text-tertiary">{t('No leads yet.')}</p>
+          )}
+        </section>
       </div>
     </div>
   );

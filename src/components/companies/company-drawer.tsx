@@ -15,6 +15,7 @@ import {
 import { Button, Input } from '../ui';
 import { useCreateCompany, useUpdateCompany, useCompany } from '../../hooks/use-companies';
 import { cn } from '../../lib/utils';
+import { t } from '../../lib/i18n';
 
 const schema = z.object({
   name: z.string().min(1, 'Company name is required'),
@@ -54,7 +55,7 @@ function Field({
     <div className="flex flex-col gap-1.5">
       <label className="text-sm font-[510] text-text-secondary">{label}</label>
       {children}
-      {error && <p className="text-xs text-error">{error}</p>}
+      {error && <p className="text-xs text-error">{t(error)}</p>}
     </div>
   );
 }
@@ -114,9 +115,9 @@ export function CompanyDrawer({ open, onClose, entityId }: CompanyDrawerProps) {
               <Building2 size={16} className="text-accent" />
             </div>
             <div>
-              <DrawerTitle>{isEdit ? 'Edit Company' : 'New Company'}</DrawerTitle>
+              <DrawerTitle>{isEdit ? t('Edit Company') : t('New Company')}</DrawerTitle>
               <DrawerDescription>
-                {isEdit ? 'Update company details' : 'Add a new company account'}
+                {isEdit ? t('Update company details') : t('Add a new company account')}
               </DrawerDescription>
             </div>
           </div>
@@ -124,25 +125,25 @@ export function CompanyDrawer({ open, onClose, entityId }: CompanyDrawerProps) {
 
         <DrawerBody>
           <form id="company-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <Field label="Company Name" error={errors.name?.message}>
+            <Field label={t('Company Name')} error={errors.name?.message}>
               <div className="relative">
                 <Building2 size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-quaternary pointer-events-none" />
-                <Input placeholder="Acme Corp" className="pl-8" {...register('name')} />
+                <Input placeholder={t('Acme Corp')} className="pl-8" {...register('name')} />
               </div>
             </Field>
 
-            <Field label="Domain" error={errors.domain?.message}>
+            <Field label={t('Domain')} error={errors.domain?.message}>
               <Input placeholder="acme.com" {...register('domain')} />
             </Field>
 
-            <Field label="Website" error={errors.website?.message}>
+            <Field label={t('Website')} error={errors.website?.message}>
               <div className="relative">
                 <Globe size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-quaternary pointer-events-none" />
                 <Input placeholder="https://acme.com" className="pl-8" {...register('website')} />
               </div>
             </Field>
 
-            <Field label="Industry" error={errors.industry?.message}>
+            <Field label={t('Industry')} error={errors.industry?.message}>
               <select
                 {...register('industry')}
                 className={cn(
@@ -150,14 +151,14 @@ export function CompanyDrawer({ open, onClose, entityId }: CompanyDrawerProps) {
                   'text-sm text-text-primary appearance-none focus:outline-none focus:ring-2 focus:ring-accent',
                 )}
               >
-                <option value="">Select industry</option>
+                <option value="">{t('Select industry')}</option>
                 {INDUSTRIES.map((i) => (
-                  <option key={i} value={i}>{i}</option>
+                  <option key={i} value={i}>{t(i)}</option>
                 ))}
               </select>
             </Field>
 
-            <Field label="Company Size" error={errors.size?.message}>
+            <Field label={t('Company Size')} error={errors.size?.message}>
               <div className="relative">
                 <Users size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-quaternary pointer-events-none" />
                 <select
@@ -167,9 +168,9 @@ export function CompanyDrawer({ open, onClose, entityId }: CompanyDrawerProps) {
                     'text-sm text-text-primary appearance-none focus:outline-none focus:ring-2 focus:ring-accent',
                   )}
                 >
-                  <option value="">Select size</option>
+                  <option value="">{t('Select size')}</option>
                   {COMPANY_SIZES.map((s) => (
-                    <option key={s} value={s}>{s} employees</option>
+                    <option key={s} value={s}>{t('{size} employees', { size: s })}</option>
                   ))}
                 </select>
               </div>
@@ -178,7 +179,7 @@ export function CompanyDrawer({ open, onClose, entityId }: CompanyDrawerProps) {
         </DrawerBody>
 
         <DrawerFooter>
-          <Button variant="ghost" size="sm" onClick={onClose}>Cancel</Button>
+          <Button variant="ghost" size="sm" onClick={onClose}>{t('Cancel')}</Button>
           <Button
             variant="primary"
             size="sm"
@@ -186,7 +187,7 @@ export function CompanyDrawer({ open, onClose, entityId }: CompanyDrawerProps) {
             form="company-form"
             disabled={isSubmitting}
           >
-            {isSubmitting ? 'Saving…' : isEdit ? 'Save Changes' : 'Create Company'}
+            {isSubmitting ? t('Saving…') : isEdit ? t('Save Changes') : t('Create Company')}
           </Button>
         </DrawerFooter>
       </DrawerContent>

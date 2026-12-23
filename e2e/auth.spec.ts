@@ -18,6 +18,6 @@ test.describe('Authentication Flow', () => {
     await page.goto('/login');
     await expect(page.getByRole('button', { name: /create account/i })).toHaveCount(0);
     await page.getByRole('button', { name: /try the demo/i }).click();
-    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+    await expect(page.getByText('Sold today')).toBeVisible();
   });
 });

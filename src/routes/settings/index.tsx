@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
-import { ArrowDown, ArrowUp, Plus, Trash2, Settings, Users } from 'lucide-react';
+import { ArrowDown, ArrowUp, Plus, Trash2, Settings, Store, Users } from 'lucide-react';
 import { usePipelineStages, useCreateStage, useDeleteStage, useReorderStages } from '../../hooks/use-pipeline-stages';
 import { useTeam } from '../../hooks/use-membership';
 import { Skeleton, Button, Input } from '../../components/ui';
+import { t } from '../../lib/i18n';
+import { ShopSettings } from '../../components/shop/shop-settings';
 
 const PRESET_COLORS = [
   '#5e6ad2', '#27a644', '#f59e0b', '#ef4444', '#8b5cf6',
@@ -51,35 +53,46 @@ export default function SettingsIndex() {
   return (
     <div className="p-6 space-y-5">
       <div>
-        <h1 className="text-2xl font-[590] text-text-primary">Settings</h1>
-        <p className="text-sm text-text-tertiary mt-0.5">Manage your CRM configuration</p>
+        <h1 className="text-2xl font-[590] text-text-primary">{t('Settings')}</h1>
+        <p className="text-sm text-text-tertiary mt-0.5">{t('Manage your CRM configuration')}</p>
       </div>
 
-      <Tabs.Root defaultValue="pipeline">
+      <Tabs.Root defaultValue="shop">
         <Tabs.List className="flex items-center gap-1 bg-bg-surface border border-border-default rounded-radius-md p-1 w-fit mb-5">
+          <Tabs.Trigger
+            value="shop"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-[510] rounded text-text-tertiary hover:text-text-secondary transition-colors data-[state=active]:bg-bg-surface-2 data-[state=active]:text-text-primary"
+          >
+            <Store size={14} />
+            {t('Shop')}
+          </Tabs.Trigger>
           <Tabs.Trigger
             value="pipeline"
             className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-[510] rounded text-text-tertiary hover:text-text-secondary transition-colors data-[state=active]:bg-bg-surface-2 data-[state=active]:text-text-primary"
           >
             <Settings size={14} />
-            Pipeline
+            {t('Pipeline')}
           </Tabs.Trigger>
           <Tabs.Trigger
             value="team"
             className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-[510] rounded text-text-tertiary hover:text-text-secondary transition-colors data-[state=active]:bg-bg-surface-2 data-[state=active]:text-text-primary"
           >
             <Users size={14} />
-            Team
+            {t('Team')}
           </Tabs.Trigger>
         </Tabs.List>
+
+        <Tabs.Content value="shop">
+          <ShopSettings />
+        </Tabs.Content>
 
         {/* Pipeline Stages */}
         <Tabs.Content value="pipeline" className="space-y-5">
           <div className="bg-bg-panel border border-border-default rounded-radius-lg overflow-hidden">
             <div className="px-5 py-4 border-b border-border-default">
-              <h2 className="text-sm font-[590] text-text-primary">Pipeline Stages</h2>
+              <h2 className="text-sm font-[590] text-text-primary">{t('Pipeline Stages')}</h2>
               <p className="text-xs text-text-tertiary mt-0.5">
-                Add, remove or reorder the stages of your deal pipeline.
+                {t('Add, remove or reorder the stages of your lead pipeline.')}
               </p>
             </div>
 
@@ -103,7 +116,7 @@ export default function SettingsIndex() {
                     <span className="text-sm font-[510] text-text-primary flex-1">{stage.name}</span>
                     <button
                       type="button"
-                      aria-label={`Move ${stage.name} up`}
+                      aria-label={t('Move {name} up', { name: stage.name })}
                       disabled={index === 0}
                       onClick={() => move(index, -1)}
                       className="p-1.5 rounded text-text-quaternary hover:text-text-primary disabled:opacity-30"
@@ -112,7 +125,7 @@ export default function SettingsIndex() {
                     </button>
                     <button
                       type="button"
-                      aria-label={`Move ${stage.name} down`}
+                      aria-label={t('Move {name} down', { name: stage.name })}
                       disabled={index === (stages ?? []).length - 1}
                       onClick={() => move(index, 1)}
                       className="p-1.5 rounded text-text-quaternary hover:text-text-primary disabled:opacity-30"
@@ -126,7 +139,7 @@ export default function SettingsIndex() {
                           ? 'text-error bg-error/10'
                           : 'text-text-quaternary hover:text-error hover:bg-error/10'
                       }`}
-                      title={confirmDelete === stage.id ? 'Click again to confirm' : 'Delete stage'}
+                      title={confirmDelete === stage.id ? t('Click again to confirm') : t('Delete stage')}
                     >
                       <Trash2 size={14} />
                     </button>
@@ -137,10 +150,10 @@ export default function SettingsIndex() {
 
             {/* Add stage form */}
             <div className="px-5 py-4 border-t border-border-default bg-bg-surface/50 space-y-3">
-              <p className="text-xs font-[510] text-text-tertiary uppercase tracking-wider">Add Stage</p>
+              <p className="text-xs font-[510] text-text-tertiary uppercase tracking-wider">{t('Add Stage')}</p>
               <div className="flex items-center gap-3">
                 <Input
-                  placeholder="Stage name…"
+                  placeholder={t('Stage name…')}
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
@@ -153,12 +166,12 @@ export default function SettingsIndex() {
                   disabled={!newName.trim() || createStage.isPending}
                 >
                   <Plus size={14} className="mr-1" />
-                  Add
+                  {t('Add')}
                 </Button>
               </div>
               {/* Color picker */}
               <div className="flex items-center gap-2">
-                <span className="text-xs text-text-quaternary">Color:</span>
+                <span className="text-xs text-text-quaternary">{t('Color:')}</span>
                 {PRESET_COLORS.map((color) => (
                   <button
                     key={color}
@@ -181,8 +194,8 @@ export default function SettingsIndex() {
                 <div className="w-8 h-8 rounded-radius-full bg-bg-surface-2 flex items-center justify-center text-xs font-[590] text-text-primary">
                   {(person.full_name ?? '?')[0].toUpperCase()}
                 </div>
-                <span className="text-sm font-[510] text-text-primary flex-1">{person.full_name ?? 'No name'}</span>
-                <span className="text-xs text-text-tertiary capitalize">{person.role}</span>
+                <span className="text-sm font-[510] text-text-primary flex-1">{person.full_name ?? t('No name')}</span>
+                <span className="text-xs text-text-tertiary ">{t(person.role)}</span>
               </div>
             ))}
           </div>

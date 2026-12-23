@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { t } from '../../lib/i18n';
 
 interface ConfirmButtonProps {
   label?: string;
+  confirmLabel?: string;
   onConfirm: () => void;
   disabled?: boolean;
   className?: string;
 }
 
 /** Destructive button that asks for a second click instead of opening a dialog. */
-export function ConfirmButton({ label = 'Delete', onConfirm, disabled, className }: ConfirmButtonProps) {
+export function ConfirmButton({ label = t('Delete'), confirmLabel = t('Click again to delete'), onConfirm, disabled, className }: ConfirmButtonProps) {
   const [armed, setArmed] = useState(false);
 
   useEffect(() => {
@@ -22,7 +24,7 @@ export function ConfirmButton({ label = 'Delete', onConfirm, disabled, className
   return (
     <button
       type="button"
-      aria-label={armed ? 'Click again to delete' : label || 'Delete'}
+      aria-label={armed ? confirmLabel : label || t('Delete')}
       disabled={disabled}
       onClick={(e) => {
         e.stopPropagation();
@@ -38,7 +40,7 @@ export function ConfirmButton({ label = 'Delete', onConfirm, disabled, className
       )}
     >
       <Trash2 size={14} aria-hidden />
-      {armed ? 'Click again to delete' : label}
+      {armed ? confirmLabel : label}
     </button>
   );
 }

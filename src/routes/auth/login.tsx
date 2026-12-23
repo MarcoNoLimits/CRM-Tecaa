@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { useAuth } from '../../hooks/use-auth';
 import { enterDemo } from '../../lib/demo/mode';
 import { cn } from '../../lib/utils';
+import { t } from '../../lib/i18n';
 
 // ─── Schemas ─────────────────────────────────────────────────────────────────
 
@@ -41,7 +42,7 @@ function Field({ label, type = 'text', error, placeholder, registration }: Field
         )}
         {...registration}
       />
-      {error && <p className="text-xs text-error">{error}</p>}
+      {error && <p className="text-xs text-error">{t(error)}</p>}
     </div>
   );
 }
@@ -67,10 +68,10 @@ function LoginForm() {
       await signIn(values.email, values.password);
       navigate('/dashboard', { replace: true });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Invalid credentials';
+      const msg = err instanceof Error ? err.message : t('Invalid credentials');
       if (msg.toLowerCase().includes('failed to fetch')) {
         setServerError(
-          "Couldn't reach the CRM's database. Check your connection, or try the demo below.",
+          t("Couldn't reach the CRM's database. Check your connection, or try the demo below."),
         );
       } else {
         setServerError(msg);
@@ -81,14 +82,14 @@ function LoginForm() {
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
       <Field
-        label="Email"
+        label={t('Email')}
         type="email"
         placeholder="you@company.com"
         error={errors.email?.message}
         registration={register('email')}
       />
       <Field
-        label="Password"
+        label={t('Password')}
         type="password"
         placeholder="••••••••"
         error={errors.password?.message}
@@ -110,19 +111,19 @@ function LoginForm() {
           'disabled:opacity-50 disabled:cursor-not-allowed',
         )}
       >
-        {isSubmitting ? 'Signing in…' : 'Sign in'}
+        {isSubmitting ? t('Signing in…') : t('Sign in')}
       </button>
 
       <button
         type="button"
         onClick={() =>
           signInWithGoogle().catch((err) =>
-            setServerError(err instanceof Error ? err.message : 'Google sign-in failed'),
+            setServerError(err instanceof Error ? err.message : t('Google sign-in failed')),
           )
         }
         className="w-full py-2.5 rounded-radius-md font-[510] text-sm text-text-primary bg-bg-surface border border-border-default hover:bg-bg-surface-2 transition-colors"
       >
-        Continue with Google
+        {t('Continue with Google')}
       </button>
     </form>
   );
@@ -149,9 +150,9 @@ export default function Login() {
           <div className="inline-flex items-center justify-center w-12 h-12 rounded-radius-xl bg-accent mb-4">
             <span className="text-xl font-[590] text-bg-primary">T</span>
           </div>
-          <h1 className="text-2xl font-[590] text-text-primary">CRM Tecaa</h1>
+          <h1 className="text-2xl font-[590] text-text-primary">{t('CRM Tecaa')}</h1>
           <p className="text-sm text-text-tertiary mt-1">
-            See how it works, or sign in to your workspace
+            {t('See how it works, or sign in to your workspace')}
           </p>
         </div>
 
@@ -160,7 +161,7 @@ export default function Login() {
           onClick={enterDemo}
           className="w-full mb-3 py-3 rounded-radius-lg font-[590] text-sm text-text-primary bg-accent hover:bg-accent-hover transition-colors"
         >
-          Try the demo, no account needed
+          {t('Try the demo, no account needed')}
         </button>
 
         {/* Card */}
@@ -169,7 +170,7 @@ export default function Login() {
         </div>
 
         <p className="text-center text-xs text-text-quaternary mt-6">
-          © {new Date().getFullYear()} Tecaa. All rights reserved.
+          © {new Date().getFullYear()}{' '}{t('Tecaa. All rights reserved.')}
         </p>
       </div>
     </div>

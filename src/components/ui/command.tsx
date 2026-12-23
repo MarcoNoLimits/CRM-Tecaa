@@ -1,12 +1,13 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, User, Building2, BarChart3, CheckSquare, Phone, Settings, Home, X } from 'lucide-react';
+import { Search, User, Building2, BarChart3, CheckSquare, Phone, Settings, FileText, Home, Package, Store, X } from 'lucide-react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useContacts } from '../../hooks/use-contacts';
 import { useCompanies } from '../../hooks/use-companies';
 import { useDeals } from '../../hooks/use-deals';
 import { useUIStore } from '../../stores/ui-store';
 import { cn } from '../../lib/utils';
+import { t } from '../../lib/i18n';
 
 interface CommandItem {
   id: string;
@@ -43,92 +44,113 @@ export function CommandPalette() {
   const staticItems: CommandItem[] = [
     {
       id: 'nav-dashboard',
-      label: 'Go to Dashboard',
+      label: t('Go to Dashboard'),
       icon: <Home size={14} />,
       action: () => navigate('/dashboard'),
-      group: 'Navigation',
+      group: t('Navigation'),
+    },
+    {
+      id: 'nav-till',
+      label: t('Open the till'),
+      icon: <Store size={14} />,
+      action: () => navigate('/till'),
+      group: t('Navigation'),
+    },
+    {
+      id: 'nav-documents',
+      label: t('Go to Documents'),
+      icon: <FileText size={14} />,
+      action: () => navigate('/documents'),
+      group: t('Navigation'),
+    },
+    {
+      id: 'nav-products',
+      label: t('Go to Products'),
+      icon: <Package size={14} />,
+      action: () => navigate('/products'),
+      group: t('Navigation'),
     },
     {
       id: 'nav-contacts',
-      label: 'Go to Contacts',
+      label: t('Go to Customers'),
       icon: <User size={14} />,
       action: () => navigate('/contacts'),
-      group: 'Navigation',
+      group: t('Navigation'),
     },
     {
       id: 'nav-companies',
-      label: 'Go to Companies',
+      label: t('Go to Companies'),
       icon: <Building2 size={14} />,
       action: () => navigate('/companies'),
-      group: 'Navigation',
+      group: t('Navigation'),
     },
     {
       id: 'nav-pipeline',
-      label: 'Go to Pipeline',
+      label: t('Go to Leads'),
       icon: <BarChart3 size={14} />,
       action: () => navigate('/pipeline'),
-      group: 'Navigation',
+      group: t('Navigation'),
     },
     {
       id: 'nav-activities',
-      label: 'Go to Activities',
+      label: t('Go to Activities'),
       icon: <Phone size={14} />,
       action: () => navigate('/activities'),
-      group: 'Navigation',
+      group: t('Navigation'),
     },
     {
       id: 'nav-tasks',
-      label: 'Go to Tasks',
+      label: t('Go to Tasks'),
       icon: <CheckSquare size={14} />,
       action: () => navigate('/tasks'),
-      group: 'Navigation',
+      group: t('Navigation'),
     },
     {
       id: 'nav-settings',
-      label: 'Go to Settings',
+      label: t('Go to Settings'),
       icon: <Settings size={14} />,
       action: () => navigate('/settings'),
-      group: 'Navigation',
+      group: t('Navigation'),
     },
     {
       id: 'new-contact',
-      label: 'New Contact',
-      sublabel: 'Create a new contact',
+      label: t('New Customer'),
+      sublabel: t('Create a new customer'),
       icon: <User size={14} className="text-accent" />,
       action: () => openDrawer('contact'),
-      group: 'Actions',
+      group: t('Actions'),
     },
     {
       id: 'new-company',
-      label: 'New Company',
-      sublabel: 'Add a company account',
+      label: t('New Company'),
+      sublabel: t('Add a company account'),
       icon: <Building2 size={14} className="text-accent" />,
       action: () => openDrawer('company'),
-      group: 'Actions',
+      group: t('Actions'),
     },
     {
       id: 'new-deal',
-      label: 'New Deal',
-      sublabel: 'Add a deal to your pipeline',
+      label: t('New Lead'),
+      sublabel: t('Someone interested in buying'),
       icon: <BarChart3 size={14} className="text-accent" />,
       action: () => openDrawer('deal'),
-      group: 'Actions',
+      group: t('Actions'),
     },
     {
       id: 'new-task',
-      label: 'New Task',
-      sublabel: 'Create a new task',
+      label: t('New Task'),
+      sublabel: t('Create a new task'),
       icon: <CheckSquare size={14} className="text-accent" />,
       action: () => openDrawer('task'),
-      group: 'Actions',
+      group: t('Actions'),
     },
     {
       id: 'log-activity',
-      label: 'Log Activity',
-      sublabel: 'Record a call, email, or meeting',
+      label: t('Log Activity'),
+      sublabel: t('Record a call, email, or meeting'),
       icon: <Phone size={14} className="text-accent" />,
       action: () => openDrawer('activity'),
-      group: 'Actions',
+      group: t('Actions'),
     },
   ];
 
@@ -141,7 +163,7 @@ export function CommandPalette() {
           sublabel: c.companies?.name ?? c.email ?? undefined,
           icon: <User size={14} className="text-text-tertiary" />,
           action: () => navigate(`/contacts/${c.id}`),
-          group: 'Contacts',
+          group: t('Customers'),
         })),
         ...(companies ?? []).slice(0, 5).map((c) => ({
           id: `company-${c.id}`,
@@ -149,7 +171,7 @@ export function CommandPalette() {
           sublabel: c.industry ?? c.domain ?? undefined,
           icon: <Building2 size={14} className="text-text-tertiary" />,
           action: () => navigate(`/companies/${c.id}`),
-          group: 'Companies',
+          group: t('Companies'),
         })),
         ...(deals ?? [])
           .filter(
@@ -167,7 +189,7 @@ export function CommandPalette() {
               navigate('/pipeline');
               openDrawer('deal', d.id);
             },
-            group: 'Deals',
+            group: t('Leads'),
           })),
       ]
     : [];
@@ -234,7 +256,7 @@ export function CommandPalette() {
           )}
           onKeyDown={handleKeyDown}
         >
-          <Dialog.Title className="sr-only">Command Palette</Dialog.Title>
+          <Dialog.Title className="sr-only">{t('Command Palette')}</Dialog.Title>
 
           {/* Search input */}
           <div className="flex items-center gap-3 px-4 py-3 border-b border-border-subtle">
@@ -243,7 +265,7 @@ export function CommandPalette() {
               ref={inputRef}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search contacts, companies, deals, or type a command…"
+              placeholder={t('Search customers, companies, leads, or type a command…')}
               className="flex-1 bg-transparent text-sm text-text-primary placeholder:text-text-quaternary outline-none"
             />
             {query && (
@@ -260,7 +282,7 @@ export function CommandPalette() {
           <div className="max-h-[60vh] overflow-y-auto py-1">
             {allItems.length === 0 ? (
               <div className="px-4 py-8 text-center text-sm text-text-quaternary">
-                No results for "{query}"
+                {t('No results for "')}{query}"
               </div>
             ) : (
               groups.map((group) => {
@@ -308,15 +330,15 @@ export function CommandPalette() {
           <div className="px-4 py-2 border-t border-border-subtle flex items-center gap-4">
             <span className="text-[10px] text-text-quaternary flex items-center gap-1">
               <kbd className="px-1 py-0.5 rounded border border-border-default font-mono text-[10px]">↑↓</kbd>
-              Navigate
+              {t('Navigate')}
             </span>
             <span className="text-[10px] text-text-quaternary flex items-center gap-1">
               <kbd className="px-1 py-0.5 rounded border border-border-default font-mono text-[10px]">↵</kbd>
-              Select
+              {t('Select')}
             </span>
             <span className="text-[10px] text-text-quaternary flex items-center gap-1">
               <kbd className="px-1 py-0.5 rounded border border-border-default font-mono text-[10px]">esc</kbd>
-              Close
+              {t('Close')}
             </span>
           </div>
         </Dialog.Content>

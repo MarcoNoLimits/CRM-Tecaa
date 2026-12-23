@@ -1,5 +1,6 @@
 import type { Session, User } from '@supabase/supabase-js';
 import { createDemoData, DEMO_USER_ID, type DemoData } from './data';
+import { runShopFunction } from './shop';
 import { DEMO_DATA_KEY, exitDemo } from './mode';
 
 // An in-memory stand-in for the parts of supabase-js the app uses. It supports the
@@ -14,6 +15,12 @@ const RELATIONS: Partial<Record<Table, Partial<Record<Table, string>>>> = {
   deals: { contacts: 'contact_id', companies: 'company_id', pipeline_stages: 'stage_id' },
   activities: { contacts: 'contact_id', companies: 'company_id', deals: 'deal_id' },
   tasks: { profiles: 'assignee_id' },
+  documents: { contacts: 'contact_id' },
+};
+
+/** Lists attached to a row: documents come with their lines and payments. */
+const CHILDREN: Partial<Record<Table, Partial<Record<Table, string>>>> = {
+  documents: { document_items: 'document_id', payments: 'document_id' },
 };
 
 const DEFAULTS: Partial<Record<Table, Record<string, unknown>>> = {
@@ -21,6 +28,7 @@ const DEFAULTS: Partial<Record<Table, Record<string, unknown>>> = {
   deals: { status: 'open' },
   tasks: { status: 'todo', priority: 'medium' },
   pipeline_stages: { probability: 0 },
+  products: { stock: 0 },
 };
 
 /** What happens to linked rows when a row is deleted, mirroring the SQL schema. */
@@ -29,18 +37,25 @@ const ON_DELETE: Partial<Record<Table, Array<[table: Table, column: string, acti
     ['contacts', 'company_id', 'null'],
     ['deals', 'company_id', 'null'],
     ['tasks', 'company_id', 'null'],
+    ['documents', 'company_id', 'null'],
     ['activities', 'company_id', 'cascade'],
   ],
   contacts: [
     ['deals', 'contact_id', 'null'],
     ['tasks', 'contact_id', 'null'],
+    ['documents', 'contact_id', 'null'],
     ['activities', 'contact_id', 'cascade'],
   ],
   deals: [
     ['tasks', 'deal_id', 'null'],
+    ['documents', 'deal_id', 'null'],
     ['activities', 'deal_id', 'cascade'],
   ],
   pipeline_stages: [['deals', 'stage_id', 'null']],
+  products: [
+    ['document_items', 'product_id', 'null'],
+    ['stock_movements', 'product_id', 'cascade'],
+  ],
 };
 
 function load(): DemoData {
@@ -82,11 +97,21 @@ function remove(table: Table, ids: Set<string>) {
 const matchesLike = (value: unknown, pattern: string) =>
   String(value ?? '').toLowerCase().includes(pattern.replace(/%/g, '').toLowerCase());
 
+/** Postgres order: NULL counts as the largest value. */
+function compare(x: string | number | null, y: string | number | null): number {
+  if (x === y) return 0;
+  if (x == null) return 1;
+  if (y == null) return -1;
+  return typeof x === 'string' ? x.localeCompare(String(y)) : x - Number(y);
+}
+
 class DemoQuery implements PromiseLike<Result> {
   private action: 'select' | 'insert' | 'update' | 'delete' = 'select';
   private payload: Record<string, unknown>[] = [];
   private filters: Array<(row: Row) => boolean> = [];
-  private sort: { column: string; ascending: boolean } | null = null;
+  private sort: Array<{ column: string; ascending: boolean }> = [];
+  private from = 0;
+  private to = Number.POSITIVE_INFINITY;
   private one = false;
 
   constructor(private table: Table) {}
@@ -116,6 +141,19 @@ class DemoQuery implements PromiseLike<Result> {
     this.filters.push((row) => values.includes(row[column]));
     return this;
   }
+  gt(column: string, value: number) {
+    this.filters.push((row) => Number(row[column]) > value);
+    return this;
+  }
+  limit(count: number) {
+    this.to = count - 1;
+    return this;
+  }
+  range(from: number, to: number) {
+    this.from = from;
+    this.to = to;
+    return this;
+  }
   ilike(column: string, pattern: string) {
     this.filters.push((row) => matchesLike(row[column], pattern));
     return this;
@@ -127,7 +165,7 @@ class DemoQuery implements PromiseLike<Result> {
     return this;
   }
   order(column: string, options?: { ascending?: boolean }) {
-    this.sort = { column, ascending: options?.ascending ?? true };
+    this.sort.push({ column, ascending: options?.ascending ?? true });
     return this;
   }
   single() {
@@ -178,19 +216,16 @@ class DemoQuery implements PromiseLike<Result> {
       }
     }
 
-    if (this.sort) {
-      const { column, ascending } = this.sort;
+    if (this.sort.length) {
       result = [...result].sort((a, b) => {
-        const x = a[column] as string | number | null;
-        const y = b[column] as string | number | null;
-        if (x === y) return 0;
-        // Postgres treats NULL as the largest value.
-        if (x == null) return ascending ? 1 : -1;
-        if (y == null) return ascending ? -1 : 1;
-        const order = typeof x === 'string' ? x.localeCompare(String(y)) : x - Number(y);
-        return ascending ? order : -order;
+        for (const { column, ascending } of this.sort) {
+          const order = compare(a[column] as string | number | null, b[column] as string | number | null);
+          if (order !== 0) return ascending ? order : -order;
+        }
+        return 0;
       });
     }
+    result = result.slice(this.from, this.to + 1);
 
     const joined = result.map((row) => this.join(row));
     if (!this.one) return { data: joined, error: null };
@@ -202,6 +237,9 @@ class DemoQuery implements PromiseLike<Result> {
     for (const [target, column] of Object.entries(RELATIONS[this.table] ?? {})) {
       extra[target] = rows(target as Table).find((other) => other.id === row[column]) ?? null;
     }
+    for (const [child, column] of Object.entries(CHILDREN[this.table] ?? {})) {
+      extra[child] = rows(child as Table).filter((other) => other[column] === row.id);
+    }
     return { ...row, ...extra };
   }
 }
@@ -209,7 +247,7 @@ class DemoQuery implements PromiseLike<Result> {
 const user = {
   id: DEMO_USER_ID,
   email: 'demo@tecaa.example',
-  user_metadata: { full_name: 'Demo User' },
+  user_metadata: { full_name: 'Awa Diarra' },
   app_metadata: {},
   aud: 'demo',
   created_at: new Date(0).toISOString(),
@@ -218,6 +256,15 @@ const session = { user, access_token: '', refresh_token: '', expires_in: 0, toke
 
 export const demoClient = {
   from: (table: Table) => new DemoQuery(table),
+  rpc: async (name: string, args: Record<string, unknown>): Promise<Result> => {
+    try {
+      const data = runShopFunction(db(), name, args);
+      save();
+      return { data, error: null };
+    } catch (error) {
+      return { data: null, error: error as Error };
+    }
+  },
   auth: {
     getSession: async () => ({ data: { session }, error: null }),
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),

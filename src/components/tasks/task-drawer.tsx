@@ -18,6 +18,7 @@ import { useCreateTask, useDeleteTask, useTask, useUpdateTask } from '../../hook
 import { useContacts } from '../../hooks/use-contacts';
 import { useCompanies } from '../../hooks/use-companies';
 import { cn } from '../../lib/utils';
+import { t } from '../../lib/i18n';
 
 const schema = z.object({
   title: z.string().min(1, 'Task title is required'),
@@ -67,7 +68,7 @@ function Field({
     <div className="flex flex-col gap-1.5">
       <label className="text-sm font-[510] text-text-secondary">{label}</label>
       {children}
-      {error && <p className="text-xs text-error">{error}</p>}
+      {error && <p className="text-xs text-error">{t(error)}</p>}
     </div>
   );
 }
@@ -132,9 +133,9 @@ export function TaskDrawer({ open, onClose, entityId }: TaskDrawerProps) {
               <CheckSquare size={16} className="text-accent" />
             </div>
             <div>
-              <DrawerTitle>{isEdit ? 'Edit Task' : 'New Task'}</DrawerTitle>
+              <DrawerTitle>{isEdit ? t('Edit Task') : t('New Task')}</DrawerTitle>
               <DrawerDescription>
-                {isEdit ? 'Update task details' : 'Create a new task to track your work'}
+                {isEdit ? t('Update task details') : t('Create a new task to track your work')}
               </DrawerDescription>
             </div>
           </div>
@@ -142,16 +143,16 @@ export function TaskDrawer({ open, onClose, entityId }: TaskDrawerProps) {
 
         <DrawerBody>
           <form id="task-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <Field label="Title" error={errors.title?.message}>
+            <Field label={t('Title')} error={errors.title?.message}>
               <Input
-                placeholder="Send follow-up email to Sarah"
+                placeholder={t('Send follow-up email to Sarah')}
                 {...register('title')}
               />
             </Field>
 
-            <Field label="Description" error={errors.description?.message}>
+            <Field label={t('Description')} error={errors.description?.message}>
               <textarea
-                placeholder="Additional context…"
+                placeholder={t('Additional context…')}
                 rows={3}
                 className={cn(
                   'w-full px-3 py-2 bg-bg-surface border border-border-default rounded-radius-md',
@@ -163,7 +164,7 @@ export function TaskDrawer({ open, onClose, entityId }: TaskDrawerProps) {
             </Field>
 
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Priority" error={errors.priority?.message}>
+              <Field label={t('Priority')} error={errors.priority?.message}>
                 <div className="relative">
                   <Flag size={14} className={`absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none ${PRIORITY_COLORS['medium']}`} />
                   <select
@@ -173,15 +174,15 @@ export function TaskDrawer({ open, onClose, entityId }: TaskDrawerProps) {
                       'text-sm text-text-primary appearance-none focus:outline-none focus:ring-2 focus:ring-accent',
                     )}
                   >
-                    <option value="urgent">Urgent</option>
-                    <option value="high">High</option>
-                    <option value="medium">Medium</option>
-                    <option value="low">Low</option>
+                    <option value="urgent">{t('Urgent')}</option>
+                    <option value="high">{t('High')}</option>
+                    <option value="medium">{t('Medium')}</option>
+                    <option value="low">{t('Low')}</option>
                   </select>
                 </div>
               </Field>
 
-              <Field label="Due Date" error={errors.due_date?.message}>
+              <Field label={t('Due Date')} error={errors.due_date?.message}>
                 <div className="relative">
                   <Calendar size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-quaternary pointer-events-none" />
                   <Input type="date" className="pl-8" {...register('due_date')} />
@@ -189,7 +190,7 @@ export function TaskDrawer({ open, onClose, entityId }: TaskDrawerProps) {
               </Field>
             </div>
 
-            <Field label="Status" error={errors.status?.message}>
+            <Field label={t('Status')} error={errors.status?.message}>
               <select
                 {...register('status')}
                 className={cn(
@@ -197,14 +198,14 @@ export function TaskDrawer({ open, onClose, entityId }: TaskDrawerProps) {
                   'text-sm text-text-primary appearance-none focus:outline-none focus:ring-2 focus:ring-accent',
                 )}
               >
-                <option value="todo">To do</option>
-                <option value="in_progress">In progress</option>
-                <option value="done">Done</option>
-                <option value="cancelled">Cancelled</option>
+                <option value="todo">{t('To do')}</option>
+                <option value="in_progress">{t('In progress')}</option>
+                <option value="done">{t('Done')}</option>
+                <option value="cancelled">{t('Cancelled')}</option>
               </select>
             </Field>
 
-            <Field label="Contact" error={errors.contact_id?.message}>
+            <Field label={t('Customer')} error={errors.contact_id?.message}>
               <select
                 {...register('contact_id')}
                 className={cn(
@@ -212,7 +213,7 @@ export function TaskDrawer({ open, onClose, entityId }: TaskDrawerProps) {
                   'text-sm text-text-primary appearance-none focus:outline-none focus:ring-2 focus:ring-accent',
                 )}
               >
-                <option value="">No contact</option>
+                <option value="">{t('No customer')}</option>
                 {(contacts ?? []).map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.first_name} {c.last_name}
@@ -221,7 +222,7 @@ export function TaskDrawer({ open, onClose, entityId }: TaskDrawerProps) {
               </select>
             </Field>
 
-            <Field label="Company" error={errors.company_id?.message}>
+            <Field label={t('Company')} error={errors.company_id?.message}>
               <select
                 {...register('company_id')}
                 className={cn(
@@ -229,7 +230,7 @@ export function TaskDrawer({ open, onClose, entityId }: TaskDrawerProps) {
                   'text-sm text-text-primary appearance-none focus:outline-none focus:ring-2 focus:ring-accent',
                 )}
               >
-                <option value="">No company</option>
+                <option value="">{t('No company')}</option>
                 {(companies ?? []).map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
@@ -245,7 +246,7 @@ export function TaskDrawer({ open, onClose, entityId }: TaskDrawerProps) {
               onConfirm={() => deleteTask.mutate(entityId, { onSuccess: onClose })}
             />
           )}
-          <Button variant="ghost" size="sm" onClick={onClose}>Cancel</Button>
+          <Button variant="ghost" size="sm" onClick={onClose}>{t('Cancel')}</Button>
           <Button
             variant="primary"
             size="sm"
@@ -253,7 +254,7 @@ export function TaskDrawer({ open, onClose, entityId }: TaskDrawerProps) {
             form="task-form"
             disabled={isSubmitting}
           >
-            {isSubmitting ? 'Saving…' : isEdit ? 'Save Changes' : 'Create Task'}
+            {isSubmitting ? t('Saving…') : isEdit ? t('Save Changes') : t('Create Task')}
           </Button>
         </DrawerFooter>
       </DrawerContent>

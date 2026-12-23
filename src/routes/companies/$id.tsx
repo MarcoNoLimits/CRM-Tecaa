@@ -7,8 +7,10 @@ import { Skeleton } from '../../components/ui';
 import { ConfirmButton } from '../../components/ui/confirm-button';
 import { useDeleteCompany } from '../../hooks/use-companies';
 import { useUIStore } from '../../stores/ui-store';
-import { format } from 'date-fns';
 import type { Company, Contact, DealWithRelations } from '../../types/schema';
+import { t } from '../../lib/i18n';
+import { format } from '../../lib/format';
+import { money } from '../../lib/format';
 
 export default function CompanyDetail() {
   const navigate = useNavigate();
@@ -69,7 +71,7 @@ export default function CompanyDetail() {
   }
 
   if (!company) {
-    return <div className="p-6 text-text-tertiary">Company not found.</div>;
+    return <div className="p-6 text-text-tertiary">{t('Company not found.')}</div>;
   }
 
   return (
@@ -81,7 +83,7 @@ export default function CompanyDetail() {
           className="flex items-center gap-1 text-text-tertiary hover:text-text-primary transition-colors text-sm"
         >
           <ChevronLeft size={16} />
-          Companies
+          {t('Companies')}
         </button>
         <span className="text-text-quaternary">/</span>
         <span className="text-sm text-text-primary font-[510]">{company.name}</span>
@@ -100,7 +102,7 @@ export default function CompanyDetail() {
             onClick={() => openDrawer('company', company.id)}
             className="px-3 py-1.5 text-sm font-[510] text-text-secondary border border-border-default rounded-radius-md hover:bg-bg-hover transition-colors"
           >
-            Edit
+            {t('Edit')}
           </button>
           <ConfirmButton
             onConfirm={() => deleteCompany.mutate(company.id, { onSuccess: () => navigate('/companies') })}
@@ -113,7 +115,7 @@ export default function CompanyDetail() {
         {/* Company info */}
         <div className="lg:col-span-2 space-y-5">
           <div className="bg-bg-panel border border-border-default rounded-radius-lg p-5 space-y-4">
-            <h2 className="text-sm font-[590] text-text-primary">Company Details</h2>
+            <h2 className="text-sm font-[590] text-text-primary">{t('Company Details')}</h2>
             <div className="space-y-3">
               {company.domain && (
                 <div className="flex items-center gap-3">
@@ -130,13 +132,13 @@ export default function CompanyDetail() {
               {company.size && (
                 <div className="flex items-center gap-3">
                   <Users size={15} className="text-text-quaternary shrink-0" />
-                  <span className="text-sm text-text-secondary">{company.size} employees</span>
+                  <span className="text-sm text-text-secondary">{t('{size} employees', { size: company.size })}</span>
                 </div>
               )}
               <div className="flex items-center gap-3">
                 <Calendar size={15} className="text-text-quaternary shrink-0" />
                 <span className="text-sm text-text-tertiary">
-                  Added {format(new Date(company.created_at), 'MMMM d, yyyy')}
+                  {t('Added')}{' '}{format(new Date(company.created_at), 'MMMM d, yyyy')}
                 </span>
               </div>
             </div>
@@ -147,7 +149,7 @@ export default function CompanyDetail() {
           {/* Contacts */}
           <div className="bg-bg-panel border border-border-default rounded-radius-lg p-5">
             <h2 className="text-sm font-[590] text-text-primary mb-4">
-              Contacts ({contacts?.length ?? 0})
+              {t('Customers (')}{contacts?.length ?? 0})
             </h2>
             {contacts && contacts.length > 0 ? (
               <div className="divide-y divide-border-subtle">
@@ -165,19 +167,19 @@ export default function CompanyDetail() {
                         <p className="text-xs text-text-tertiary">{contact.email}</p>
                       )}
                     </div>
-                    <span className="text-xs text-text-quaternary capitalize">{contact.status}</span>
+                    <span className="text-xs text-text-quaternary ">{t(contact.status)}</span>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-text-quaternary">No contacts linked.</p>
+              <p className="text-sm text-text-quaternary">{t('No customers linked.')}</p>
             )}
           </div>
 
           {/* Deals */}
           <div className="bg-bg-panel border border-border-default rounded-radius-lg p-5">
             <h2 className="text-sm font-[590] text-text-primary mb-4">
-              Deals ({deals?.length ?? 0})
+              {t('Leads (')}{deals?.length ?? 0})
             </h2>
             {deals && deals.length > 0 ? (
               <div className="space-y-2">
@@ -196,14 +198,14 @@ export default function CompanyDetail() {
                     </div>
                     {deal.value != null && (
                       <span className="text-sm font-[510] text-text-primary ml-2 shrink-0">
-                        ${deal.value.toLocaleString()}
+                        {money(deal.value)}
                       </span>
                     )}
                   </button>
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-text-quaternary">No deals linked.</p>
+              <p className="text-sm text-text-quaternary">{t('No leads linked.')}</p>
             )}
           </div>
         </div>

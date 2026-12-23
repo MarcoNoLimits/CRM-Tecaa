@@ -1,6 +1,7 @@
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { t } from '../../lib/i18n';
 
 // ─── Root ─────────────────────────────────────────────────────────────────────
 
@@ -55,7 +56,7 @@ export function DialogContent({ children, className }: DialogContentProps) {
             'text-text-tertiary hover:text-text-primary hover:bg-bg-hover',
             'transition-colors focus:outline-none focus:ring-2 focus:ring-accent',
           )}
-          aria-label="Close"
+          aria-label={t('Close')}
         >
           <X size={16} />
         </RadixDialog.Close>

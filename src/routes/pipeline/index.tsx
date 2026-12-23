@@ -22,18 +22,14 @@ import { Skeleton } from '../../components/ui';
 import { cn } from '../../lib/utils';
 import { useUIStore } from '../../stores/ui-store';
 import type { DealWithRelations, PipelineStage } from '../../types/schema';
+import { t } from '../../lib/i18n';
+import { shortMoney } from '../../lib/format';
 
 // Drop where the pointer is; fall back to the nearest card outside every column.
 const underPointer: CollisionDetection = (args) => {
   const hits = pointerWithin(args);
   return hits.length > 0 ? hits : closestCorners(args);
 };
-
-function formatValue(value: number | null): string {
-  if (value == null) return '';
-  if (value >= 1000) return `$${(value / 1000).toFixed(0)}k`;
-  return `$${value}`;
-}
 
 function DealCard({ deal }: { deal: DealWithRelations }) {
   const { openDrawer } = useUIStore();
@@ -56,7 +52,7 @@ function DealCard({ deal }: { deal: DealWithRelations }) {
       <div className="flex items-start justify-between gap-2 mb-2">
         <p className="text-sm font-[510] text-text-primary leading-tight">{deal.title}</p>
         {deal.value != null && (
-          <span className="text-xs font-[510] text-text-secondary shrink-0">{formatValue(deal.value)}</span>
+          <span className="text-xs font-[510] text-text-secondary shrink-0">{shortMoney(deal.value)}</span>
         )}
       </div>
       {deal.contacts && (
@@ -69,7 +65,7 @@ function DealCard({ deal }: { deal: DealWithRelations }) {
       )}
       {deal.pipeline_stages?.probability != null && deal.pipeline_stages.probability > 0 && (
         <div className="mt-2">
-          <span className="text-xs text-text-quaternary">{deal.pipeline_stages.probability}% likely</span>
+          <span className="text-xs text-text-quaternary">{t('{percent}% likely', { percent: deal.pipeline_stages.probability })}</span>
         </div>
       )}
     </div>
@@ -100,7 +96,7 @@ function StageColumn({
           {deals.length}
         </span>
         {totalValue > 0 && (
-          <span className="text-xs text-text-tertiary">{formatValue(totalValue)}</span>
+          <span className="text-xs text-text-tertiary">{shortMoney(totalValue)}</span>
         )}
       </div>
 
@@ -117,7 +113,7 @@ function StageColumn({
         </SortableContext>
         {deals.length === 0 && (
           <div className="flex items-center justify-center h-20">
-            <p className="text-xs text-text-quaternary">No deals</p>
+            <p className="text-xs text-text-quaternary">{t('No leads')}</p>
           </div>
         )}
       </div>
@@ -218,9 +214,9 @@ export default function PipelineIndex() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-[590] text-text-primary">Pipeline</h1>
+          <h1 className="text-2xl font-[590] text-text-primary">{t('Leads')}</h1>
           <p className="text-sm text-text-tertiary mt-0.5">
-            {deals ? `${deals.length} deal${deals.length !== 1 ? 's' : ''}` : 'Loading…'}
+            {deals ? t('{count} lead|{count} leads', { count: deals.length }) : t('Loading…')}
           </p>
         </div>
         <button
@@ -228,7 +224,7 @@ export default function PipelineIndex() {
           className="flex items-center gap-1.5 px-3 py-1.5 bg-accent hover:bg-accent-hover text-text-primary text-sm font-[510] rounded-radius-md transition-colors"
         >
           <Plus size={15} />
-          New Deal
+          {t('New Lead')}
         </button>
       </div>
 

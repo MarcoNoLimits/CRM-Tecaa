@@ -4,6 +4,19 @@ import { Button } from '../ui';
 import { cn } from '../../lib/utils';
 import { useAuth } from '../../hooks/use-auth';
 import { useUIStore } from '../../stores/ui-store';
+import { t } from '../../lib/i18n';
+
+const PAGE_NAMES: Record<string, string> = {
+  till: 'Till',
+  documents: 'Documents',
+  products: 'Products',
+  contacts: 'Customers',
+  companies: 'Companies',
+  pipeline: 'Leads',
+  activities: 'Activities',
+  tasks: 'Tasks',
+  settings: 'Settings',
+};
 
 export function Topbar() {
   const location = useLocation();
@@ -13,8 +26,7 @@ export function Topbar() {
 
   const getBreadcrumb = () => {
     const path = location.pathname.split('/').filter(Boolean);
-    if (path.length === 0) return 'Dashboard';
-    return path[0].charAt(0).toUpperCase() + path[0].slice(1);
+    return t(PAGE_NAMES[path[0]] ?? 'Dashboard');
   };
 
   const userInitial = (user?.user_metadata?.full_name?.[0] || user?.email?.[0] || 'U').toUpperCase();
@@ -38,7 +50,7 @@ export function Topbar() {
           >
             <div className="flex items-center gap-2">
               <Search size={14} className="text-text-tertiary" />
-              <span>Search CRM…</span>
+              <span>{t('Search CRM…')}</span>
             </div>
             <kbd className="inline-flex items-center px-1.5 py-0.5 rounded border border-border-subtle bg-bg-surface text-[10px] font-mono text-text-quaternary">
               ⌘K
@@ -54,7 +66,7 @@ export function Topbar() {
         >
           <span className="text-xs font-[590] text-bg-primary">{userInitial}</span>
         </div>
-        <Button variant="ghost" size="sm" onClick={() => signOut()} title="Sign out">
+        <Button variant="ghost" size="sm" onClick={() => signOut()} title={t('Sign out')}>
           <LogOut size={16} />
         </Button>
       </div>

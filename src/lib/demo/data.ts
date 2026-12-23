@@ -1,4 +1,20 @@
-import type { Activity, Company, Contact, Deal, PipelineStage, Profile, Task } from '../../types/schema';
+import type {
+  Activity,
+  Company,
+  Contact,
+  Deal,
+  DocumentItem,
+  Org,
+  Payment,
+  PaymentMethod,
+  PipelineStage,
+  Product,
+  Profile,
+  ShopDocument,
+  StockMovement,
+  Task,
+} from '../../types/schema';
+import { t } from '../i18n';
 
 // Fictional sample data. Names are invented, domains use the reserved .example
 // ending and phone numbers are not dialable.
@@ -11,13 +27,19 @@ export interface DemoData {
   deals: Deal[];
   activities: Activity[];
   tasks: Task[];
+  orgs: Org[];
+  products: Product[];
+  documents: ShopDocument[];
+  document_items: DocumentItem[];
+  payments: Payment[];
+  stock_movements: StockMovement[];
 }
 
 export const DEMO_USER_ID = 'demo-profile-1';
 
 const DAY = 24 * 60 * 60 * 1000;
 
-const TEAM = ['Demo User', 'Nadia Traoré', 'Paulo Domingos', 'Inês Cardoso'];
+const TEAM = ['Awa Diarra', 'Nadia Traoré', 'Paulo Domingos', 'Inês Cardoso'];
 
 const COMPANIES: Array<[name: string, industry: string, size: string]> = [
   ['Baía Azul Hotels', 'Other', '51-200'],
@@ -82,81 +104,122 @@ const LAST = [
   'Dembélé', 'Teixeira', 'Kouyaté', 'Francisco', 'Sissoko', 'Mendes', 'Camara', 'Almeida',
 ];
 
-const PRODUCTS: Array<[title: string, min: number, max: number]> = [
-  ['Website redesign', 2_000, 12_000],
-  ['Online booking system', 6_000, 24_000],
-  ['Online store launch', 7_000, 30_000],
-  ['CRM rollout', 9_000, 45_000],
-  ['Mobile app', 18_000, 85_000],
-  ['Stock management setup', 5_000, 28_000],
-  ['WhatsApp automation', 1_500, 9_000],
-  ['Annual support plan', 1_200, 14_000],
-  ['Staff training package', 1_000, 7_500],
-  ['Data dashboard', 4_000, 26_000],
-  ['Payment integration', 3_000, 18_000],
-  ['Network installation', 8_000, 60_000],
+/** What leads are asking for, with a price range in FCFA. */
+const REQUESTS: Array<[title: string, min: number, max: number]> = [
+  ['Office furniture', 450_000, 4_500_000],
+  ['Laptops', 900_000, 9_000_000],
+  ['Air conditioners', 600_000, 5_000_000],
+  ['Solar kit', 1_200_000, 12_000_000],
+  ['School supplies', 150_000, 2_500_000],
+  ['Generator', 800_000, 7_500_000],
+  ['Kitchen equipment', 500_000, 6_000_000],
+  ['Staff uniforms', 200_000, 1_800_000],
+  ['Cleaning supplies, monthly', 90_000, 700_000],
+  ['Water and drinks, monthly', 60_000, 500_000],
+];
+
+/** What the demo shop sells, in FCFA. */
+const PRODUCTS: Array<[name: string, category: string, price: number, cost: number]> = [
+  ['Rice 5 kg', 'Groceries', 3500, 2900],
+  ['Rice 25 kg', 'Groceries', 15000, 13000],
+  ['Sugar 1 kg', 'Groceries', 700, 560],
+  ['Cooking oil 1 L', 'Groceries', 1300, 1050],
+  ['Cooking oil 5 L', 'Groceries', 6000, 5000],
+  ['Powdered milk 400 g', 'Groceries', 2500, 2050],
+  ['Tomato paste 400 g', 'Groceries', 600, 430],
+  ['Spaghetti 500 g', 'Groceries', 450, 330],
+  ['Flour 1 kg', 'Groceries', 600, 470],
+  ['Green tea 250 g', 'Groceries', 900, 680],
+  ['Instant coffee 50 g', 'Groceries', 1200, 900],
+  ['Sardines', 'Groceries', 500, 360],
+  ['Mineral water 1.5 L', 'Drinks', 500, 320],
+  ['Mineral water, pack of 6', 'Drinks', 2700, 1900],
+  ['Orange juice 1 L', 'Drinks', 1000, 740],
+  ['Ginger juice 50 cl', 'Drinks', 500, 280],
+  ['Hibiscus juice 50 cl', 'Drinks', 500, 260],
+  ['Cola can 33 cl', 'Drinks', 400, 290],
+  ['Washing powder 1 kg', 'Home', 1500, 1150],
+  ['Bar soap', 'Home', 350, 230],
+  ['Bleach 1 L', 'Home', 800, 560],
+  ['Toilet paper, pack of 4', 'Home', 1000, 720],
+  ['Plastic bucket 15 L', 'Home', 1750, 1200],
+  ['Broom', 'Home', 1000, 600],
+  ['Toothpaste', 'Care', 750, 520],
+  ['Shampoo 400 ml', 'Care', 1800, 1300],
+  ['Body lotion 500 ml', 'Care', 2500, 1800],
+  ['Baby diapers, pack of 30', 'Care', 5500, 4500],
+  ['LED bulb 9 W', 'Electrical', 1000, 600],
+  ['Extension lead, 4 sockets', 'Electrical', 3500, 2300],
+  ['Phone charger USB-C', 'Electrical', 3000, 1700],
+  ['Earphones', 'Electrical', 2500, 1300],
+  ['Table fan', 'Electrical', 18500, 14000],
+  ['Rechargeable lamp', 'Electrical', 7500, 5200],
+  ['Exercise book 96 pages', 'School', 300, 180],
+  ['Ballpoint pens, pack of 10', 'School', 1000, 600],
+  ['School bag', 'School', 9000, 6000],
+  ['Calculator', 'School', 3500, 2200],
 ];
 
 const STAGES: Array<[name: string, color: string, probability: number, weight: number]> = [
-  ['Lead', '#7170ff', 10, 26],
-  ['Qualified', '#5e6ad2', 25, 24],
-  ['Proposal', '#828fff', 50, 22],
+  ['New', '#7170ff', 10, 26],
+  ['Interested', '#5e6ad2', 25, 24],
+  ['Quote sent', '#828fff', 50, 22],
   ['Negotiation', '#f59e0b', 75, 14],
-  ['Closed Won', '#27a644', 100, 24],
-  ['Closed Lost', '#62666d', 0, 12],
+  ['Won', '#27a644', 100, 24],
+  ['Lost', '#62666d', 0, 12],
 ];
 
 const SUBJECTS: Record<Activity['type'], Array<[subject: string, description: string]>> = {
   call: [
-    ['Discovery call', 'Went through current tools, team size and what slows them down.'],
+    ['First call', 'Went through what they need and when.'],
     ['Follow-up call on the proposal', 'They like the scope and want a clearer delivery date.'],
     ['Pricing call', 'Asked whether payment can be split in two parts.'],
-    ['Check-in call', 'Everything is running well. Interested in adding two more users.'],
+    ['Check-in call', 'Happy with the last order. Will buy again next month.'],
     ['Missed call, left a message', 'Try again in the morning.'],
   ],
   email: [
-    ['Sent proposal and price list', 'Included three options and the maintenance plan.'],
-    ['Shared case study', 'Similar company, delivered in five weeks.'],
+    ['Sent quote and price list', 'Included three options and delivery.'],
+    ['Sent photos of the products', 'They asked for two more colours.'],
     ['Sent contract for signature', 'Waiting for the finance director.'],
-    ['Answered technical questions', 'Hosting, backups and data export.'],
+    ['Answered questions', 'Warranty, delivery and payment.'],
     ['Introduction email', 'Referred by an existing client.'],
   ],
   meeting: [
-    ['Product demo with the team', 'Four people attended. The dashboard got the best reaction.'],
-    ['Kick-off meeting', 'Agreed on milestones, contacts and weekly updates.'],
-    ['On-site visit', 'Saw how orders are handled today, mostly on paper.'],
+    ['Visit to the shop', 'They looked at the models on display.'],
+    ['Order meeting', 'Agreed on quantities and delivery dates.'],
+    ['On-site visit', 'Measured the rooms for the installation.'],
     ['Contract review', 'Two small changes to the payment terms.'],
-    ['Quarterly review', 'Usage is up. Discussed plans for next year.'],
+    ['Yearly review', 'Discussed what they will need next year.'],
   ],
   note: [
     ['Budget approved', 'Confirmed by the director. Wants to start next month.'],
     ['Prefers WhatsApp to email', 'Usually answers in the afternoon.'],
     ['Comparing us with one competitor', 'Price is close. Support will decide it.'],
     ['New decision maker', 'Operations manager now owns this project.'],
-    ['Asked for a French version', 'Needed for the second office.'],
+    ['Second address', 'Half of the order goes to the other office.'],
   ],
 };
 
 const PLANNED: Array<[type: Activity['type'], subject: string, description: string]> = [
-  ['meeting', 'Product demo', 'Show the pipeline and the reports.'],
+  ['meeting', 'Show the products', 'Bring the samples.'],
   ['meeting', 'Contract meeting', 'Final questions before signing.'],
-  ['meeting', 'Site visit', 'See how orders are handled today.'],
+  ['meeting', 'Site visit', 'Measure before the installation.'],
   ['call', 'Follow-up call', 'Confirm the start date.'],
   ['call', 'Pricing call', 'Go through the three options.'],
-  ['email', 'Send updated quote', 'Add the training option.'],
+  ['email', 'Send updated quote', 'Add the delivery cost.'],
 ];
 
 const TASKS: Array<[title: string, description: string]> = [
-  ['Send revised proposal', 'Include the split payment option.'],
-  ['Schedule product demo', 'Offer two time slots.'],
+  ['Send the new quote', 'Include payment in two parts.'],
+  ['Plan the delivery', 'Offer two time slots.'],
   ['Prepare contract', 'Use the standard template.'],
   ['Call back about pricing', 'They asked for a call after lunch.'],
-  ['Send invoice', 'First half of the project fee.'],
-  ['Collect logo and photos', 'Needed before design starts.'],
+  ['Send the invoice', 'First half of the order.'],
+  ['Check the stock', 'Before confirming the order.'],
   ['Check in after delivery', 'Ask for a short testimonial.'],
-  ['Confirm meeting room', 'Six people expected.'],
+  ['Confirm the driver', 'Delivery in the morning.'],
   ['Update contact details', 'New phone number and job title.'],
-  ['Prepare training session', 'Two hours, for the sales team.'],
+  ['Prepare the order', 'Pack and label.'],
   ['Review contract changes', 'Payment terms only.'],
   ['Ask for a referral', 'Client is very happy with the result.'],
 ];
@@ -246,7 +309,7 @@ export function createDemoData(now = Date.now()): DemoData {
 
   const pipeline_stages: PipelineStage[] = STAGES.map(([name, color, probability], i) => ({
     id: `demo-stage-${i + 1}`,
-    name,
+    name: t(name),
     color,
     position: i,
     probability,
@@ -258,14 +321,14 @@ export function createDemoData(now = Date.now()): DemoData {
   STAGES.forEach(([name, , , count], stageIndex) => {
     for (let i = 0; i < count; i++) {
       const contact = pick(contacts);
-      const [product, min, max] = pick(PRODUCTS);
-      const status: Deal['status'] = name === 'Closed Won' ? 'won' : name === 'Closed Lost' ? 'lost' : 'open';
+      const [request, min, max] = pick(REQUESTS);
+      const status: Deal['status'] = name === 'Won' ? 'won' : name === 'Lost' ? 'lost' : 'open';
       const created = status === 'open' ? past(1, 75) : past(40, 300);
       const companyName = companies.find((c) => c.id === contact.company_id)?.name ?? '';
       deals.push({
         id: `demo-deal-${deals.length + 1}`,
-        title: `${product} for ${companyName}`,
-        value: Math.round(int(min, max) / 100) * 100,
+        title: t('{request} for {company}', { request: t(request), company: companyName }),
+        value: Math.round(int(min, max) / 5000) * 5000,
         stage_id: pipeline_stages[stageIndex].id,
         contact_id: contact.id,
         company_id: contact.company_id,
@@ -293,8 +356,8 @@ export function createDemoData(now = Date.now()): DemoData {
     activities.push({
       id: `demo-activity-${i + 1}`,
       type,
-      subject,
-      description,
+      subject: t(subject),
+      description: t(description),
       contact_id: contact?.id ?? null,
       company_id: contact?.company_id ?? null,
       deal_id: deal?.id ?? null,
@@ -317,8 +380,8 @@ export function createDemoData(now = Date.now()): DemoData {
     const created = past(1, 45);
     tasks.push({
       id: `demo-task-${i + 1}`,
-      title: contact ? `${title}: ${contact.first_name} ${contact.last_name}` : title,
-      description,
+      title: contact ? `${t(title)}: ${contact.first_name} ${contact.last_name}` : t(title),
+      description: t(description),
       status,
       priority: pick<Task['priority']>(['urgent', 'high', 'high', 'medium', 'medium', 'medium', 'low']),
       assignee_id: owner(),
@@ -332,5 +395,144 @@ export function createDemoData(now = Date.now()): DemoData {
     });
   }
 
-  return { profiles, companies, contacts, pipeline_stages, deals, activities, tasks };
+  // ── Shop ────────────────────────────────────────────────────────────────
+  const orgs: Org[] = [
+    {
+      id: 'demo-org',
+      name: 'Boutique Djigui',
+      currency: 'XOF',
+      phone: null,
+      address: 'Bamako',
+      tax_id: null,
+      tax_rate: 18,
+      receipt_note: null,
+    },
+  ];
+  const products: Product[] = PRODUCTS.map(([name, category, price, cost], i) => ({
+    id: `demo-product-${i + 1}`,
+    name: t(name),
+    category: t(category),
+    // 200-299 is the range shops use for their own labels, so no real product has these codes.
+    barcode: `20000000${String(i + 1).padStart(5, '0')}`,
+    price,
+    cost,
+    stock: i % 9 === 4 ? int(0, 4) : int(12, 90),
+    low_stock: 5,
+    created_at: at(-200),
+    updated_at: at(-200),
+  }));
+
+  const documents: ShopDocument[] = [];
+  const document_items: DocumentItem[] = [];
+  const payments: Payment[] = [];
+  const numbers = new Map<string, number>();
+  const methods: PaymentMethod[] = ['cash', 'cash', 'cash', 'orange_money', 'orange_money', 'wave', 'moov_money', 'card'];
+
+  const issue = (
+    type: ShopDocument['type'],
+    when: number,
+    contact: Contact | null,
+    lines: Array<[name: string, quantity: number, price: number, product?: Product]>,
+    options: Partial<Pick<ShopDocument, 'paid' | 'status' | 'source_id' | 'deal_id' | 'due_date' | 'notes'>> = {},
+  ): ShopDocument => {
+    const created = new Date(when);
+    const key = `${type}${created.getFullYear()}`;
+    numbers.set(key, (numbers.get(key) ?? 0) + 1);
+    const total = lines.reduce((sum, [, quantity, price]) => sum + quantity * price, 0);
+    const company = contact && companies.find((c) => c.id === contact.company_id);
+    const paid = options.paid ?? (type === 'invoice' ? total : 0);
+    const status = options.status ?? 'issued';
+    const doc: ShopDocument = {
+      id: `demo-document-${documents.length + 1}`,
+      type,
+      year: created.getFullYear(),
+      number: numbers.get(key)!,
+      source_id: options.source_id ?? null,
+      deal_id: options.deal_id ?? null,
+      contact_id: contact?.id ?? null,
+      company_id: company?.id ?? null,
+      customer_name: contact ? [company?.name, `${contact.first_name} ${contact.last_name}`].filter(Boolean).join(', ') : null,
+      due_date: options.due_date ?? null,
+      notes: options.notes ?? null,
+      discount: 0,
+      tax_rate: 18,
+      total,
+      paid,
+      owed: type === 'invoice' && status === 'issued' ? total - paid : 0,
+      status,
+      created_at: created.toISOString(),
+    };
+    documents.push(doc);
+    lines.forEach(([name, quantity, unit_price, product], index) =>
+      document_items.push({
+        id: `demo-item-${document_items.length + 1}`,
+        document_id: doc.id,
+        position: index + 1,
+        product_id: product?.id ?? null,
+        name,
+        quantity,
+        unit_price,
+        unit_cost: product?.cost ?? Math.round(unit_price * 0.78),
+      }),
+    );
+    if (paid > 0) {
+      payments.push({
+        id: `demo-payment-${payments.length + 1}`,
+        document_id: doc.id,
+        method: contact?.company_id && total > 200_000 ? 'transfer' : pick(methods),
+        amount: paid,
+        created_at: doc.created_at,
+      });
+    }
+    return doc;
+  };
+
+  const day = (time: number) => new Date(time).toISOString().slice(0, 10);
+  const orders = deals.filter((deal) => deal.status !== 'lost');
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  for (let back = 30; back >= 0; back--) {
+    const opening = start.getTime() - back * DAY + 8 * 60 * 60 * 1000;
+    const closing = Math.min(now, opening + 11 * 60 * 60 * 1000);
+    // Before opening time today, the morning's sales are placed just after midnight.
+    const from = closing > opening ? opening : start.getTime() - back * DAY;
+    const span = Math.max(60_000, (back === 0 ? now : closing) - from);
+    const sales = back === 0 ? 9 : int(9, 17);
+    for (let i = 0; i < sales; i++) {
+      const when = from + Math.floor((span * (i + 1)) / (sales + 1));
+      const lines = new Map<Product, number>();
+      for (let n = int(1, 4); n > 0; n--) lines.set(pick(products), int(1, 3));
+      const items = [...lines].map(([p, quantity]): [string, number, number, Product] => [p.name, quantity, p.price, p]);
+      const total = items.reduce((sum, [, quantity, price]) => sum + quantity * price, 0);
+      const credit = random() < 0.06;
+      issue('invoice', when, credit || random() < 0.15 ? pick(contacts) : null, items, credit ? { paid: Math.floor(total / 1000) * 500 } : {});
+    }
+    // Bigger orders: a quote, sometimes invoiced and delivered.
+    const deal = orders[(30 - back) % orders.length];
+    const contact = contacts.find((c) => c.id === deal.contact_id) ?? null;
+    if (contact && back > 0) {
+      const lines: Array<[string, number, number]> = [
+        [deal.title.split(` ${t('for')} `)[0], 1, (deal.value ?? 0) - 50_000],
+        [t('Delivery and installation'), 1, 50_000],
+      ];
+      const won = deal.status === 'won' || back % 3 === 0;
+      const when = closing - 30 * 60_000;
+      const quote = issue(back % 4 === 0 ? 'proforma' : 'quote', when, contact, lines, {
+        deal_id: deal.id,
+        due_date: day(when + 15 * DAY),
+        status: won ? 'invoiced' : 'issued',
+      });
+      if (won) {
+        const invoice = issue('invoice', when + 10 * 60_000, contact, lines, {
+          source_id: quote.id,
+          deal_id: deal.id,
+          due_date: day(when + 30 * DAY),
+          paid: back % 2 ? undefined : Math.round(quote.total / 2),
+        });
+        if (back % 5 === 0) issue('delivery_note', when + 20 * 60_000, contact, lines, { source_id: invoice.id });
+      }
+    }
+  }
+
+  return { profiles, companies, contacts, pipeline_stages, deals, activities, tasks, orgs, products, documents, document_items, payments, stock_movements: [] };
 }

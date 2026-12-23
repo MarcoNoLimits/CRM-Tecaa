@@ -3,8 +3,10 @@ import { CheckSquare, Plus, List, Columns } from 'lucide-react';
 import { useTasks, useToggleTask } from '../../hooks/use-tasks';
 import { useUIStore } from '../../stores/ui-store';
 import { Skeleton } from '../../components/ui';
-import { format, isPast, isToday } from 'date-fns';
+import { isPast, isToday } from 'date-fns';
 import type { TaskWithAssignee } from '../../types/schema';
+import { t } from '../../lib/i18n';
+import { format } from '../../lib/format';
 
 const PRIORITY_STYLES: Record<string, string> = {
   urgent: 'bg-error/10 text-error border-error/20',
@@ -28,8 +30,8 @@ function getDueDateStyle(task: TaskWithAssignee): string {
 }
 
 const BOARD_COLUMNS: Array<{ status: TaskWithAssignee['status']; label: string }> = [
-  { status: 'todo', label: 'To Do' },
-  { status: 'in_progress', label: 'In Progress' },
+  { status: 'todo', label: 'To do' },
+  { status: 'in_progress', label: 'In progress' },
   { status: 'done', label: 'Done' },
 ];
 
@@ -46,7 +48,7 @@ function TaskRow({ task }: { task: TaskWithAssignee }) {
     >
       <td className="px-4 py-3">
         <button
-          aria-label={task.status === 'done' ? 'Mark as not done' : 'Mark as done'}
+          aria-label={task.status === 'done' ? t('Mark as not done') : t('Mark as done')}
           onClick={(e) => {
             e.stopPropagation();
             toggle.mutate(task.id);
@@ -65,12 +67,12 @@ function TaskRow({ task }: { task: TaskWithAssignee }) {
       </td>
       <td className="px-4 py-3">
         <span className={`inline-flex items-center px-2 py-0.5 rounded-radius-full text-xs font-[510] border ${PRIORITY_STYLES[task.priority]}`}>
-          {task.priority}
+          {t(task.priority)}
         </span>
       </td>
       <td className="px-4 py-3">
         <span className={`text-xs font-[510] ${STATUS_STYLES[task.status]}`}>
-          {task.status.replace('_', ' ')}
+          {t(task.status)}
         </span>
       </td>
       <td className={`px-4 py-3 text-xs font-[510] ${getDueDateStyle(task)}`}>
@@ -91,7 +93,7 @@ function BoardCard({ task }: { task: TaskWithAssignee }) {
     >
       <div className="flex items-start gap-2">
         <button
-          aria-label={task.status === 'done' ? 'Mark as not done' : 'Mark as done'}
+          aria-label={task.status === 'done' ? t('Mark as not done') : t('Mark as done')}
           onClick={(e) => {
             e.stopPropagation();
             toggle.mutate(task.id);
@@ -106,7 +108,7 @@ function BoardCard({ task }: { task: TaskWithAssignee }) {
       </div>
       <div className="flex items-center gap-2 mt-2 ml-6">
         <span className={`text-xs px-1.5 py-0.5 rounded border ${PRIORITY_STYLES[task.priority]}`}>
-          {task.priority}
+          {t(task.priority)}
         </span>
         {task.due_date && (
           <span className={`text-xs ${getDueDateStyle(task)}`}>
@@ -131,23 +133,23 @@ export default function TasksIndex() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-[590] text-text-primary">Tasks</h1>
+          <h1 className="text-2xl font-[590] text-text-primary">{t('Tasks')}</h1>
           <p className="text-sm text-text-tertiary mt-0.5">
-            {tasks ? `${tasks.length} task${tasks.length !== 1 ? 's' : ''}` : 'Loading…'}
+            {tasks ? t('{count} task|{count} tasks', { count: tasks.length }) : t('Loading…')}
           </p>
         </div>
         <div className="flex items-center gap-2">
           {/* View toggle */}
           <div className="flex items-center bg-bg-surface border border-border-default rounded-radius-md p-0.5">
             <button
-              aria-label="List view"
+              aria-label={t('List view')}
               onClick={() => setView('list')}
               className={`p-1.5 rounded transition-colors ${view === 'list' ? 'bg-bg-surface-2 text-text-primary' : 'text-text-quaternary hover:text-text-tertiary'}`}
             >
               <List size={15} />
             </button>
             <button
-              aria-label="Board view"
+              aria-label={t('Board view')}
               onClick={() => setView('board')}
               className={`p-1.5 rounded transition-colors ${view === 'board' ? 'bg-bg-surface-2 text-text-primary' : 'text-text-quaternary hover:text-text-tertiary'}`}
             >
@@ -159,7 +161,7 @@ export default function TasksIndex() {
             className="flex items-center gap-1.5 px-3 py-1.5 bg-accent hover:bg-accent-hover text-text-primary text-sm font-[510] rounded-radius-md transition-colors"
           >
             <Plus size={15} />
-            New Task
+            {t('New Task')}
           </button>
         </div>
       </div>
@@ -177,10 +179,10 @@ export default function TasksIndex() {
             <thead>
               <tr className="border-b border-border-default">
                 <th className="px-4 py-3 text-left w-10" />
-                <th className="px-4 py-3 text-left font-[510] text-text-tertiary">Title</th>
-                <th className="px-4 py-3 text-left font-[510] text-text-tertiary">Priority</th>
-                <th className="px-4 py-3 text-left font-[510] text-text-tertiary">Status</th>
-                <th className="px-4 py-3 text-left font-[510] text-text-tertiary">Due Date</th>
+                <th className="px-4 py-3 text-left font-[510] text-text-tertiary">{t('Title')}</th>
+                <th className="px-4 py-3 text-left font-[510] text-text-tertiary">{t('Priority')}</th>
+                <th className="px-4 py-3 text-left font-[510] text-text-tertiary">{t('Status')}</th>
+                <th className="px-4 py-3 text-left font-[510] text-text-tertiary">{t('Due Date')}</th>
               </tr>
             </thead>
             <tbody>
@@ -193,8 +195,8 @@ export default function TasksIndex() {
                       <div className="w-12 h-12 rounded-radius-full bg-bg-surface-2 flex items-center justify-center">
                         <CheckSquare size={22} className="text-text-quaternary" />
                       </div>
-                      <p className="font-[510] text-text-secondary">No tasks yet</p>
-                      <p className="text-sm text-text-tertiary">Create your first task to get started.</p>
+                      <p className="font-[510] text-text-secondary">{t('No tasks yet')}</p>
+                      <p className="text-sm text-text-tertiary">{t('Create your first task to get started.')}</p>
                     </div>
                   </td>
                 </tr>
@@ -210,7 +212,7 @@ export default function TasksIndex() {
             return (
               <div key={status} className="w-72 shrink-0 bg-bg-panel border border-border-default rounded-radius-lg overflow-hidden">
                 <div className="flex items-center justify-between px-3 py-3 border-b border-border-subtle">
-                  <span className="text-sm font-[510] text-text-primary">{label}</span>
+                  <span className="text-sm font-[510] text-text-primary">{t(label)}</span>
                   <span className="text-xs text-text-quaternary bg-bg-surface px-1.5 py-0.5 rounded-radius-full">
                     {columnTasks.length}
                   </span>
@@ -220,7 +222,7 @@ export default function TasksIndex() {
                     <BoardCard key={task.id} task={task} />
                   ))}
                   {columnTasks.length === 0 && (
-                    <p className="text-xs text-text-quaternary text-center py-4">Empty</p>
+                    <p className="text-xs text-text-quaternary text-center py-4">{t('Empty')}</p>
                   )}
                 </div>
               </div>
