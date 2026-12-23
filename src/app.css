@@ -4,6 +4,8 @@
 
 @layer base {
   :root {
+    color-scheme: dark;
+
     /* Background Hierarchy (luminance stepping) */
     --color-bg-primary: #08090a;
     --color-bg-panel: #0f1011;
