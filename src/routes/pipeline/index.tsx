@@ -3,9 +3,13 @@ import {
   DndContext,
   DragOverlay,
   closestCorners,
+  pointerWithin,
+  type CollisionDetection,
   type DragStartEvent,
   type DragEndEvent,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
+  useDroppable,
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
@@ -15,8 +19,15 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../../lib/supabase';
 import { Plus, User } from 'lucide-react';
 import { Skeleton } from '../../components/ui';
+import { cn } from '../../lib/utils';
 import { useUIStore } from '../../stores/ui-store';
 import type { DealWithRelations, PipelineStage } from '../../types/schema';
+
+// Drop where the pointer is; fall back to the nearest card outside every column.
+const underPointer: CollisionDetection = (args) => {
+  const hits = pointerWithin(args);
+  return hits.length > 0 ? hits : closestCorners(args);
+};
 
 function formatValue(value: number | null): string {
   if (value == null) return '';
@@ -24,8 +35,9 @@ function formatValue(value: number | null): string {
   return `$${value}`;
 }
 
-function DealCard({ deal, isDragging }: { deal: DealWithRelations; isDragging?: boolean }) {
-  const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: deal.id });
+function DealCard({ deal }: { deal: DealWithRelations }) {
+  const { openDrawer } = useUIStore();
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: deal.id });
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
@@ -38,6 +50,7 @@ function DealCard({ deal, isDragging }: { deal: DealWithRelations; isDragging?: 
       style={style}
       {...attributes}
       {...listeners}
+      onClick={() => openDrawer('deal', deal.id)}
       className="bg-bg-surface hover:bg-bg-surface-2 border border-border-default rounded-radius-lg p-3 cursor-grab active:cursor-grabbing transition-colors select-none"
     >
       <div className="flex items-start justify-between gap-2 mb-2">
@@ -71,6 +84,8 @@ function StageColumn({
   deals: DealWithRelations[];
 }) {
   const totalValue = deals.reduce((sum, d) => sum + (d.value ?? 0), 0);
+  // The column itself accepts drops, so deals can go into an empty stage.
+  const { setNodeRef, isOver } = useDroppable({ id: stage.id });
 
   return (
     <div className="flex flex-col w-72 shrink-0 bg-bg-panel border border-border-default rounded-radius-lg overflow-hidden">
@@ -90,7 +105,11 @@ function StageColumn({
       </div>
 
       {/* Cards */}
-      <div className="flex-1 p-2 space-y-2 overflow-y-auto min-h-[120px]">
+      <div
+        ref={setNodeRef}
+        data-testid={`stage-${stage.name}`}
+        className={cn('flex-1 p-2 space-y-2 overflow-y-auto min-h-[120px] transition-colors', isOver && 'bg-bg-hover')}
+      >
         <SortableContext items={deals.map((d) => d.id)} strategy={verticalListSortingStrategy}>
           {deals.map((deal) => (
             <DealCard key={deal.id} deal={deal} />
@@ -112,7 +131,9 @@ export default function PipelineIndex() {
   const { openDrawer } = useUIStore();
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    // A short press starts a drag on phones, so swiping still scrolls the board.
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
   );
 
   const { data: stages, isLoading: loadingStages } = useQuery({
@@ -139,11 +160,19 @@ export default function PipelineIndex() {
     },
   });
 
+  // Dropping a deal in a won or lost stage also closes it, so totals stay right.
+  const statusForStage = (stageId: string): DealWithRelations['status'] => {
+    const name = stages?.find((s) => s.id === stageId)?.name ?? '';
+    if (/\bwon\b/i.test(name)) return 'won';
+    if (/\blost\b/i.test(name)) return 'lost';
+    return 'open';
+  };
+
   const moveDeal = useMutation({
     mutationFn: async ({ dealId, stageId }: { dealId: string; stageId: string }) => {
       const { error } = await supabase
         .from('deals')
-        .update({ stage_id: stageId, updated_at: new Date().toISOString() })
+        .update({ stage_id: stageId, status: statusForStage(stageId), updated_at: new Date().toISOString() })
         .eq('id', dealId);
       if (error) throw error;
     },
@@ -151,7 +180,7 @@ export default function PipelineIndex() {
       await queryClient.cancelQueries({ queryKey: ['deals'] });
       const previous = queryClient.getQueryData<DealWithRelations[]>(['deals']);
       queryClient.setQueryData<DealWithRelations[]>(['deals'], (old) =>
-        (old ?? []).map((d) => (d.id === dealId ? { ...d, stage_id: stageId } : d)),
+        (old ?? []).map((d) => (d.id === dealId ? { ...d, stage_id: stageId, status: statusForStage(stageId) } : d)),
       );
       return { previous };
     },
@@ -196,7 +225,7 @@ export default function PipelineIndex() {
         </div>
         <button
           onClick={() => openDrawer('deal')}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-accent hover:bg-accent-hover text-white text-sm font-[510] rounded-radius-md transition-colors"
+          className="flex items-center gap-1.5 px-3 py-1.5 bg-accent hover:bg-accent-hover text-text-primary text-sm font-[510] rounded-radius-md transition-colors"
         >
           <Plus size={15} />
           New Deal
@@ -213,7 +242,7 @@ export default function PipelineIndex() {
       ) : (
         <DndContext
           sensors={sensors}
-          collisionDetection={closestCorners}
+          collisionDetection={underPointer}
           onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}
         >

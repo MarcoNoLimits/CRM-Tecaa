@@ -2,7 +2,7 @@
 -- CRM-Tecaa: Test User Creation & Demo Seed Data
 -- Run this in Supabase SQL Editor to seed the test user:
 -- Email:    admin@tecaa.com
--- Password: Password123!
+-- Password: random on every run; set a real one in the Supabase dashboard
 -- =============================================================================
 
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
@@ -38,7 +38,7 @@ BEGIN
       'authenticated',
       'authenticated',
       'admin@tecaa.com',
-      crypt('Password123!', gen_salt('bf')),
+      crypt(gen_random_uuid()::text, gen_salt('bf')),
       NOW(),
       NOW(),
       NOW(),
@@ -54,7 +54,7 @@ BEGIN
   ELSE
     SELECT id INTO test_user_id FROM auth.users WHERE email = 'admin@tecaa.com';
     UPDATE auth.users
-    SET encrypted_password = crypt('Password123!', gen_salt('bf')),
+    SET encrypted_password = crypt(gen_random_uuid()::text, gen_salt('bf')),
         email_confirmed_at = COALESCE(email_confirmed_at, NOW()),
         raw_user_meta_data = '{"full_name":"Test Admin"}'
     WHERE id = test_user_id;

@@ -15,7 +15,7 @@ export function useTasks(filters?: TaskFilters) {
     queryFn: async () => {
       let query = supabase
         .from('tasks')
-        .select('*, profiles(id, full_name)')
+        .select('*, profiles!assignee_id(id, full_name)')
         .order('created_at', { ascending: false });
       if (filters?.status) query = query.eq('status', filters.status);
       if (filters?.assignee_id) query = query.eq('assignee_id', filters.assignee_id);
@@ -34,7 +34,7 @@ export function useTask(id: string) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('tasks')
-        .select('*, profiles(id, full_name)')
+        .select('*, profiles!assignee_id(id, full_name)')
         .eq('id', id)
         .single();
       if (error) throw error;
@@ -51,7 +51,7 @@ export function useCreateTask() {
       const { data, error } = await supabase
         .from('tasks')
         .insert(payload)
-        .select('*, profiles(id, full_name)')
+        .select('*, profiles!assignee_id(id, full_name)')
         .single();
       if (error) throw error;
       return data as unknown as TaskWithAssignee;
@@ -96,7 +96,7 @@ export function useUpdateTask() {
         .from('tasks')
         .update(payload)
         .eq('id', id)
-        .select('*, profiles(id, full_name)')
+        .select('*, profiles!assignee_id(id, full_name)')
         .single();
       if (error) throw error;
       return data as unknown as TaskWithAssignee;
@@ -160,7 +160,7 @@ export function useToggleTask() {
         .from('tasks')
         .update({ status: newStatus, updated_at: new Date().toISOString() })
         .eq('id', id)
-        .select('*, profiles(id, full_name)')
+        .select('*, profiles!assignee_id(id, full_name)')
         .single();
       if (error) throw error;
       return data as unknown as TaskWithAssignee;

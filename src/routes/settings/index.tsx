@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
-import { Plus, Trash2, Settings, Users } from 'lucide-react';
-import { usePipelineStages, useCreateStage, useDeleteStage } from '../../hooks/use-pipeline-stages';
+import { ArrowDown, ArrowUp, Plus, Trash2, Settings, Users } from 'lucide-react';
+import { usePipelineStages, useCreateStage, useDeleteStage, useReorderStages } from '../../hooks/use-pipeline-stages';
+import { useTeam } from '../../hooks/use-membership';
 import { Skeleton, Button, Input } from '../../components/ui';
 
 const PRESET_COLORS = [
@@ -13,6 +14,8 @@ export default function SettingsIndex() {
   const { data: stages, isLoading } = usePipelineStages();
   const createStage = useCreateStage();
   const deleteStage = useDeleteStage();
+  const reorderStages = useReorderStages();
+  const { data: team } = useTeam();
 
   const [newName, setNewName] = useState('');
   const [newColor, setNewColor] = useState(PRESET_COLORS[0]);
@@ -26,6 +29,13 @@ export default function SettingsIndex() {
       position: (stages?.length ?? 0) + 1,
     });
     setNewName('');
+  };
+
+  const move = (index: number, step: number) => {
+    const next = [...(stages ?? [])];
+    const [stage] = next.splice(index, 1);
+    next.splice(index + step, 0, stage);
+    reorderStages.mutate(next.map(({ id }, position) => ({ id, position })));
   };
 
   const handleDelete = (id: string) => {
@@ -69,7 +79,7 @@ export default function SettingsIndex() {
             <div className="px-5 py-4 border-b border-border-default">
               <h2 className="text-sm font-[590] text-text-primary">Pipeline Stages</h2>
               <p className="text-xs text-text-tertiary mt-0.5">
-                Customize the stages in your deal pipeline. Drag to reorder (coming soon).
+                Add, remove or reorder the stages of your deal pipeline.
               </p>
             </div>
 
@@ -84,14 +94,31 @@ export default function SettingsIndex() {
                   </div>
                 ))
               ) : (
-                (stages ?? []).map((stage) => (
+                (stages ?? []).map((stage, index) => (
                   <div key={stage.id} className="px-5 py-3 flex items-center gap-3 hover:bg-bg-hover transition-colors">
                     <div
                       className="w-3 h-3 rounded-full shrink-0"
                       style={{ backgroundColor: stage.color ?? '#5e6ad2' }}
                     />
                     <span className="text-sm font-[510] text-text-primary flex-1">{stage.name}</span>
-                    <span className="text-xs text-text-quaternary">Position {stage.position}</span>
+                    <button
+                      type="button"
+                      aria-label={`Move ${stage.name} up`}
+                      disabled={index === 0}
+                      onClick={() => move(index, -1)}
+                      className="p-1.5 rounded text-text-quaternary hover:text-text-primary disabled:opacity-30"
+                    >
+                      <ArrowUp size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Move ${stage.name} down`}
+                      disabled={index === (stages ?? []).length - 1}
+                      onClick={() => move(index, 1)}
+                      className="p-1.5 rounded text-text-quaternary hover:text-text-primary disabled:opacity-30"
+                    >
+                      <ArrowDown size={14} />
+                    </button>
                     <button
                       onClick={() => handleDelete(stage.id)}
                       className={`p-1.5 rounded transition-colors ${
@@ -148,14 +175,16 @@ export default function SettingsIndex() {
 
         {/* Team */}
         <Tabs.Content value="team">
-          <div className="bg-bg-panel border border-border-default rounded-radius-lg p-8 text-center">
-            <div className="w-12 h-12 rounded-radius-full bg-bg-surface-2 flex items-center justify-center mx-auto mb-3">
-              <Users size={22} className="text-text-quaternary" />
-            </div>
-            <p className="font-[510] text-text-secondary">Team management coming soon</p>
-            <p className="text-sm text-text-tertiary mt-1">
-              Invite team members, manage roles, and set permissions.
-            </p>
+          <div className="bg-bg-panel border border-border-default rounded-radius-lg divide-y divide-border-subtle">
+            {(team ?? []).map((person) => (
+              <div key={person.id} className="px-5 py-3 flex items-center gap-3">
+                <div className="w-8 h-8 rounded-radius-full bg-bg-surface-2 flex items-center justify-center text-xs font-[590] text-text-primary">
+                  {(person.full_name ?? '?')[0].toUpperCase()}
+                </div>
+                <span className="text-sm font-[510] text-text-primary flex-1">{person.full_name ?? 'No name'}</span>
+                <span className="text-xs text-text-tertiary capitalize">{person.role}</span>
+              </div>
+            ))}
           </div>
         </Tabs.Content>
       </Tabs.Root>

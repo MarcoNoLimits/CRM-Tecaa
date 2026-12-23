@@ -37,12 +37,20 @@ type ViewMode = 'list' | 'board';
 
 function TaskRow({ task }: { task: TaskWithAssignee }) {
   const toggle = useToggleTask();
+  const { openDrawer } = useUIStore();
 
   return (
-    <tr className="border-b border-border-subtle hover:bg-bg-hover transition-colors last:border-0">
+    <tr
+      onClick={() => openDrawer('task', task.id)}
+      className="border-b border-border-subtle hover:bg-bg-hover cursor-pointer transition-colors last:border-0"
+    >
       <td className="px-4 py-3">
         <button
-          onClick={() => toggle.mutate(task.id)}
+          aria-label={task.status === 'done' ? 'Mark as not done' : 'Mark as done'}
+          onClick={(e) => {
+            e.stopPropagation();
+            toggle.mutate(task.id);
+          }}
           className="w-4 h-4 rounded border border-border-default flex items-center justify-center hover:border-accent transition-colors"
         >
           {task.status === 'done' && (
@@ -74,12 +82,20 @@ function TaskRow({ task }: { task: TaskWithAssignee }) {
 
 function BoardCard({ task }: { task: TaskWithAssignee }) {
   const toggle = useToggleTask();
+  const { openDrawer } = useUIStore();
 
   return (
-    <div className="bg-bg-surface hover:bg-bg-surface-2 border border-border-default rounded-radius-lg p-3 transition-colors">
+    <div
+      onClick={() => openDrawer('task', task.id)}
+      className="bg-bg-surface hover:bg-bg-surface-2 border border-border-default rounded-radius-lg p-3 cursor-pointer transition-colors"
+    >
       <div className="flex items-start gap-2">
         <button
-          onClick={() => toggle.mutate(task.id)}
+          aria-label={task.status === 'done' ? 'Mark as not done' : 'Mark as done'}
+          onClick={(e) => {
+            e.stopPropagation();
+            toggle.mutate(task.id);
+          }}
           className="w-4 h-4 mt-0.5 rounded border border-border-default flex items-center justify-center hover:border-accent transition-colors shrink-0"
         >
           {task.status === 'done' && <div className="w-2 h-2 rounded-sm bg-success" />}
@@ -124,12 +140,14 @@ export default function TasksIndex() {
           {/* View toggle */}
           <div className="flex items-center bg-bg-surface border border-border-default rounded-radius-md p-0.5">
             <button
+              aria-label="List view"
               onClick={() => setView('list')}
               className={`p-1.5 rounded transition-colors ${view === 'list' ? 'bg-bg-surface-2 text-text-primary' : 'text-text-quaternary hover:text-text-tertiary'}`}
             >
               <List size={15} />
             </button>
             <button
+              aria-label="Board view"
               onClick={() => setView('board')}
               className={`p-1.5 rounded transition-colors ${view === 'board' ? 'bg-bg-surface-2 text-text-primary' : 'text-text-quaternary hover:text-text-tertiary'}`}
             >
@@ -138,7 +156,7 @@ export default function TasksIndex() {
           </div>
           <button
             onClick={() => openDrawer('task')}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-accent hover:bg-accent-hover text-white text-sm font-[510] rounded-radius-md transition-colors"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-accent hover:bg-accent-hover text-text-primary text-sm font-[510] rounded-radius-md transition-colors"
           >
             <Plus size={15} />
             New Task
@@ -154,8 +172,8 @@ export default function TasksIndex() {
         </div>
       ) : view === 'list' ? (
         /* List view */
-        <div className="bg-bg-panel border border-border-default rounded-radius-lg overflow-hidden">
-          <table className="w-full text-sm">
+        <div className="bg-bg-panel border border-border-default rounded-radius-lg overflow-x-auto">
+          <table className="w-full min-w-[640px] text-sm">
             <thead>
               <tr className="border-b border-border-default">
                 <th className="px-4 py-3 text-left w-10" />

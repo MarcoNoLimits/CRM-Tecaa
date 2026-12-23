@@ -2,7 +2,7 @@
 
 **A customer relationship manager for small teams: contacts, companies, a deal pipeline, activities and tasks.**
 
-> **Status: early work in progress.** The app is scaffolded with all its modules, data hooks and tests, but it isn't deployed yet.
+**Live demo:** [crm.tecaa.xyz/demo](https://crm.tecaa.xyz/demo). No account needed. It runs on sample data in your own browser.
 
 ## Modules
 
@@ -39,7 +39,7 @@ The database schema is in [`supabase/migrations/`](supabase/migrations/): profil
 ## Running locally
 
 ```bash
-npm install
+npm ci
 cp .env.example .env    # set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY
 npm run dev
 ```
@@ -50,6 +50,20 @@ npm run dev
 | `npm test` | Unit tests (Vitest) |
 | `npx playwright test` | End-to-end tests for sign-in, contacts and the pipeline |
 | `npm run lint` | Biome checks |
+
+## Access
+
+Accounts are invitation-only. The Supabase project is shared with other apps, so the CRM keeps its own access list. To let someone in, add their account in the SQL editor:
+
+```sql
+insert into crm.profiles (id, full_name) select id, 'Their Name' from auth.users where email = 'person@example.com'
+  on conflict (id) do nothing;
+insert into crm.members (user_id) select id from auth.users where email = 'person@example.com';
+```
+
+## Deployment
+
+Cloudflare Workers static assets, configured in [`wrangler.jsonc`](wrangler.jsonc). `npx wrangler deploy` builds and publishes to crm.tecaa.xyz.
 
 ## Project structure
 

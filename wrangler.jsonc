@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "crm-tecaa",
+  // Cloudflare account that owns tecaa.xyz. Not a secret.
+  "account_id": "951dacac8f72bd27688df9d289b124d4",
+  "compatibility_date": "2026-12-01",
+  // Runs before every deploy, locally and in Cloudflare's Git integration (`npx wrangler deploy`).
+  "build": { "command": "npm run build", "watch_dir": ["src"] },
+  "routes": [{ "pattern": "crm.tecaa.xyz", "custom_domain": true }],
+  "assets": {
+    "directory": "./dist",
+    // Client-side routes such as /contacts/123 all load index.html.
+    "not_found_handling": "single-page-application"
+  }
+}

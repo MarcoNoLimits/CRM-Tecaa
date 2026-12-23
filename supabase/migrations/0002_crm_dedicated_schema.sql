@@ -198,7 +198,7 @@ WHERE NOT EXISTS (SELECT 1 FROM crm.pipeline_stages LIMIT 1);
 -- 14. Create / Seed Test Admin User directly into auth.users (bypasses email rate limits)
 -- Credentials:
 -- Email:    admin@tecaa.com
--- Password: Password123!
+-- Password: random on every run; set a real one in the Supabase dashboard
 DO $$
 DECLARE
   test_user_id UUID := 'a0000000-0000-0000-0000-000000000001';
@@ -228,7 +228,7 @@ BEGIN
       'authenticated',
       'authenticated',
       'admin@tecaa.com',
-      crypt('Password123!', gen_salt('bf')),
+      crypt(gen_random_uuid()::text, gen_salt('bf')),
       NOW(),
       NOW(),
       NOW(),
@@ -244,7 +244,7 @@ BEGIN
   ELSE
     SELECT id INTO test_user_id FROM auth.users WHERE email = 'admin@tecaa.com';
     UPDATE auth.users
-    SET encrypted_password = crypt('Password123!', gen_salt('bf')),
+    SET encrypted_password = crypt(gen_random_uuid()::text, gen_salt('bf')),
         email_confirmed_at = COALESCE(email_confirmed_at, NOW()),
         raw_user_meta_data = '{"full_name":"Test Admin"}'
     WHERE id = test_user_id;

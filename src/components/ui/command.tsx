@@ -163,7 +163,10 @@ export function CommandPalette() {
             label: d.title,
             sublabel: d.pipeline_stages?.name ?? undefined,
             icon: <BarChart3 size={14} className="text-text-tertiary" />,
-            action: () => navigate('/pipeline'),
+            action: () => {
+              navigate('/pipeline');
+              openDrawer('deal', d.id);
+            },
             group: 'Deals',
           })),
       ]
@@ -221,6 +224,7 @@ export function CommandPalette() {
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 bg-black/50 backdrop-blur-[2px] z-40 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0" />
         <Dialog.Content
+          aria-describedby={undefined}
           className={cn(
             'fixed top-[15vh] left-1/2 -translate-x-1/2 z-50 w-full max-w-xl',
             'bg-bg-panel border border-border-default rounded-radius-xl shadow-2xl overflow-hidden',

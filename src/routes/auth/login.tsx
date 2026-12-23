@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useAuth } from '../../hooks/use-auth';
+import { enterDemo } from '../../lib/demo/mode';
 import { cn } from '../../lib/utils';
 
 // ─── Schemas ─────────────────────────────────────────────────────────────────
@@ -13,14 +14,7 @@ const loginSchema = z.object({
   password: z.string().min(8, 'Password must be at least 8 characters'),
 });
 
-const signUpSchema = z.object({
-  fullName: z.string().min(2, 'Name must be at least 2 characters'),
-  email: z.string().email('Enter a valid email'),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
-});
-
 type LoginValues = z.infer<typeof loginSchema>;
-type SignUpValues = z.infer<typeof signUpSchema>;
 
 // ─── Sub-components ──────────────────────────────────────────────────────────
 
@@ -54,8 +48,8 @@ function Field({ label, type = 'text', error, placeholder, registration }: Field
 
 // ─── Login Form ──────────────────────────────────────────────────────────────
 
-function LoginForm({ onSwitch }: { onSwitch: () => void }) {
-  const { signIn } = useAuth();
+function LoginForm() {
+  const { signIn, signInWithGoogle } = useAuth();
   const navigate = useNavigate();
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -76,7 +70,7 @@ function LoginForm({ onSwitch }: { onSwitch: () => void }) {
       const msg = err instanceof Error ? err.message : 'Invalid credentials';
       if (msg.toLowerCase().includes('failed to fetch')) {
         setServerError(
-          'Network error: Failed to connect to Supabase. If you are using an ad-blocker (uBlock, Brave Shields, AdGuard), please pause it for localhost:5173, or check your internet/VPN connection.',
+          "Couldn't reach the CRM's database. Check your connection, or try the demo below.",
         );
       } else {
         setServerError(msg);
@@ -112,104 +106,24 @@ function LoginForm({ onSwitch }: { onSwitch: () => void }) {
         disabled={isSubmitting}
         className={cn(
           'mt-1 w-full py-2.5 rounded-radius-md font-[510] text-sm transition-colors',
-          'bg-accent text-bg-primary hover:bg-accent-hover',
+          'bg-bg-surface-2 text-text-primary hover:bg-bg-active',
           'disabled:opacity-50 disabled:cursor-not-allowed',
         )}
       >
         {isSubmitting ? 'Signing in…' : 'Sign in'}
       </button>
 
-      <p className="text-center text-sm text-text-tertiary">
-        Don&apos;t have an account?{' '}
-        <button type="button" onClick={onSwitch} className="text-accent hover:text-accent-hover font-[510]">
-          Create account
-        </button>
-      </p>
-    </form>
-  );
-}
-
-// ─── Sign Up Form ─────────────────────────────────────────────────────────────
-
-function SignUpForm({ onSwitch }: { onSwitch: () => void }) {
-  const { signUp } = useAuth();
-  const navigate = useNavigate();
-  const [serverError, setServerError] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
-
-  const {
-    register,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm<SignUpValues>({
-    resolver: zodResolver(signUpSchema),
-  });
-
-  const onSubmit = async (values: SignUpValues) => {
-    setServerError(null);
-    setSuccessMsg(null);
-    try {
-      await signUp(values.email, values.password, values.fullName);
-      // Supabase may require email confirmation
-      setSuccessMsg('Check your email to confirm your account, then sign in.');
-      setTimeout(() => navigate('/dashboard', { replace: true }), 1500);
-    } catch (err) {
-      setServerError(err instanceof Error ? err.message : 'Sign up failed');
-    }
-  };
-
-  return (
-    <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
-      <Field
-        label="Full name"
-        placeholder="Alex Johnson"
-        error={errors.fullName?.message}
-        registration={register('fullName')}
-      />
-      <Field
-        label="Email"
-        type="email"
-        placeholder="you@company.com"
-        error={errors.email?.message}
-        registration={register('email')}
-      />
-      <Field
-        label="Password"
-        type="password"
-        placeholder="••••••••"
-        error={errors.password?.message}
-        registration={register('password')}
-      />
-
-      {serverError && (
-        <div className="rounded-radius-md bg-error/10 border border-error/20 px-3 py-2.5 text-sm text-error">
-          {serverError}
-        </div>
-      )}
-      {successMsg && (
-        <div className="rounded-radius-md bg-success/10 border border-success/20 px-3 py-2.5 text-sm text-success">
-          {successMsg}
-        </div>
-      )}
-
       <button
-        type="submit"
-        disabled={isSubmitting}
-        className={cn(
-          'mt-1 w-full py-2.5 rounded-radius-md font-[510] text-sm transition-colors',
-          'bg-accent text-bg-primary hover:bg-accent-hover',
-          'disabled:opacity-50 disabled:cursor-not-allowed',
-        )}
+        type="button"
+        onClick={() =>
+          signInWithGoogle().catch((err) =>
+            setServerError(err instanceof Error ? err.message : 'Google sign-in failed'),
+          )
+        }
+        className="w-full py-2.5 rounded-radius-md font-[510] text-sm text-text-primary bg-bg-surface border border-border-default hover:bg-bg-surface-2 transition-colors"
       >
-        {isSubmitting ? 'Creating account…' : 'Create account'}
+        Continue with Google
       </button>
-
-      <p className="text-center text-sm text-text-tertiary">
-        Already have an account?{' '}
-        <button type="button" onClick={onSwitch} className="text-accent hover:text-accent-hover font-[510]">
-          Sign in
-        </button>
-      </p>
     </form>
   );
 }
@@ -217,8 +131,6 @@ function SignUpForm({ onSwitch }: { onSwitch: () => void }) {
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function Login() {
-  const [mode, setMode] = useState<'login' | 'signup'>('login');
-
   return (
     <div className="min-h-screen bg-bg-primary flex items-center justify-center p-4">
       {/* Background grid pattern */}
@@ -239,17 +151,21 @@ export default function Login() {
           </div>
           <h1 className="text-2xl font-[590] text-text-primary">CRM Tecaa</h1>
           <p className="text-sm text-text-tertiary mt-1">
-            {mode === 'login' ? 'Sign in to your workspace' : 'Create your account'}
+            See how it works, or sign in to your workspace
           </p>
         </div>
 
+        <button
+          type="button"
+          onClick={enterDemo}
+          className="w-full mb-3 py-3 rounded-radius-lg font-[590] text-sm text-text-primary bg-accent hover:bg-accent-hover transition-colors"
+        >
+          Try the demo, no account needed
+        </button>
+
         {/* Card */}
         <div className="bg-bg-panel border border-border-default rounded-radius-xl p-6 shadow-lg">
-          {mode === 'login' ? (
-            <LoginForm onSwitch={() => setMode('signup')} />
-          ) : (
-            <SignUpForm onSwitch={() => setMode('login')} />
-          )}
+          <LoginForm />
         </div>
 
         <p className="text-center text-xs text-text-quaternary mt-6">

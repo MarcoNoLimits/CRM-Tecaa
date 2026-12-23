@@ -4,6 +4,9 @@ import { ChevronLeft, Mail, Phone, Building2, Calendar } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../../lib/supabase';
 import { Skeleton } from '../../components/ui';
+import { ConfirmButton } from '../../components/ui/confirm-button';
+import { useDeleteContact } from '../../hooks/use-contacts';
+import { useUIStore } from '../../stores/ui-store';
 import { format } from 'date-fns';
 import type { ContactWithCompany, ActivityWithRelations, DealWithRelations, TaskWithAssignee } from '../../types/schema';
 
@@ -24,6 +27,8 @@ const ACTIVITY_ICON_COLOR: Record<string, string> = {
 export default function ContactDetail() {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
+  const { openDrawer } = useUIStore();
+  const deleteContact = useDeleteContact();
 
   const { data: contact, isLoading } = useQuery({
     queryKey: ['contacts', id],
@@ -71,7 +76,7 @@ export default function ContactDetail() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('tasks')
-        .select('*, profiles(id, full_name)')
+        .select('*, profiles!assignee_id(id, full_name)')
         .eq('contact_id', id!);
       if (error) throw error;
       return (data ?? []) as unknown as TaskWithAssignee[];
@@ -118,29 +123,42 @@ export default function ContactDetail() {
         </span>
       </div>
 
-      <div className="flex items-start justify-between">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-[590] text-text-primary">
             {contact.first_name} {contact.last_name}
           </h1>
           {contact.companies?.name && (
-            <p className="text-sm text-text-tertiary mt-1">{contact.companies.name}</p>
+            <button
+              type="button"
+              onClick={() => navigate(`/companies/${contact.company_id}`)}
+              className="text-sm text-text-tertiary hover:text-text-primary mt-1 transition-colors"
+            >
+              {contact.companies.name}
+            </button>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className={`inline-flex items-center px-2.5 py-1 rounded-radius-full text-xs font-[510] ${STATUS_STYLES[contact.status]}`}>
             {contact.status.charAt(0).toUpperCase() + contact.status.slice(1)}
           </span>
-          <button className="px-3 py-1.5 text-sm font-[510] text-text-secondary border border-border-default rounded-radius-md hover:bg-bg-hover transition-colors">
+          <button
+            type="button"
+            onClick={() => openDrawer('contact', contact.id)}
+            className="px-3 py-1.5 text-sm font-[510] text-text-secondary border border-border-default rounded-radius-md hover:bg-bg-hover transition-colors"
+          >
             Edit
           </button>
+          <ConfirmButton
+            onConfirm={() => deleteContact.mutate(contact.id, { onSuccess: () => navigate('/contacts') })}
+          />
         </div>
       </div>
 
       {/* Two-column layout */}
-      <div className="grid grid-cols-5 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
         {/* Left: Info */}
-        <div className="col-span-3 space-y-5">
+        <div className="lg:col-span-3 space-y-5">
           {/* Contact card */}
           <div className="bg-bg-panel border border-border-default rounded-radius-lg p-5 space-y-4">
             <h2 className="text-sm font-[590] text-text-primary">Contact Information</h2>
@@ -199,7 +217,7 @@ export default function ContactDetail() {
         </div>
 
         {/* Right: Related panels */}
-        <div className="col-span-2 space-y-5">
+        <div className="lg:col-span-2 space-y-5">
           {/* Deals */}
           <div className="bg-bg-panel border border-border-default rounded-radius-lg p-5">
             <h2 className="text-sm font-[590] text-text-primary mb-3">
@@ -208,14 +226,19 @@ export default function ContactDetail() {
             {deals && deals.length > 0 ? (
               <div className="space-y-2">
                 {deals.map((deal) => (
-                  <div key={deal.id} className="flex items-center justify-between py-1.5">
+                  <button
+                    type="button"
+                    key={deal.id}
+                    onClick={() => openDrawer('deal', deal.id)}
+                    className="w-full flex items-center justify-between py-1.5 text-left hover:bg-bg-hover rounded transition-colors"
+                  >
                     <span className="text-sm text-text-secondary truncate">{deal.title}</span>
                     {deal.value != null && (
                       <span className="text-sm font-[510] text-text-primary ml-2 shrink-0">
                         ${deal.value.toLocaleString()}
                       </span>
                     )}
-                  </div>
+                  </button>
                 ))}
               </div>
             ) : (
@@ -231,7 +254,12 @@ export default function ContactDetail() {
             {tasks && tasks.length > 0 ? (
               <div className="space-y-2">
                 {tasks.map((task) => (
-                  <div key={task.id} className="flex items-center gap-2 py-1">
+                  <button
+                    type="button"
+                    key={task.id}
+                    onClick={() => openDrawer('task', task.id)}
+                    className="w-full flex items-center gap-2 py-1 text-left hover:bg-bg-hover rounded transition-colors"
+                  >
                     <div className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                       task.status === 'done' ? 'bg-success' :
                       task.status === 'in_progress' ? 'bg-accent' : 'bg-text-quaternary'
@@ -239,7 +267,7 @@ export default function ContactDetail() {
                     <span className={`text-sm truncate ${task.status === 'done' ? 'line-through text-text-quaternary' : 'text-text-secondary'}`}>
                       {task.title}
                     </span>
-                  </div>
+                  </button>
                 ))}
               </div>
             ) : (

@@ -74,7 +74,25 @@ export function useDashboardStats() {
       .filter((a) => a.due_date && !isPast(new Date(a.due_date)))
       .slice(0, 5);
 
+    const stages = new Map<
+      string,
+      { id: string; name: string; color: string | null; position: number; count: number; value: number }
+    >();
+    for (const deal of openDeals) {
+      const stage = deal.pipeline_stages;
+      if (!stage) continue;
+      const entry = stages.get(stage.id) ?? { ...stage, count: 0, value: 0 };
+      entry.count += 1;
+      entry.value += deal.value ?? 0;
+      stages.set(stage.id, entry);
+    }
+    const largest = Math.max(1, ...[...stages.values()].map((s) => s.value));
+    const byStage = [...stages.values()]
+      .sort((a, b) => a.position - b.position)
+      .map((s) => ({ ...s, share: s.value / largest }));
+
     return {
+      byStage,
       activeDeals,
       pipelineValue,
       activitiesToday,

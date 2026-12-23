@@ -269,8 +269,12 @@ Full schema in `supabase/migrations/0001_core_schema.sql`. Key tables:
 | `activities` | Interaction log | `type` (call/email/meeting/note), `subject`, `contact_id`, `due_date` |
 | `tasks` | Todo items | `title`, `status`, `priority`, `assignee_id`, `due_date` |
 
-**RLS:** v1 uses simple authenticated-user-can-read-write pattern with admin-only delete.
-Future versions will add org_id-based multi-tenancy.
+**Access:** the Supabase project is shared with other apps, so the CRM lives in its own `crm`
+schema and only accounts listed in `crm.members` can read or write it (`0004_isolate_crm.sql`).
+Being signed in to the project is not enough. Never add a trigger on `auth.users` or use `public`.
+
+**Demo:** `/demo` swaps the Supabase client for an in-browser one (`src/lib/demo/`). Any new
+query method or join used by a hook must also be supported in `src/lib/demo/client.ts`.
 
 ---
 

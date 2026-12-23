@@ -84,27 +84,28 @@ export function GlobalShell() {
       <ContactDrawer
         open={activeDrawer === 'contact'}
         onClose={closeDrawer}
-        entityId={drawerEntityId}
+        entityId={activeDrawer === 'contact' ? drawerEntityId : null}
       />
 
       {/* Company drawer */}
       <CompanyDrawer
         open={activeDrawer === 'company'}
         onClose={closeDrawer}
-        entityId={drawerEntityId}
+        entityId={activeDrawer === 'company' ? drawerEntityId : null}
       />
 
       {/* Deal panel */}
       <DealPanel
         open={activeDrawer === 'deal'}
         onClose={closeDrawer}
-        entityId={drawerEntityId}
+        entityId={activeDrawer === 'deal' ? drawerEntityId : null}
       />
 
       {/* Task drawer */}
       <TaskDrawer
         open={activeDrawer === 'task'}
         onClose={closeDrawer}
+        entityId={activeDrawer === 'task' ? drawerEntityId : null}
       />
 
       {/* Log activity drawer */}

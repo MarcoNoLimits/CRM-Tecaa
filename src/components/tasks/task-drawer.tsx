@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -12,7 +13,8 @@ import {
   DrawerDescription,
 } from '../ui/drawer';
 import { Button, Input } from '../ui';
-import { useCreateTask } from '../../hooks/use-tasks';
+import { ConfirmButton } from '../ui/confirm-button';
+import { useCreateTask, useDeleteTask, useTask, useUpdateTask } from '../../hooks/use-tasks';
 import { useContacts } from '../../hooks/use-contacts';
 import { useCompanies } from '../../hooks/use-companies';
 import { cn } from '../../lib/utils';
@@ -20,6 +22,7 @@ import { cn } from '../../lib/utils';
 const schema = z.object({
   title: z.string().min(1, 'Task title is required'),
   description: z.string().optional(),
+  status: z.enum(['todo', 'in_progress', 'done', 'cancelled']).default('todo'),
   priority: z.enum(['urgent', 'high', 'medium', 'low']).default('medium'),
   due_date: z.string().optional(),
   contact_id: z.string().optional(),
@@ -38,7 +41,18 @@ const PRIORITY_COLORS: Record<string, string> = {
 interface TaskDrawerProps {
   open: boolean;
   onClose: () => void;
+  entityId?: string | null;
 }
+
+const EMPTY: FormValues = {
+  title: '',
+  description: '',
+  status: 'todo',
+  priority: 'medium',
+  due_date: '',
+  contact_id: '',
+  company_id: '',
+};
 
 function Field({
   label,
@@ -58,7 +72,11 @@ function Field({
   );
 }
 
-export function TaskDrawer({ open, onClose }: TaskDrawerProps) {
+export function TaskDrawer({ open, onClose, entityId }: TaskDrawerProps) {
+  const isEdit = Boolean(entityId);
+  const { data: existing } = useTask(entityId ?? '');
+  const updateTask = useUpdateTask();
+  const deleteTask = useDeleteTask();
   const { data: contacts } = useContacts();
   const { data: companies } = useCompanies();
   const createTask = useCreateTask();
@@ -70,27 +88,38 @@ export function TaskDrawer({ open, onClose }: TaskDrawerProps) {
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: {
-      title: '',
-      description: '',
-      priority: 'medium',
-      due_date: '',
-      contact_id: '',
-      company_id: '',
-    },
+    defaultValues: EMPTY,
   });
 
+  useEffect(() => {
+    if (isEdit && existing) {
+      reset({
+        title: existing.title,
+        description: existing.description ?? '',
+        status: existing.status,
+        priority: existing.priority,
+        due_date: existing.due_date ? existing.due_date.slice(0, 10) : '',
+        contact_id: existing.contact_id ?? '',
+        company_id: existing.company_id ?? '',
+      });
+    } else if (!isEdit) {
+      reset(EMPTY);
+    }
+  }, [isEdit, existing, reset]);
+
   const onSubmit = async (values: FormValues) => {
-    await createTask.mutateAsync({
+    const payload = {
       title: values.title,
       description: values.description || null,
       priority: values.priority,
       due_date: values.due_date ? new Date(values.due_date).toISOString() : null,
       contact_id: values.contact_id || null,
       company_id: values.company_id || null,
-      status: 'todo',
-    });
-    reset();
+      status: values.status,
+    };
+    if (entityId) await updateTask.mutateAsync({ id: entityId, ...payload });
+    else await createTask.mutateAsync(payload);
+    reset(EMPTY);
     onClose();
   };
 
@@ -103,8 +132,10 @@ export function TaskDrawer({ open, onClose }: TaskDrawerProps) {
               <CheckSquare size={16} className="text-accent" />
             </div>
             <div>
-              <DrawerTitle>New Task</DrawerTitle>
-              <DrawerDescription>Create a new task to track your work</DrawerDescription>
+              <DrawerTitle>{isEdit ? 'Edit Task' : 'New Task'}</DrawerTitle>
+              <DrawerDescription>
+                {isEdit ? 'Update task details' : 'Create a new task to track your work'}
+              </DrawerDescription>
             </div>
           </div>
         </DrawerHeader>
@@ -158,6 +189,21 @@ export function TaskDrawer({ open, onClose }: TaskDrawerProps) {
               </Field>
             </div>
 
+            <Field label="Status" error={errors.status?.message}>
+              <select
+                {...register('status')}
+                className={cn(
+                  'w-full px-3 py-2 bg-bg-surface border border-border-default rounded-radius-md',
+                  'text-sm text-text-primary appearance-none focus:outline-none focus:ring-2 focus:ring-accent',
+                )}
+              >
+                <option value="todo">To do</option>
+                <option value="in_progress">In progress</option>
+                <option value="done">Done</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+            </Field>
+
             <Field label="Contact" error={errors.contact_id?.message}>
               <select
                 {...register('contact_id')}
@@ -193,6 +239,12 @@ export function TaskDrawer({ open, onClose }: TaskDrawerProps) {
         </DrawerBody>
 
         <DrawerFooter>
+          {entityId && (
+            <ConfirmButton
+              className="mr-auto"
+              onConfirm={() => deleteTask.mutate(entityId, { onSuccess: onClose })}
+            />
+          )}
           <Button variant="ghost" size="sm" onClick={onClose}>Cancel</Button>
           <Button
             variant="primary"
@@ -201,7 +253,7 @@ export function TaskDrawer({ open, onClose }: TaskDrawerProps) {
             form="task-form"
             disabled={isSubmitting}
           >
-            {isSubmitting ? 'Creating…' : 'Create Task'}
+            {isSubmitting ? 'Saving…' : isEdit ? 'Save Changes' : 'Create Task'}
           </Button>
         </DrawerFooter>
       </DrawerContent>

@@ -17,6 +17,7 @@ export default function App() {
     <Router>
       <Routes>
         <Route path="/login" element={<Login />} />
+        <Route path="/demo" element={<Navigate to="/dashboard" replace />} />
         <Route element={<AuthGuard />}>
           <Route path="/" element={<Layout />}>
             <Route index element={<Navigate to="/dashboard" replace />} />

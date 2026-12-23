@@ -29,14 +29,12 @@ export function useAuth() {
     return data;
   };
 
-  const signUp = async (email: string, password: string, fullName: string) => {
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: { data: { full_name: fullName } },
+  const signInWithGoogle = async () => {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: `${window.location.origin}/dashboard` },
     });
     if (error) throw error;
-    return data;
   };
 
   const signOut = async () => {
@@ -44,5 +42,5 @@ export function useAuth() {
     if (error) throw error;
   };
 
-  return { user, session, isLoading, signIn, signUp, signOut };
+  return { user, session, isLoading, signIn, signInWithGoogle, signOut };
 }

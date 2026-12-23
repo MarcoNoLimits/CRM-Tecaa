@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import { Phone, Mail, Users, FileText, Plus, type LucideIcon } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../../lib/supabase';
 import { Skeleton } from '../../components/ui';
+import { ConfirmButton } from '../../components/ui/confirm-button';
+import { useDeleteActivity, useUpdateActivity } from '../../hooks/use-activities';
 import { useUIStore } from '../../stores/ui-store';
 import { format, isToday } from 'date-fns';
 import type { ActivityWithRelations } from '../../types/schema';
@@ -34,6 +37,9 @@ const TYPE_ICONS: Record<string, LucideIcon> = {
 export default function ActivitiesIndex() {
   const [activeType, setActiveType] = useState<ActivityType>('all');
   const { openDrawer } = useUIStore();
+  const navigate = useNavigate();
+  const updateActivity = useUpdateActivity();
+  const deleteActivity = useDeleteActivity();
 
   const { data: activities, isLoading, isError } = useQuery({
     queryKey: ['activities', activeType === 'all' ? undefined : activeType],
@@ -63,7 +69,7 @@ export default function ActivitiesIndex() {
         </div>
         <button
           onClick={() => openDrawer('activity')}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-accent hover:bg-accent-hover text-white text-sm font-[510] rounded-radius-md transition-colors"
+          className="flex items-center gap-1.5 px-3 py-1.5 bg-accent hover:bg-accent-hover text-text-primary text-sm font-[510] rounded-radius-md transition-colors"
         >
           <Plus size={15} />
           Log Activity
@@ -71,7 +77,7 @@ export default function ActivitiesIndex() {
       </div>
 
       {/* Type tabs */}
-      <div className="flex items-center gap-1 bg-bg-surface border border-border-default rounded-radius-md p-1 w-fit">
+      <div className="flex items-center gap-1 bg-bg-surface border border-border-default rounded-radius-md p-1 w-fit max-w-full overflow-x-auto">
         {TYPE_TABS.map(({ value, label, Icon }) => (
           <button
             key={value}
@@ -115,11 +121,19 @@ export default function ActivitiesIndex() {
                 : activity.companies?.name ?? activity.deals?.title ?? null;
 
               return (
-                <div key={activity.id} className="flex items-center gap-4 px-4 py-3 hover:bg-bg-hover transition-colors">
+                <div
+                  key={activity.id}
+                  onClick={() => {
+                    if (activity.contact_id) navigate(`/contacts/${activity.contact_id}`);
+                    else if (activity.company_id) navigate(`/companies/${activity.company_id}`);
+                    else if (activity.deal_id) openDrawer('deal', activity.deal_id);
+                  }}
+                  className="flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-bg-hover cursor-pointer transition-colors"
+                >
                   <div className={`w-8 h-8 rounded-radius-full flex items-center justify-center shrink-0 ${ICON_COLORS[activity.type]}`}>
                     <Icon size={14} />
                   </div>
-                  <div className="flex-1 min-w-0">
+                  <div className="flex-1 min-w-[70%] sm:min-w-0">
                     <p className="text-sm font-[510] text-text-primary truncate">{activity.subject}</p>
                     {linked && (
                       <p className="text-xs text-text-tertiary mt-0.5">{linked}</p>
@@ -136,6 +150,26 @@ export default function ActivitiesIndex() {
                           : format(new Date(activity.due_date), 'MMM d')
                         : format(new Date(activity.created_at), 'MMM d')}
                     </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        updateActivity.mutate({
+                          id: activity.id,
+                          completed_at: activity.completed_at ? null : new Date().toISOString(),
+                        });
+                      }}
+                      className={`w-20 px-2 py-1 text-xs font-[510] rounded-radius-md border border-border-default hover:bg-bg-surface-2 transition-colors ${
+                        activity.completed_at ? 'text-success' : 'text-text-tertiary'
+                      }`}
+                    >
+                      {activity.completed_at ? 'Done' : 'Mark done'}
+                    </button>
+                    <ConfirmButton
+                      label=""
+                      className="px-2 py-1 text-xs"
+                      onConfirm={() => deleteActivity.mutate(activity.id)}
+                    />
                   </div>
                 </div>
               );

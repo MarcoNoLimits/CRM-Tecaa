@@ -4,12 +4,17 @@ import { ChevronLeft, Globe, Building2, Users, Calendar } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../../lib/supabase';
 import { Skeleton } from '../../components/ui';
+import { ConfirmButton } from '../../components/ui/confirm-button';
+import { useDeleteCompany } from '../../hooks/use-companies';
+import { useUIStore } from '../../stores/ui-store';
 import { format } from 'date-fns';
 import type { Company, Contact, DealWithRelations } from '../../types/schema';
 
 export default function CompanyDetail() {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
+  const { openDrawer } = useUIStore();
+  const deleteCompany = useDeleteCompany();
 
   const { data: company, isLoading } = useQuery({
     queryKey: ['companies', id],
@@ -82,22 +87,31 @@ export default function CompanyDetail() {
         <span className="text-sm text-text-primary font-[510]">{company.name}</span>
       </div>
 
-      <div className="flex items-start justify-between">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-[590] text-text-primary">{company.name}</h1>
           {company.industry && (
             <p className="text-sm text-text-tertiary mt-1">{company.industry}</p>
           )}
         </div>
-        <button className="px-3 py-1.5 text-sm font-[510] text-text-secondary border border-border-default rounded-radius-md hover:bg-bg-hover transition-colors">
-          Edit
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => openDrawer('company', company.id)}
+            className="px-3 py-1.5 text-sm font-[510] text-text-secondary border border-border-default rounded-radius-md hover:bg-bg-hover transition-colors"
+          >
+            Edit
+          </button>
+          <ConfirmButton
+            onConfirm={() => deleteCompany.mutate(company.id, { onSuccess: () => navigate('/companies') })}
+          />
+        </div>
       </div>
 
       {/* Info + Contacts + Deals */}
-      <div className="grid grid-cols-5 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
         {/* Company info */}
-        <div className="col-span-2 space-y-5">
+        <div className="lg:col-span-2 space-y-5">
           <div className="bg-bg-panel border border-border-default rounded-radius-lg p-5 space-y-4">
             <h2 className="text-sm font-[590] text-text-primary">Company Details</h2>
             <div className="space-y-3">
@@ -129,7 +143,7 @@ export default function CompanyDetail() {
           </div>
         </div>
 
-        <div className="col-span-3 space-y-5">
+        <div className="lg:col-span-3 space-y-5">
           {/* Contacts */}
           <div className="bg-bg-panel border border-border-default rounded-radius-lg p-5">
             <h2 className="text-sm font-[590] text-text-primary mb-4">
@@ -168,7 +182,12 @@ export default function CompanyDetail() {
             {deals && deals.length > 0 ? (
               <div className="space-y-2">
                 {deals.map((deal) => (
-                  <div key={deal.id} className="flex items-center justify-between py-1.5">
+                  <button
+                    type="button"
+                    key={deal.id}
+                    onClick={() => openDrawer('deal', deal.id)}
+                    className="w-full flex items-center justify-between py-1.5 text-left hover:bg-bg-hover rounded transition-colors"
+                  >
                     <div>
                       <p className="text-sm font-[510] text-text-primary">{deal.title}</p>
                       {deal.pipeline_stages?.name && (
@@ -180,7 +199,7 @@ export default function CompanyDetail() {
                         ${deal.value.toLocaleString()}
                       </span>
                     )}
-                  </div>
+                  </button>
                 ))}
               </div>
             ) : (

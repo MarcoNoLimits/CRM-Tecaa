@@ -13,7 +13,8 @@ import {
   DrawerDescription,
 } from '../ui/drawer';
 import { Button, Input } from '../ui';
-import { useCreateDeal, useUpdateDeal, useDeal } from '../../hooks/use-deals';
+import { ConfirmButton } from '../ui/confirm-button';
+import { useCreateDeal, useDeleteDeal, useUpdateDeal, useDeal } from '../../hooks/use-deals';
 import { usePipelineStages } from '../../hooks/use-pipeline-stages';
 import { useContacts } from '../../hooks/use-contacts';
 import { useCompanies } from '../../hooks/use-companies';
@@ -63,6 +64,7 @@ export function DealPanel({ open, onClose, entityId }: DealPanelProps) {
   const { data: companies } = useCompanies();
   const createDeal = useCreateDeal();
   const updateDeal = useUpdateDeal();
+  const deleteDeal = useDeleteDeal();
 
   const {
     register,
@@ -237,6 +239,12 @@ export function DealPanel({ open, onClose, entityId }: DealPanelProps) {
         </DrawerBody>
 
         <DrawerFooter>
+          {entityId && (
+            <ConfirmButton
+              className="mr-auto"
+              onConfirm={() => deleteDeal.mutate(entityId, { onSuccess: onClose })}
+            />
+          )}
           <Button variant="ghost" size="sm" onClick={onClose}>Cancel</Button>
           <Button
             variant="primary"

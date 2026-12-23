@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Users, Search, Plus } from 'lucide-react';
 import { useUIStore } from '../../stores/ui-store';
-import { useContacts } from '../../hooks/use-contacts';
+import { useContacts, useDeleteContact, useUpdateContact } from '../../hooks/use-contacts';
 import { useDebounce } from '../../hooks/use-debounce';
 import { Button, Skeleton } from '../../components/ui';
+import { ConfirmButton } from '../../components/ui/confirm-button';
 import { format } from 'date-fns';
 import type { ContactWithCompany } from '../../types/schema';
 
@@ -47,6 +48,17 @@ export default function ContactsIndex() {
   const debouncedSearch = useDebounce(search, 300);
   const { data: contacts, isLoading, isError, error } = useContacts(debouncedSearch || undefined);
   const { openDrawer } = useUIStore();
+  const updateContact = useUpdateContact();
+  const deleteContact = useDeleteContact();
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const allSelected = Boolean(contacts?.length) && (contacts ?? []).every((c) => selected.has(c.id));
+
+  const toggle = (id: string) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
 
   return (
     <div className="p-6 space-y-5">
@@ -75,10 +87,45 @@ export default function ContactsIndex() {
           type="text"
           placeholder="Search contacts…"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setSelected(new Set());
+          }}
           className="w-full bg-bg-surface border border-border-default rounded-radius-md pl-9 pr-3 py-2 text-sm text-text-primary placeholder:text-text-quaternary focus:outline-none focus:border-border-hover transition-colors"
         />
       </div>
+
+      {/* Bulk actions */}
+      {selected.size > 0 && (
+        <div className="flex flex-wrap items-center gap-3 px-4 py-2.5 bg-bg-surface border border-border-default rounded-radius-lg">
+          <span className="text-sm font-[510] text-text-primary">{selected.size} selected</span>
+          <select
+            aria-label="Set status"
+            value=""
+            onChange={(e) => {
+              const status = e.target.value as ContactWithCompany['status'];
+              for (const id of selected) updateContact.mutate({ id, status });
+              setSelected(new Set());
+            }}
+            className="px-2 py-1.5 bg-bg-panel border border-border-default rounded-radius-md text-sm text-text-secondary"
+          >
+            <option value="" disabled>Set status…</option>
+            <option value="active">Active</option>
+            <option value="lead">Lead</option>
+            <option value="inactive">Inactive</option>
+            <option value="archived">Archived</option>
+          </select>
+          <ConfirmButton
+            onConfirm={() => {
+              for (const id of selected) deleteContact.mutate(id);
+              setSelected(new Set());
+            }}
+          />
+          <button type="button" onClick={() => setSelected(new Set())} className="text-sm text-text-tertiary hover:text-text-primary">
+            Clear
+          </button>
+        </div>
+      )}
 
       {/* Error */}
       {isError && (
@@ -88,12 +135,18 @@ export default function ContactsIndex() {
       )}
 
       {/* Table */}
-      <div className="bg-bg-panel border border-border-default rounded-radius-lg overflow-hidden">
-        <table className="w-full text-sm">
+      <div className="bg-bg-panel border border-border-default rounded-radius-lg overflow-x-auto">
+        <table className="w-full min-w-[640px] text-sm">
           <thead>
             <tr className="border-b border-border-default">
               <th className="px-4 py-3 text-left w-10">
-                <input type="checkbox" className="accent-accent" />
+                <input
+                  type="checkbox"
+                  aria-label="Select all contacts"
+                  className="accent-accent"
+                  checked={allSelected}
+                  onChange={() => setSelected(allSelected ? new Set() : new Set((contacts ?? []).map((c) => c.id)))}
+                />
               </th>
               <th className="px-4 py-3 text-left font-[510] text-text-tertiary">Name</th>
               <th className="px-4 py-3 text-left font-[510] text-text-tertiary">Email</th>
@@ -113,7 +166,13 @@ export default function ContactsIndex() {
                   className="border-b border-border-subtle hover:bg-bg-hover cursor-pointer transition-colors last:border-0"
                 >
                   <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
-                    <input type="checkbox" className="accent-accent" />
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${contact.first_name} ${contact.last_name}`}
+                      className="accent-accent"
+                      checked={selected.has(contact.id)}
+                      onChange={() => toggle(contact.id)}
+                    />
                   </td>
                   <td className="px-4 py-3">
                     <span className="font-[510] text-text-primary">
@@ -146,7 +205,7 @@ export default function ContactsIndex() {
                     <Button
                       variant="secondary"
                       size="sm"
-                      onClick={() => console.log('New Contact — drawer coming in Phase 8')}
+                      onClick={() => openDrawer('contact')}
                     >
                       <Plus size={14} className="mr-1.5" />
                       Add your first contact

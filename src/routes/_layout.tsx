@@ -2,6 +2,7 @@ import { Outlet } from 'react-router-dom';
 import { Sidebar } from '../components/layout/Sidebar';
 import { Topbar } from '../components/layout/Topbar';
 import { GlobalShell } from '../components/layout/GlobalShell';
+import { DemoBanner } from '../components/layout/DemoBanner';
 import { useAuth } from '../hooks/use-auth';
 
 export default function Layout() {
@@ -11,7 +12,8 @@ export default function Layout() {
   return (
     <div className="flex h-screen bg-bg-primary">
       <Sidebar />
-      <div className="flex-1 flex flex-col lg:ml-0 ml-0 overflow-hidden">
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <DemoBanner />
         <Topbar />
         <main className="flex-1 overflow-auto">
           <Outlet />

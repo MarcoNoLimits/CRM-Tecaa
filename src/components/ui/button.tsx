@@ -17,7 +17,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 
     const variants = {
       primary:
-        'bg-accent text-bg-primary hover:bg-accent-hover active:bg-accent disabled:bg-accent',
+        'bg-accent text-text-primary hover:bg-accent-hover active:bg-accent disabled:bg-accent',
       secondary:
         'bg-bg-surface text-text-primary hover:bg-bg-surface-2 border border-border-default',
       ghost:

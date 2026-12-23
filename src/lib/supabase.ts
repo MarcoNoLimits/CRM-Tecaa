@@ -1,15 +1,18 @@
 import { createClient } from '@supabase/supabase-js';
+import { demoClient } from './demo/client';
+import { isDemo } from './demo/mode';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
-
-if (!supabaseUrl || !supabaseAnonKey) {
-  throw new Error('Missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY environment variables');
+function createCrmClient() {
+  const url = import.meta.env.VITE_SUPABASE_URL as string;
+  const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
+  if (!url || !key) {
+    throw new Error('Missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY environment variables');
+  }
+  // The Supabase project is shared with other apps. The CRM only ever uses its own
+  // 'crm' schema and keeps its own session key. Each hook casts to src/types/schema.ts.
+  return createClient(url, key, { db: { schema: 'crm' }, auth: { storageKey: 'crm-tecaa-auth' } });
 }
 
-// The CRM app uses the dedicated 'crm' Postgres schema at runtime.
-// Type inference is intentionally skipped here — each hook applies
-// manual casts via src/types/schema.ts to keep TypeScript happy.
-export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-  db: { schema: 'crm' },
-});
+type CrmClient = ReturnType<typeof createCrmClient>;
+
+export const supabase: CrmClient = isDemo ? (demoClient as unknown as CrmClient) : createCrmClient();

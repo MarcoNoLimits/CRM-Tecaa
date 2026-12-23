@@ -23,13 +23,20 @@ const navItems = [
 ];
 
 export function Sidebar() {
-  const [isOpen, setIsOpen] = useState(true);
+  const closeOnMobile = () => {
+    if (window.innerWidth < 1024) setIsOpen(false);
+  };
+  const [isOpen, setIsOpen] = useState(() => window.innerWidth >= 1024);
 
   return (
     <>
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="fixed top-4 left-4 z-50 lg:hidden p-2 hover:bg-bg-hover rounded-radius-md"
+        aria-label={isOpen ? 'Close menu' : 'Open menu'}
+        className={cn(
+          'fixed bottom-4 left-4 z-50 lg:hidden p-3 rounded-radius-full',
+          'bg-accent text-text-primary shadow-lg',
+        )}
       >
         {isOpen ? <X size={20} /> : <Menu size={20} />}
       </button>
@@ -51,12 +58,13 @@ export function Sidebar() {
             <NavLink
               key={path}
               to={path}
+              onClick={closeOnMobile}
               className={({ isActive }) =>
                 cn(
                   'flex items-center gap-3 px-4 py-2.5 rounded-radius-md',
                   'font-[510] text-sm transition-colors',
                   isActive
-                    ? 'bg-accent text-bg-primary'
+                    ? 'bg-accent text-text-primary'
                     : 'text-text-secondary hover:bg-bg-hover hover:text-text-primary',
                 )
               }
@@ -70,12 +78,13 @@ export function Sidebar() {
         <div className="p-4 border-t border-border-default">
           <NavLink
             to="/settings"
+            onClick={closeOnMobile}
             className={({ isActive }) =>
               cn(
                 'flex items-center gap-3 px-4 py-2.5 rounded-radius-md',
                 'font-[510] text-sm transition-colors',
                 isActive
-                  ? 'bg-accent text-bg-primary'
+                  ? 'bg-accent text-text-primary'
                   : 'text-text-secondary hover:bg-bg-hover hover:text-text-primary',
               )
             }
