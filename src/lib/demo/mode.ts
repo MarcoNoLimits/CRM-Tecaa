@@ -1,7 +1,8 @@
 // Demo mode swaps the Supabase client for an in-browser one, so visitors can use
 // every feature without an account and without touching the real database.
 const FLAG = 'crm-demo';
-export const DEMO_DATA_KEY = 'crm-demo-data';
+/** Raise the number when the sample data changes shape, so open tabs start fresh. */
+export const DEMO_DATA_KEY = 'crm-demo-data-2';
 
 function detect(): boolean {
   if (typeof window === 'undefined') return false;
