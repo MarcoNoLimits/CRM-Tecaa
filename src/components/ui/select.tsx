@@ -41,12 +41,12 @@ export function SelectContent({ children, className, position = 'popper' }: Sele
         position={position}
         sideOffset={4}
         className={cn(
-          'z-[100] min-w-[8rem] overflow-hidden',
+          'z-[100] min-w-[max(8rem,var(--radix-select-trigger-width))] max-w-[calc(100vw-2rem)] overflow-hidden',
           'border border-border-strong bg-bg-surface',
           className,
         )}
       >
-        <RadixSelect.Viewport className="max-h-80">{children}</RadixSelect.Viewport>
+        <RadixSelect.Viewport className="max-h-[min(20rem,var(--radix-select-content-available-height))]">{children}</RadixSelect.Viewport>
       </RadixSelect.Content>
     </RadixSelect.Portal>
   );
@@ -87,6 +87,6 @@ export function SelectItem({ value, children, className }: SelectItemProps) {
 
 export function SelectSeparator({ className }: { className?: string }) {
   return (
-    <RadixSelect.Separator className={cn('my-1 h-px bg-border-default mx-1', className)} />
+    <RadixSelect.Separator className={cn('h-px bg-border-default', className)} />
   );
 }

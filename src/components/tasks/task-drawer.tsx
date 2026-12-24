@@ -1,43 +1,42 @@
-import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { CheckSquare, Calendar, Flag } from 'lucide-react';
 import {
-  DrawerRoot,
-  DrawerContent,
-  DrawerHeader,
+  Button,
+  ConfirmButton,
   DrawerBody,
-  DrawerFooter,
-  DrawerTitle,
+  DrawerContent,
   DrawerDescription,
-} from '../ui/drawer';
-import { Button, Input } from '../ui';
-import { ConfirmButton } from '../ui/confirm-button';
+  DrawerFooter,
+  DrawerHeader,
+  DrawerRoot,
+  DrawerTitle,
+  Field,
+  Input,
+  Message,
+  NativeSelect,
+  Segmented,
+  Skeleton,
+  Textarea,
+} from '../ui';
+import { type Customer, CustomerPicker } from '../shop/customer-picker';
+import { useCompany } from '../../hooks/use-companies';
+import { useContact } from '../../hooks/use-contacts';
 import { useCreateTask, useDeleteTask, useTask, useUpdateTask } from '../../hooks/use-tasks';
-import { useContacts } from '../../hooks/use-contacts';
-import { useCompanies } from '../../hooks/use-companies';
-import { cn } from '../../lib/utils';
+import { fullName } from '../../lib/documents';
 import { t } from '../../lib/i18n';
+import { dayToTimestamp, timestampToDay } from '../../lib/tasks';
+import type { TaskWithAssignee } from '../../types/schema';
 
 const schema = z.object({
-  title: z.string().min(1, 'Task title is required'),
-  description: z.string().optional(),
-  status: z.enum(['todo', 'in_progress', 'done', 'cancelled']).default('todo'),
-  priority: z.enum(['urgent', 'high', 'medium', 'low']).default('medium'),
-  due_date: z.string().optional(),
-  contact_id: z.string().optional(),
-  company_id: z.string().optional(),
+  title: z.string().trim().min(1),
+  due_date: z.string(),
+  priority: z.enum(['low', 'medium', 'high', 'urgent']),
+  status: z.enum(['todo', 'in_progress', 'done', 'cancelled']),
+  description: z.string(),
 });
-
 type FormValues = z.infer<typeof schema>;
-
-const PRIORITY_COLORS: Record<string, string> = {
-  urgent: 'text-error',
-  high: 'text-warning',
-  medium: 'text-accent',
-  low: 'text-text-quaternary',
-};
 
 interface TaskDrawerProps {
   open: boolean;
@@ -45,219 +44,137 @@ interface TaskDrawerProps {
   entityId?: string | null;
 }
 
-const EMPTY: FormValues = {
-  title: '',
-  description: '',
-  status: 'todo',
-  priority: 'medium',
-  due_date: '',
-  contact_id: '',
-  company_id: '',
-};
+export function TaskDrawer({ open, onClose, entityId }: TaskDrawerProps) {
+  const { data: task, isError } = useTask(entityId ?? '');
+  const contact = useContact((entityId && task?.contact_id) || '');
+  const company = useCompany((entityId && task?.company_id) || '');
+  // isLoading is false for a customer that is not looked up.
+  const ready = !entityId || (task && !contact.isLoading && !company.isLoading);
+  const name = company.data?.name ?? (contact.data && fullName(contact.data));
 
-function Field({
-  label,
-  error,
-  children,
-}: {
-  label: string;
-  error?: string;
-  children: React.ReactNode;
-}) {
   return (
-    <div className="flex flex-col gap-1.5">
-      <label className="text-sm font-[510] text-text-secondary">{label}</label>
-      {children}
-      {error && <p className="text-xs text-error">{t(error)}</p>}
-    </div>
+    <DrawerRoot open={open} onOpenChange={(next) => !next && onClose()}>
+      <DrawerContent>
+        <DrawerHeader>
+          <DrawerTitle>{entityId ? t('Edit Task') : t('New Task')}</DrawerTitle>
+          <DrawerDescription>{t('Something to do, for you or for a customer.')}</DrawerDescription>
+        </DrawerHeader>
+        {ready ? (
+          <TaskForm
+            key={entityId ?? 'new'}
+            task={entityId ? task : undefined}
+            customer={entityId && task && name ? { contactId: task.contact_id, companyId: task.company_id, name } : null}
+            onClose={onClose}
+          />
+        ) : (
+          <DrawerBody>
+            {isError ? (
+              <Message tone="error">{t('The tasks could not be loaded. Check your connection.')}</Message>
+            ) : (
+              <Skeleton className="h-64" />
+            )}
+          </DrawerBody>
+        )}
+      </DrawerContent>
+    </DrawerRoot>
   );
 }
 
-export function TaskDrawer({ open, onClose, entityId }: TaskDrawerProps) {
-  const isEdit = Boolean(entityId);
-  const { data: existing } = useTask(entityId ?? '');
-  const updateTask = useUpdateTask();
-  const deleteTask = useDeleteTask();
-  const { data: contacts } = useContacts();
-  const { data: companies } = useCompanies();
-  const createTask = useCreateTask();
-
+function TaskForm({ task, customer: linked, onClose }: { task?: TaskWithAssignee; customer: Customer | null; onClose: () => void }) {
+  const create = useCreateTask();
+  const update = useUpdateTask();
+  const remove = useDeleteTask();
+  const [customer, setCustomer] = useState(linked);
   const {
     register,
+    control,
     handleSubmit,
-    reset,
-    formState: { errors, isSubmitting },
+    formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: EMPTY,
+    defaultValues: {
+      title: task?.title ?? '',
+      due_date: timestampToDay(task?.due_date),
+      priority: task?.priority ?? 'medium',
+      status: task?.status ?? 'todo',
+      description: task?.description ?? '',
+    },
   });
+  const saving = create.isPending || update.isPending || remove.isPending;
 
-  useEffect(() => {
-    if (isEdit && existing) {
-      reset({
-        title: existing.title,
-        description: existing.description ?? '',
-        status: existing.status,
-        priority: existing.priority,
-        due_date: existing.due_date ? existing.due_date.slice(0, 10) : '',
-        contact_id: existing.contact_id ?? '',
-        company_id: existing.company_id ?? '',
-      });
-    } else if (!isEdit) {
-      reset(EMPTY);
-    }
-  }, [isEdit, existing, reset]);
-
-  const onSubmit = async (values: FormValues) => {
-    const payload = {
-      title: values.title,
-      description: values.description || null,
-      priority: values.priority,
-      due_date: values.due_date ? new Date(values.due_date).toISOString() : null,
-      contact_id: values.contact_id || null,
-      company_id: values.company_id || null,
-      status: values.status,
+  const save = (values: FormValues) => {
+    const changes = {
+      ...values,
+      description: values.description.trim() || null,
+      due_date: values.due_date ? dayToTimestamp(values.due_date) : null,
+      contact_id: customer?.contactId ?? null,
+      company_id: customer?.companyId ?? null,
     };
-    if (entityId) await updateTask.mutateAsync({ id: entityId, ...payload });
-    else await createTask.mutateAsync(payload);
-    reset(EMPTY);
-    onClose();
+    if (task) update.mutate({ id: task.id, ...changes }, { onSuccess: onClose });
+    else create.mutate(changes, { onSuccess: onClose });
   };
 
   return (
-    <DrawerRoot open={open} onOpenChange={(v) => !v && onClose()}>
-      <DrawerContent>
-        <DrawerHeader>
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-radius-lg bg-accent/10 flex items-center justify-center">
-              <CheckSquare size={16} className="text-accent" />
-            </div>
-            <div>
-              <DrawerTitle>{isEdit ? t('Edit Task') : t('New Task')}</DrawerTitle>
-              <DrawerDescription>
-                {isEdit ? t('Update task details') : t('Create a new task to track your work')}
-              </DrawerDescription>
-            </div>
-          </div>
-        </DrawerHeader>
-
-        <DrawerBody>
-          <form id="task-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <Field label={t('Title')} error={errors.title?.message}>
-              <Input
-                placeholder={t('Send follow-up email to Sarah')}
-                {...register('title')}
-              />
-            </Field>
-
-            <Field label={t('Description')} error={errors.description?.message}>
-              <textarea
-                placeholder={t('Additional context…')}
-                rows={3}
-                className={cn(
-                  'w-full px-3 py-2 bg-bg-surface border border-border-default rounded-radius-md',
-                  'text-sm text-text-primary placeholder:text-text-quaternary resize-none',
-                  'focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent',
-                )}
-                {...register('description')}
-              />
-            </Field>
-
-            <div className="grid grid-cols-2 gap-3">
-              <Field label={t('Priority')} error={errors.priority?.message}>
-                <div className="relative">
-                  <Flag size={14} className={`absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none ${PRIORITY_COLORS['medium']}`} />
-                  <select
-                    {...register('priority')}
-                    className={cn(
-                      'w-full pl-8 pr-3 py-2 bg-bg-surface border border-border-default rounded-radius-md',
-                      'text-sm text-text-primary appearance-none focus:outline-none focus:ring-2 focus:ring-accent',
-                    )}
-                  >
-                    <option value="urgent">{t('Urgent')}</option>
-                    <option value="high">{t('High')}</option>
-                    <option value="medium">{t('Medium')}</option>
-                    <option value="low">{t('Low')}</option>
-                  </select>
-                </div>
-              </Field>
-
-              <Field label={t('Due Date')} error={errors.due_date?.message}>
-                <div className="relative">
-                  <Calendar size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-quaternary pointer-events-none" />
-                  <Input type="date" className="pl-8" {...register('due_date')} />
-                </div>
-              </Field>
-            </div>
-
-            <Field label={t('Status')} error={errors.status?.message}>
-              <select
-                {...register('status')}
-                className={cn(
-                  'w-full px-3 py-2 bg-bg-surface border border-border-default rounded-radius-md',
-                  'text-sm text-text-primary appearance-none focus:outline-none focus:ring-2 focus:ring-accent',
-                )}
-              >
+    <>
+      <DrawerBody className="flex flex-col gap-5">
+        <form id="task-form" onSubmit={handleSubmit(save)} noValidate className="flex flex-col gap-5">
+          <Field label={t('What needs doing')} error={errors.title && t('Write what needs doing.')}>
+            <Input placeholder={t('Call back about the order')} {...register('title')} />
+          </Field>
+          <Field label={t('Do it on')}>
+            <Input type="date" {...register('due_date')} />
+          </Field>
+          <Controller
+            name="priority"
+            control={control}
+            render={({ field }) => (
+              <div className="flex flex-col gap-2">
+                <p className="type-label">{t('Priority')}</p>
+                <Segmented
+                  label={t('Priority')}
+                  columns={4}
+                  value={field.value}
+                  onChange={field.onChange}
+                  options={[
+                    { value: 'low', label: t('Low') },
+                    { value: 'medium', label: t('Medium') },
+                    { value: 'high', label: t('High') },
+                    { value: 'urgent', label: t('Urgent') },
+                  ]}
+                />
+              </div>
+            )}
+          />
+          {task && (
+            <Field label={t('Status')}>
+              <NativeSelect {...register('status')}>
                 <option value="todo">{t('To do')}</option>
                 <option value="in_progress">{t('In progress')}</option>
                 <option value="done">{t('Done')}</option>
                 <option value="cancelled">{t('Cancelled')}</option>
-              </select>
+              </NativeSelect>
             </Field>
-
-            <Field label={t('Customer')} error={errors.contact_id?.message}>
-              <select
-                {...register('contact_id')}
-                className={cn(
-                  'w-full px-3 py-2 bg-bg-surface border border-border-default rounded-radius-md',
-                  'text-sm text-text-primary appearance-none focus:outline-none focus:ring-2 focus:ring-accent',
-                )}
-              >
-                <option value="">{t('No customer')}</option>
-                {(contacts ?? []).map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.first_name} {c.last_name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-
-            <Field label={t('Company')} error={errors.company_id?.message}>
-              <select
-                {...register('company_id')}
-                className={cn(
-                  'w-full px-3 py-2 bg-bg-surface border border-border-default rounded-radius-md',
-                  'text-sm text-text-primary appearance-none focus:outline-none focus:ring-2 focus:ring-accent',
-                )}
-              >
-                <option value="">{t('No company')}</option>
-                {(companies ?? []).map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
-            </Field>
-          </form>
-        </DrawerBody>
-
-        <DrawerFooter>
-          {entityId && (
-            <ConfirmButton
-              className="mr-auto"
-              onConfirm={() => deleteTask.mutate(entityId, { onSuccess: onClose })}
-            />
           )}
-          <Button variant="ghost" size="sm" onClick={onClose}>{t('Cancel')}</Button>
-          <Button
-            variant="primary"
-            size="sm"
-            type="submit"
-            form="task-form"
-            disabled={isSubmitting}
-          >
-            {isSubmitting ? t('Saving…') : isEdit ? t('Save Changes') : t('Create Task')}
-          </Button>
-        </DrawerFooter>
-      </DrawerContent>
-    </DrawerRoot>
+          <Field label={t('Notes')}>
+            <Textarea {...register('description')} />
+          </Field>
+        </form>
+        <div role="group" aria-label={t('Customer (optional)')} className="flex flex-col gap-2">
+          <p className="type-label">{t('Customer (optional)')}</p>
+          <CustomerPicker value={customer} onChange={setCustomer} />
+        </div>
+        {(create.isError || update.isError || remove.isError) && (
+          <Message tone="error">{t('Nothing was saved. Check your connection and try again.')}</Message>
+        )}
+      </DrawerBody>
+      <DrawerFooter>
+        {task && (
+          <ConfirmButton className="mr-auto" disabled={saving} onConfirm={() => remove.mutate(task.id, { onSuccess: onClose })} />
+        )}
+        <Button type="submit" form="task-form" isLoading={create.isPending || update.isPending}>
+          {t('Save')}
+        </Button>
+      </DrawerFooter>
+    </>
   );
 }

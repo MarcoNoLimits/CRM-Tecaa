@@ -1,0 +1,96 @@
+import { expect, type Page, test } from '@playwright/test';
+
+const plain = (text: string) => text.replace(/\s/g, ' ');
+const card = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
+const supplier = (page: Page) => page.getByRole('combobox', { name: 'Fournisseur' });
+
+async function addByName(page: Page, name: string) {
+  await page.getByLabel('Ajouter un produit').fill(name);
+  await page.getByRole('list', { name: 'Produits' }).getByRole('button', { name }).click();
+  await expect(card(page, name).getByLabel('Quantité')).toBeFocused();
+}
+
+test.describe('Arrivage', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/demo');
+    await expect(page.locator('#content h1')).toBeVisible();
+    await page.goto('/restock');
+    await expect(page.getByRole('heading', { name: 'Arrivage', exact: true })).toBeVisible();
+  });
+
+  test('ajoute un arrivage à payer plus tard, puis le marque payé', async ({ page }) => {
+    await addByName(page, 'Sucre 1 kg');
+    const sugar = card(page, 'Sucre 1 kg');
+    const before = Number(/(\d+) en stock/.exec(plain(await sugar.innerText()))![1]);
+    await sugar.getByLabel('Quantité').fill('30');
+    await sugar.getByLabel('Prix d’achat unitaire').fill('580');
+    await sugar.getByLabel('Prix de vente').fill('700');
+    await expect(sugar).toContainText(`${before} en stock, puis ${before + 30}`);
+    await expect(sugar).toContainText(/Vous gagnez 120\sFCFA par pièce/);
+
+    await page.getByRole('button', { name: 'Payer plus tard' }).click();
+    await page.getByRole('button', { name: 'Ajouter au stock' }).click();
+    await expect(page.getByText('Choisissez le fournisseur à payer plus tard.')).toBeVisible();
+
+    await supplier(page).selectOption({ label: 'Ajouter un fournisseur' });
+    await page.getByLabel('Nom du fournisseur').fill('Grossiste Sogoniko');
+    await page.getByLabel('Téléphone').fill('76 00 00 00');
+    await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+    await expect(supplier(page).locator('option:checked')).toHaveText('Grossiste Sogoniko');
+    await page.getByRole('button', { name: 'Ajouter au stock' }).click();
+
+    await expect(page.getByText(/1\sproduit ajouté au stock/)).toBeVisible();
+    await expect(page.getByText(/Vous devez 17\s400\sFCFA à Grossiste Sogoniko/)).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Ce qui a changé' })).toContainText(String(before + 30));
+
+    const row = page.getByRole('row', { name: /Grossiste Sogoniko/ });
+    await row.getByRole('button', { name: 'Marquer payé' }).click();
+    await row.getByRole('button', { name: 'Cliquez encore pour confirmer' }).click();
+    await expect(row.getByText('Payé', { exact: true })).toBeVisible();
+    await row.getByRole('button', { name: /Grossiste Sogoniko/ }).click();
+    await expect(page.getByText('30 × Sucre 1 kg')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Ajouter un autre arrivage' }).click();
+    await expect(page.getByText('Aucun produit dans cet arrivage.')).toBeVisible();
+  });
+
+  test('demande un numéro de série différent par pièce', async ({ page }) => {
+    await addByName(page, 'Téléphone 4G 64 Go');
+    await card(page, 'Téléphone 4G 64 Go').getByLabel('Quantité').fill('2');
+    const serials = page.getByLabel('Numéros de série, un par ligne');
+    const save = page.getByRole('button', { name: 'Ajouter au stock' });
+    await serials.fill('NS-1');
+    await save.click();
+    await expect(page.getByText(/Il manque 1\snuméro/)).toBeVisible();
+    await serials.fill('NS-1\nNS-1');
+    await expect(page.getByText('NS-1 est écrit deux fois')).toBeVisible();
+    await serials.fill('NS-1\nNS-2');
+    await save.click();
+    await expect(page.getByText(/1\sproduit ajouté au stock/)).toBeVisible();
+  });
+
+  test('garde les lignes quand un code-barres est inconnu', async ({ page }) => {
+    await addByName(page, 'Sucre 1 kg');
+    await page.keyboard.type('12');
+    await page.getByLabel('Ajouter un produit').fill('6009999999999');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/products\/new\?barcode=6009999999999$/);
+    await page.goto('/restock');
+    await expect(card(page, 'Sucre 1 kg').getByLabel('Quantité')).toHaveValue('12');
+  });
+
+  test('taper dans un prix le remplace', async ({ page }) => {
+    await addByName(page, 'Téléphone 4G 64 Go');
+    await page.keyboard.type('2');
+    await page.keyboard.press('Tab');
+    await page.keyboard.type('60000');
+    await page.keyboard.press('Tab');
+    await expect(page.getByLabel('Prix d’achat unitaire')).toHaveValue(/^60\s000$/);
+  });
+
+  test('commence avec le produit de l’adresse', async ({ page }) => {
+    await page.goto('/restock?product=demo-product-1');
+    await expect(page.getByLabel('Quantité')).toBeFocused();
+    await expect(page).toHaveURL(/\/restock$/);
+  });
+});

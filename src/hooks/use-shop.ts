@@ -193,6 +193,8 @@ export const useAdjustStock = () =>
       p_change: number;
       p_reason: 'restock' | 'removal' | 'correction';
       p_note?: string | null;
+      /** The pieces taken out, for a product with serial numbers. */
+      p_serials?: string[];
     }) => callShop('adjust_stock', args),
   });
 
@@ -218,7 +220,7 @@ export function useSaveSupplier() {
     mutationFn: async ({ id, ...values }: { id?: string; name: string; phone?: string | null }): Promise<Supplier> => {
       const query = id ? supabase.from('suppliers').update(values).eq('id', id) : supabase.from('suppliers').insert(values);
       const { data, error } = await query.select('*').single();
-      if (error) throw error;
+      if (error) throw error.code === '23505' ? new Error('This supplier already exists') : error;
       return data as unknown as Supplier;
     },
   });
@@ -423,6 +425,8 @@ export function useCashDay(day: string) {
   return useQuery({
     queryKey: ['cash_day', day],
     queryFn: () => callShop<CashDay>('cash_day', { p_day: day, p_timezone: timezone() }),
+    // Another phone may have taken cash a minute ago.
+    staleTime: 0,
   });
 }
 

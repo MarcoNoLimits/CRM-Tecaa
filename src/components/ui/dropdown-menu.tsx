@@ -32,7 +32,7 @@ export function DropdownMenuContent({
         sideOffset={sideOffset}
         align={align}
         className={cn(
-          'z-[100] min-w-[10rem] overflow-hidden',
+          'z-[100] max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-[10rem] max-w-[calc(100vw-2rem)] overflow-y-auto',
           'border border-border-strong bg-bg-surface',
           className,
         )}
@@ -67,7 +67,7 @@ export function DropdownMenuItem({
       onSelect={onSelect}
       disabled={disabled}
       className={cn(
-        'flex cursor-default select-none min-h-11 items-center gap-2 px-3 py-2',
+        'flex min-h-11 cursor-default select-none items-center gap-2 px-3 py-2',
         'text-base transition-colors',
         'outline-none',
         destructive
@@ -87,7 +87,7 @@ export function DropdownMenuItem({
 
 export function DropdownMenuSeparator({ className }: { className?: string }) {
   return (
-    <RadixDropdown.Separator className={cn('my-1 h-px bg-border-default mx-1', className)} />
+    <RadixDropdown.Separator className={cn('h-px bg-border-default', className)} />
   );
 }
 

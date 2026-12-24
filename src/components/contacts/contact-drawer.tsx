@@ -1,32 +1,38 @@
-import { useEffect } from 'react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { User, Building2, Mail, Phone } from 'lucide-react';
-import {
-  DrawerRoot,
-  DrawerContent,
-  DrawerHeader,
-  DrawerBody,
-  DrawerFooter,
-  DrawerTitle,
-  DrawerDescription,
-} from '../ui/drawer';
-import { Button, Input } from '../ui';
-import { useCreateContact, useUpdateContact, useContact } from '../../hooks/use-contacts';
 import { useCompanies } from '../../hooks/use-companies';
-import { cn } from '../../lib/utils';
+import { useContact, useCreateContact, useUpdateContact } from '../../hooks/use-contacts';
+import { splitName } from '../../lib/customers';
+import { fullName } from '../../lib/documents';
 import { t } from '../../lib/i18n';
+import type { ContactWithCompany } from '../../types/schema';
+import {
+  Button,
+  DrawerBody,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerRoot,
+  DrawerTitle,
+  Field,
+  Input,
+  Message,
+  NativeSelect,
+  Skeleton,
+} from '../ui';
+import { NO_TERMS, OptionalCreditFields, termsAreValid, termsOf } from './credit-terms';
+import { LoadError } from './load-error';
 
 const schema = z.object({
-  first_name: z.string().min(1, 'First name is required'),
-  last_name: z.string(),
-  email: z.string().email('Enter a valid email').optional().or(z.literal('')),
-  phone: z.string().optional(),
-  company_id: z.string().optional(),
-  status: z.enum(['active', 'inactive', 'lead', 'archived']).default('active'),
+  name: z.string().trim().min(1, 'Enter a name.'),
+  phone: z.string().trim(),
+  email: z.string().trim().email('Enter an address like name@example.com.').or(z.literal('')),
+  company_id: z.string(),
+  status: z.enum(['active', 'inactive', 'lead', 'archived']),
 });
-
 type FormValues = z.infer<typeof schema>;
 
 interface ContactDrawerProps {
@@ -35,180 +41,114 @@ interface ContactDrawerProps {
   entityId?: string | null;
 }
 
-function Field({
-  label,
-  error,
-  children,
-}: {
-  label: string;
-  error?: string;
-  children: React.ReactNode;
-}) {
+/** Adds a customer, or edits the one given. */
+export function ContactDrawer({ open, onClose, entityId }: ContactDrawerProps) {
+  const query = useContact(entityId ?? '');
   return (
-    <div className="flex flex-col gap-1.5">
-      <label className="text-sm font-[510] text-text-secondary">{label}</label>
-      {children}
-      {error && <p className="text-xs text-error">{t(error)}</p>}
-    </div>
+    <DrawerRoot open={open} onOpenChange={(next) => !next && onClose()}>
+      <DrawerContent>
+        <DrawerHeader>
+          <DrawerTitle>{entityId ? t('Edit Customer') : t('Add a customer')}</DrawerTitle>
+          <DrawerDescription>{entityId ? t('Update customer details') : t('A name is enough to start.')}</DrawerDescription>
+        </DrawerHeader>
+        {entityId && !query.data ? (
+          <DrawerBody>
+            {query.isError ? (
+              <LoadError text={t("Couldn't load this page. Check your connection.")} onRetry={query.refetch} />
+            ) : (
+              <Skeleton className="h-64" />
+            )}
+          </DrawerBody>
+        ) : (
+          <ContactForm contact={entityId ? query.data : undefined} onClose={onClose} />
+        )}
+      </DrawerContent>
+    </DrawerRoot>
   );
 }
 
-export function ContactDrawer({ open, onClose, entityId }: ContactDrawerProps) {
-  const isEdit = Boolean(entityId);
-  const { data: existing } = useContact(entityId ?? '');
+function ContactForm({ contact, onClose }: { contact?: ContactWithCompany; onClose: () => void }) {
   const { data: companies } = useCompanies();
-  const createContact = useCreateContact();
-  const updateContact = useUpdateContact();
-
+  const create = useCreateContact();
+  const update = useUpdateContact();
+  const [terms, setTerms] = useState(NO_TERMS);
   const {
     register,
     handleSubmit,
-    reset,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
-      first_name: '',
-      last_name: '',
-      email: '',
-      phone: '',
-      company_id: '',
-      status: 'active',
+      name: contact ? fullName(contact) : '',
+      phone: contact?.phone ?? '',
+      email: contact?.email ?? '',
+      company_id: contact?.company_id ?? '',
+      status: contact?.status ?? 'active',
     },
   });
+  const failure = (create.error ?? update.error) as { code?: string } | null;
 
-  useEffect(() => {
-    if (isEdit && existing) {
-      reset({
-        first_name: existing.first_name,
-        last_name: existing.last_name,
-        email: existing.email ?? '',
-        phone: existing.phone ?? '',
-        company_id: existing.company_id ?? '',
-        status: existing.status,
-      });
-    } else if (!isEdit) {
-      reset({ first_name: '', last_name: '', email: '', phone: '', company_id: '', status: 'active' });
+  const save = handleSubmit(async ({ name, phone, email, company_id, status }) => {
+    if (!termsAreValid(terms)) return;
+    const values = { phone: phone || null, email: email || null, company_id: company_id || null, status };
+    try {
+      // The name is only split again when it changed, so "Jean Paul | Traoré" stays as it was.
+      if (contact) await update.mutateAsync({ id: contact.id, ...values, ...(name !== fullName(contact) && splitName(name)) });
+      else await create.mutateAsync({ ...values, ...splitName(name), ...termsOf(terms) });
+      onClose();
+    } catch {
+      // Shown above the buttons.
     }
-  }, [isEdit, existing, reset]);
-
-  const onSubmit = async (values: FormValues) => {
-    const payload = {
-      first_name: values.first_name,
-      last_name: values.last_name,
-      email: values.email || null,
-      phone: values.phone || null,
-      company_id: values.company_id || null,
-      status: values.status,
-    };
-    if (isEdit && entityId) {
-      await updateContact.mutateAsync({ id: entityId, ...payload });
-    } else {
-      await createContact.mutateAsync(payload);
-    }
-    onClose();
-  };
+  });
 
   return (
-    <DrawerRoot open={open} onOpenChange={(v) => !v && onClose()}>
-      <DrawerContent>
-        <DrawerHeader>
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-radius-lg bg-accent/10 flex items-center justify-center">
-              <User size={16} className="text-accent" />
-            </div>
-            <div>
-              <DrawerTitle>{isEdit ? t('Edit Customer') : t('New Customer')}</DrawerTitle>
-              <DrawerDescription>
-                {isEdit ? t('Update customer details') : t('Add a new customer to your CRM')}
-              </DrawerDescription>
-            </div>
-          </div>
-        </DrawerHeader>
-
-        <DrawerBody>
-          <form id="contact-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div className="grid grid-cols-2 gap-3">
-              <Field label={t('First Name')} error={errors.first_name?.message}>
-                <Input placeholder={t('Sarah')} {...register('first_name')} />
-              </Field>
-              <Field label={t('Last Name')} error={errors.last_name?.message}>
-                <Input placeholder={t('Connor')} {...register('last_name')} />
-              </Field>
-            </div>
-
-            <Field label={t('Email')} error={errors.email?.message}>
-              <div className="relative">
-                <Mail size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-quaternary pointer-events-none" />
-                <Input
-                  placeholder="sarah@example.com"
-                  className="pl-8"
-                  {...register('email')}
-                />
-              </div>
-            </Field>
-
-            <Field label={t('Phone')} error={errors.phone?.message}>
-              <div className="relative">
-                <Phone size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-quaternary pointer-events-none" />
-                <Input
-                  placeholder="+1 555 0192"
-                  className="pl-8"
-                  {...register('phone')}
-                />
-              </div>
-            </Field>
-
-            <Field label={t('Company')} error={errors.company_id?.message}>
-              <div className="relative">
-                <Building2 size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-quaternary pointer-events-none" />
-                <select
-                  {...register('company_id')}
-                  className={cn(
-                    'w-full pl-8 pr-3 py-2 bg-bg-surface border border-border-default rounded-radius-md',
-                    'text-sm text-text-primary appearance-none focus:outline-none focus:ring-2 focus:ring-accent',
-                  )}
-                >
-                  <option value="">{t('No company')}</option>
-                  {(companies ?? []).map((c) => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
-                  ))}
-                </select>
-              </div>
-            </Field>
-
-            <Field label={t('Status')} error={errors.status?.message}>
-              <select
-                {...register('status')}
-                className={cn(
-                  'w-full px-3 py-2 bg-bg-surface border border-border-default rounded-radius-md',
-                  'text-sm text-text-primary appearance-none focus:outline-none focus:ring-2 focus:ring-accent',
-                )}
-              >
-                <option value="active">{t('Active')}</option>
-                <option value="lead">{t('Lead')}</option>
-                <option value="inactive">{t('Inactive')}</option>
-                <option value="archived">{t('Archived')}</option>
-              </select>
-            </Field>
-          </form>
-        </DrawerBody>
-
-        <DrawerFooter>
-          <Button variant="ghost" size="sm" onClick={onClose}>
-            {t('Cancel')}
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            type="submit"
-            form="contact-form"
-            disabled={isSubmitting}
-          >
-            {isSubmitting ? t('Saving…') : isEdit ? t('Save Changes') : t('Create Customer')}
-          </Button>
-        </DrawerFooter>
-      </DrawerContent>
-    </DrawerRoot>
+    <>
+      <DrawerBody>
+        <form id="contact-form" noValidate onSubmit={save} className="flex flex-col gap-5">
+          <Field label={t('Name')} error={errors.name?.message && t(errors.name.message)}>
+            <Input autoComplete="off" {...register('name')} />
+          </Field>
+          <Field label={t('WhatsApp number')}>
+            <Input type="tel" autoComplete="off" placeholder="+223" {...register('phone')} />
+          </Field>
+          <Field label={t('Email')} error={errors.email?.message && t(errors.email.message)}>
+            <Input type="email" autoComplete="off" {...register('email')} />
+          </Field>
+          <Field label={t('Company')}>
+            {/* Drawn again once the companies are there, so the right one is selected. */}
+            <NativeSelect key={companies ? 'ready' : 'loading'} {...register('company_id')}>
+              <option value="">{t('No company')}</option>
+              {companies?.map((company) => (
+                <option key={company.id} value={company.id}>
+                  {company.name}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+          <Field label={t('Status')}>
+            <NativeSelect {...register('status')}>
+              <option value="active">{t('Active')}</option>
+              <option value="lead">{t('Lead')}</option>
+              <option value="inactive">{t('Inactive')}</option>
+              <option value="archived">{t('Archived')}</option>
+            </NativeSelect>
+          </Field>
+          {!contact && <OptionalCreditFields value={terms} onChange={setTerms} />}
+          {failure && (
+            <Message tone="error">
+              {failure.code === '23505' ? t('Another customer already has this e-mail address.') : t("Couldn't save. Try again.")}
+            </Message>
+          )}
+        </form>
+      </DrawerBody>
+      <DrawerFooter>
+        <Button variant="secondary" onClick={onClose}>
+          {t('Cancel')}
+        </Button>
+        <Button type="submit" form="contact-form" isLoading={isSubmitting}>
+          {contact ? t('Save') : t('Save the customer')}
+        </Button>
+      </DrawerFooter>
+    </>
   );
 }

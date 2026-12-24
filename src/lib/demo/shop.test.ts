@@ -59,7 +59,7 @@ describe('documents in the demo', () => {
     });
     const text = documentText(await documentById(id), { name: 'My shop' } as Org);
     expect(text).toContain('*My shop*');
-    expect(text).toContain('3 x Service');
+    expect(text).toContain('3 × Service');
     expect(text).toMatch(/Reste à payer.*2.000/);
   });
 

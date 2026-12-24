@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { currencySymbol, groupDigits } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import { cn } from '../../lib/utils';
@@ -20,8 +20,14 @@ interface NumberInputProps extends Omit<React.InputHTMLAttributes<HTMLInputEleme
 /** A number that reads "12 500" when you leave the field. */
 export function NumberInput({ value, onChange, className, onFocus, onBlur, ...props }: NumberInputProps) {
   const [typing, setTyping] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
+  // Losing its spaces also loses the selection, and what is typed next would be added to the old amount.
+  useLayoutEffect(() => {
+    if (typing) field.current?.select();
+  }, [typing]);
   return (
     <input
+      ref={field}
       inputMode="decimal"
       autoComplete="off"
       value={typing ? value : groupDigits(value)}

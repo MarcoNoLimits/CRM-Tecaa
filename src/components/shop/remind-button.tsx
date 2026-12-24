@@ -1,3 +1,4 @@
+import { MessageSquare } from 'lucide-react';
 import { useState } from 'react';
 import { useLogReminder, useOrg } from '../../hooks/use-shop';
 import { reminderText, whatsappLink } from '../../lib/documents';
@@ -33,6 +34,7 @@ export function RemindButton({ documentIds, name, phone, owed, label, className 
         setSent(true);
       }}
     >
+      {!sent && <MessageSquare size={20} strokeWidth={1.5} className="shrink-0" aria-hidden />}
       {sent ? t('Reminder sent') : (label ?? t('Remind'))}
     </Button>
   );

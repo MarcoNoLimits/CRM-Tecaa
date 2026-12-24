@@ -17,12 +17,12 @@ export function StatRow({ label, stats }: { label: string; stats: Stat[] }) {
         <div
           key={name}
           className={cn(
-            'flex flex-col gap-2 border-b border-r p-6',
+            'flex flex-col gap-2 border-b border-r p-5',
             main ? 'flex-[2_1_320px] border-accent bg-accent text-on-accent' : 'flex-[1_1_220px] border-border-default',
           )}
         >
           <span>{name}</span>
-          <span className={cn(main ? 'type-amount' : 'type-title leading-[48px]', tone === 'error' && 'text-error')}>{value}</span>
+          <span className={cn(main ? 'type-amount' : 'type-title', tone === 'error' && 'text-error')}>{value}</span>
           {detail && <span className={cn('type-small', !main && 'text-text-tertiary')}>{detail}</span>}
         </div>
       ))}

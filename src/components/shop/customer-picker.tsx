@@ -1,11 +1,13 @@
-import { useState } from 'react';
-import { Building2, Plus, User, X } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Plus } from 'lucide-react';
 import { useCompanies } from '../../hooks/use-companies';
 import { useContacts, useCreateContact } from '../../hooks/use-contacts';
-import { useDebounce } from '../../hooks/use-debounce';
-import { t } from '../../lib/i18n';
 import { fullName } from '../../lib/documents';
+import { t } from '../../lib/i18n';
+import { fold, matches } from '../../lib/new-document';
 import type { Contact } from '../../types/schema';
+import { Combobox, type Option } from '../new-document/combobox';
+import { Button, Field, Input, Message, PersonBadge } from '../ui';
 
 export interface Customer {
   contactId: string | null;
@@ -13,118 +15,163 @@ export interface Customer {
   name: string;
 }
 
+interface CustomerPickerProps {
+  value: Customer | null;
+  onChange: (customer: Customer | null) => void;
+  /** Given by <Field>, whose label then names the search field. */
+  id?: string;
+  'aria-invalid'?: boolean;
+  'aria-describedby'?: string;
+}
+
 const fromContact = (contact: Contact): Customer => ({ contactId: contact.id, companyId: null, name: fullName(contact) });
 
-const field =
-  'w-full px-3 py-2 bg-bg-surface border border-border-default rounded-radius-md text-sm text-text-primary placeholder:text-text-quaternary focus:outline-none focus:ring-2 focus:ring-accent';
-
-/** Find a person or company by name, or add one with just a name and a phone number. */
-export function CustomerPicker({ value, onChange }: { value: Customer | null; onChange: (customer: Customer | null) => void }) {
+/** Find a person or company by name or number, or add one with just a name and a WhatsApp number. */
+export function CustomerPicker({ value, onChange, ...field }: CustomerPickerProps) {
   const [search, setSearch] = useState('');
-  const [phone, setPhone] = useState('');
   const [adding, setAdding] = useState(false);
-  const query = useDebounce(search.trim(), 200);
-  const { data: matches } = useContacts(query || undefined);
-  const { data: companies } = useCompanies(query || undefined);
-  const createContact = useCreateContact();
+  // Choosing and changing swap the field for the name and back: the focus follows, but not on the first display.
+  const moveFocus = useRef(false);
+  const focusOnce = (element: HTMLElement | null) => {
+    if (!element || !moveFocus.current) return;
+    moveFocus.current = false;
+    element.focus();
+  };
+  const choose = (customer: Customer | null) => {
+    moveFocus.current = true;
+    setSearch('');
+    setAdding(false);
+    onChange(customer);
+  };
+  const options = useCustomerOptions(search, choose, () => {
+    moveFocus.current = true;
+    setAdding(true);
+  });
 
   if (value) {
     return (
-      <div className="flex items-center gap-3 px-3 py-2 bg-bg-surface border border-border-default rounded-radius-md">
-        <User size={16} className="text-text-tertiary shrink-0" />
-        <span className="flex-1 min-w-0 truncate text-sm font-[510] text-text-primary">{value.name}</span>
-        <button
-          type="button"
-          aria-label={t('Remove customer')}
-          onClick={() => onChange(null)}
-          className="p-1 text-text-tertiary hover:text-text-primary"
-        >
-          <X size={16} />
-        </button>
+      <div className="flex min-h-14 items-center gap-3 border border-border-strong py-1.5 pl-2 pr-1">
+        <PersonBadge name={value.name} />
+        <span className="min-w-0 flex-1 break-words font-semibold">{value.name}</span>
+        <Button ref={focusOnce} variant="ghost" size="sm" onClick={() => choose(null)}>
+          {t('Change')}
+        </Button>
       </div>
     );
   }
-
-  const add = async () => {
-    const [first, ...rest] = search.trim().split(/\s+/);
-    const created = await createContact.mutateAsync({
-      first_name: first,
-      last_name: rest.join(' '),
-      phone: phone.trim() || null,
-      status: 'active',
-    });
-    onChange(fromContact(created));
-    setAdding(false);
-    setSearch('');
-    setPhone('');
-  };
-
-  return (
-    <div className="space-y-2">
-      <input
-        className={field}
-        value={search}
-        placeholder={t('Customer name')}
-        aria-label={t('Customer name')}
-        onChange={(e) => {
-          setSearch(e.target.value);
+  if (adding) {
+    return (
+      <NewCustomer
+        name={search.trim()}
+        phoneRef={focusOnce}
+        onAdded={(contact) => choose(fromContact(contact))}
+        onCancel={() => {
+          moveFocus.current = true;
           setAdding(false);
         }}
       />
-      {search.trim() && !adding && (
-        <div className="border border-border-default rounded-radius-md divide-y divide-border-subtle overflow-hidden">
-          {(matches ?? []).slice(0, 4).map((contact) => (
-            <button
-              type="button"
-              key={contact.id}
-              onClick={() => onChange(fromContact(contact))}
-              className="w-full flex items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-bg-surface-2"
-            >
-              <span className="text-text-primary truncate">{fullName(contact)}</span>
-              <span className="text-xs text-text-tertiary shrink-0">{contact.phone}</span>
-            </button>
-          ))}
-          {(companies ?? []).slice(0, 3).map((company) => (
-            <button
-              type="button"
-              key={company.id}
-              onClick={() => onChange({ contactId: null, companyId: company.id, name: company.name })}
-              className="w-full flex items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-bg-surface-2"
-            >
-              <span className="text-text-primary truncate">{company.name}</span>
-              <Building2 size={14} className="text-text-tertiary shrink-0" />
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={() => setAdding(true)}
-            className="w-full flex items-center gap-2 px-3 py-2 text-sm font-[510] text-accent-hover hover:bg-bg-surface-2"
-          >
-            <Plus size={14} />
-            {t('Add "{name}"', { name: search.trim() })}
-          </button>
-        </div>
-      )}
-      {adding && (
-        <div className="flex gap-2">
-          <input
-            className={field}
-            value={phone}
-            inputMode="tel"
-            placeholder={t('WhatsApp number')}
-            aria-label={t('WhatsApp number')}
-            onChange={(e) => setPhone(e.target.value)}
-          />
-          <button
-            type="button"
-            onClick={add}
-            disabled={createContact.isPending}
-            className="px-4 shrink-0 rounded-radius-md bg-accent hover:bg-accent-hover text-sm font-[510] text-text-primary"
-          >
-            {t('Add')}
-          </button>
-        </div>
-      )}
+    );
+  }
+  return (
+    <Combobox
+      {...field}
+      aria-label={field.id ? undefined : t('Customer name')}
+      placeholder={t('Name or phone number')}
+      inputRef={focusOnce}
+      query={search}
+      onQuery={setSearch}
+      options={options}
+      empty={t('Write a name to add a customer.')}
+    />
+  );
+}
+
+function useCustomerOptions(search: string, choose: (customer: Customer) => void, add: () => void): Option[] {
+  const typed = search.trim();
+  const { data: contacts = [] } = useContacts();
+  const { data: companies = [] } = useCompanies();
+
+  const people = contacts
+    .filter((contact) => matches(typed, fullName(contact), contact.companies?.name, contact.phone, contact.phone?.replace(/\D/g, '')))
+    .sort((a, b) => Number(fold(fullName(b)).startsWith(fold(typed))) - Number(fold(fullName(a)).startsWith(fold(typed))))
+    .slice(0, 6);
+  const businesses = typed ? companies.filter((company) => matches(typed, company.name, company.phone)).slice(0, 3) : [];
+
+  const row = (name: string, detail: string | null) => (
+    <>
+      <PersonBadge name={name} />
+      <span className="min-w-0">
+        <span className="block break-words font-semibold">{name}</span>
+        {detail && <span className="type-small block text-text-tertiary">{detail}</span>}
+      </span>
+    </>
+  );
+  return [
+    ...people.map((contact) => ({
+      key: contact.id,
+      content: row(fullName(contact), [contact.phone, contact.companies?.name].filter(Boolean).join(', ')),
+      onSelect: () => choose(fromContact(contact)),
+    })),
+    ...businesses.map((company) => ({
+      key: company.id,
+      content: row(company.name, [t('Company'), company.phone].filter(Boolean).join(', ')),
+      onSelect: () => choose({ contactId: null, companyId: company.id, name: company.name }),
+    })),
+    ...(typed
+      ? [
+          {
+            key: 'add',
+            content: (
+              <span className="flex min-w-0 items-center gap-2 font-semibold text-accent">
+                <Plus size={20} strokeWidth={1.5} className="shrink-0" aria-hidden />
+                <span className="min-w-0 break-words">{t('Add "{name}"', { name: typed })}</span>
+              </span>
+            ),
+            onSelect: add,
+          },
+        ]
+      : []),
+  ];
+}
+
+interface NewCustomerProps {
+  name: string;
+  phoneRef: (element: HTMLElement | null) => void;
+  onAdded: (contact: Contact) => void;
+  onCancel: () => void;
+}
+
+function NewCustomer({ name: typed, phoneRef, onAdded, onCancel }: NewCustomerProps) {
+  const [name, setName] = useState(typed);
+  const [phone, setPhone] = useState('');
+  const create = useCreateContact();
+  const save = () => {
+    const [first, ...rest] = name.trim().split(/\s+/);
+    if (!first || create.isPending) return;
+    create.mutate({ first_name: first, last_name: rest.join(' '), phone: phone.trim() || null, status: 'active' }, { onSuccess: onAdded });
+  };
+  const saveOnEnter = (e: React.KeyboardEvent) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    save();
+  };
+  return (
+    <div role="group" aria-label={t('New Customer')} className="flex flex-col gap-3 border p-4">
+      <Field label={t('Customer name')} quiet>
+        <Input value={name} autoComplete="off" onChange={(e) => setName(e.target.value)} onKeyDown={saveOnEnter} />
+      </Field>
+      <Field label={t('WhatsApp number')} quiet>
+        <Input ref={phoneRef} type="tel" autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)} onKeyDown={saveOnEnter} />
+      </Field>
+      {create.isError && <Message tone="error">{t('The customer was not saved. Check your connection, then try again.')}</Message>}
+      <div className="flex flex-wrap gap-3">
+        <Button variant="secondary" disabled={!name.trim()} isLoading={create.isPending} onClick={save}>
+          {t('Add')}
+        </Button>
+        <Button variant="ghost" onClick={onCancel}>
+          {t('Cancel')}
+        </Button>
+      </div>
     </div>
   );
 }

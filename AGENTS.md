@@ -13,13 +13,14 @@ the rules, what is done and what comes next. Where it differs from older section
 
 | Where | What |
 |-------|------|
-| `supabase/migrations/0005_shop.sql` | Shops (`orgs`), products, documents, payments, stock, and the only functions allowed to change them |
-| `src/hooks/use-shop.ts` | All queries and calls for products, documents and payments |
+| `supabase/migrations/0005_shop.sql`, `0006_design_crm.sql` | Shops (`orgs`), products, documents, payments, stock, suppliers, imports, daily closing, and the only functions allowed to change them |
+| `src/hooks/use-shop.ts` | All queries and calls for the shop. `useCreateDocument` is the one door for every sale |
+| `src/lib/pricing.ts` | Discounts and rounding, only as a preview: the saved total is the database's |
 | `src/lib/documents.ts`, `src/lib/pdf.ts` | Names, numbers, WhatsApp texts; the A4 PDF |
-| `src/routes/{till,documents,products}`, `src/components/shop/` | The shop screens |
+| `src/routes/{dashboard,till,products,documents,restock,reports}` | The shop screens, each with its own folder in `src/components/` |
 | `src/lib/barcode.ts`, `src/components/shop/scanner.tsx` | Name lookup by barcode; camera scanner |
-| `src/lib/i18n.ts`, `src/lib/locales/fr.ts` | `t('English text')`; the test fails when a French text is missing |
-| `src/lib/demo/` | The demo. `shop.ts` mirrors the SQL functions: change both together |
+| `src/lib/i18n.ts`, `src/lib/locales/fr/` | `t('English text')`, French by default, one file of texts per area; the test fails when one is missing |
+| `src/lib/demo/` | The demo. `shop.ts` mirrors the SQL functions: change both together. `parity.test.ts` runs both and compares |
 
 In the code a lead is still called `deal` and a customer `contact`; only the texts on screen changed.
 Every push to `main` publishes https://crm.tecaa.xyz. Commits carry no Claude attribution (owner's rule).
@@ -40,9 +41,10 @@ Every push to `main` publishes https://crm.tecaa.xyz. Commits carry no Claude at
 | **UI Primitives** | Radix UI | Accessible, headless, composable |
 | **Icons** | lucide-react | Clean SVG icon set |
 | **Drag & Drop** | @dnd-kit | Kanban board, reordering |
-| **Lint/Format** | Biome | Fast, single tool |
+| **Lint** | Biome | Fast, single tool |
 | **Unit Tests** | Vitest + Testing Library | React-centric assertions |
-| **E2E Tests** | Playwright | Cross-browser, reliable selectors |
+| **SQL Tests** | PGlite | Runs the migrations in memory, no Docker |
+| **E2E Tests** | Playwright | Uses the Chrome already installed |
 
 > **Why no API server?** Supabase provides Postgres + Auth + RLS at the database
 > level. The React app calls Supabase directly. This avoids maintaining a proxy
@@ -67,73 +69,22 @@ CRM-Tecaa/
 ├── supabase/
 │   ├── config.toml                # Supabase local config
 │   └── migrations/
-│       └── 0001_core_schema.sql   # Full schema + RLS
+│       └── 0001 … 0006            # Never edit one that is already applied
 ├── src/
-│   ├── main.tsx                   # Entry, renders App
-│   ├── app.css                    # Tailwind import + @theme design tokens
-│   ├── App.tsx                    # Router definition
-│   │
-│   ├── routes/                    # Page-level route components
-│   │   ├── _layout.tsx            # App shell (sidebar + topbar + Outlet)
-│   │   ├── auth/
-│   │   │   └── login.tsx
-│   │   ├── dashboard/
-│   │   │   └── index.tsx
-│   │   ├── contacts/
-│   │   │   ├── index.tsx          # List page
-│   │   │   └── $id.tsx            # Detail page
-│   │   ├── companies/
-│   │   │   ├── index.tsx
-│   │   │   └── $id.tsx
-│   │   ├── pipeline/
-│   │   │   └── index.tsx          # Kanban board
-│   │   ├── activities/
-│   │   │   └── index.tsx
-│   │   ├── tasks/
-│   │   │   └── index.tsx
-│   │   └── settings/
-│   │       └── index.tsx
-│   │
+│   ├── main.tsx, App.tsx, app.css # Entry, routes, design tokens
+│   ├── routes/                    # One folder per screen (pages only)
 │   ├── components/
-│   │   ├── ui/                    # Primitives (Button, Input, Dialog, etc.)
-│   │   ├── layout/                # Sidebar, Topbar, AppShell
-│   │   ├── data/                  # DataTable, KanbanBoard, Timeline
-│   │   ├── contacts/              # Contact-specific components
-│   │   ├── companies/             # Company-specific components
-│   │   ├── pipeline/              # Deal-specific components
-│   │   ├── activities/            # Activity-specific components
-│   │   ├── tasks/                 # Task-specific components
-│   │   └── dashboard/             # Dashboard widgets
-│   │
-│   ├── lib/
-│   │   ├── supabase.ts            # Supabase client init
-│   │   ├── utils.ts               # cn() helper, formatters
-│   │   └── constants.ts           # Route paths, enums
-│   │
-│   ├── hooks/
-│   │   ├── use-auth.ts            # Auth state & methods
-│   │   ├── use-contacts.ts        # TanStack Query hooks for contacts
-│   │   ├── use-companies.ts       # TanStack Query hooks for companies
-│   │   ├── use-deals.ts           # TanStack Query hooks for deals
-│   │   ├── use-activities.ts      # TanStack Query hooks for activities
-│   │   ├── use-tasks.ts           # TanStack Query hooks for tasks
-│   │   ├── use-dashboard.ts       # Dashboard aggregation hook
-│   │   ├── use-command-palette.ts # Cmd+K search hook
-│   │   └── use-debounce.ts        # Generic debounce hook
-│   │
-│   ├── stores/
-│   │   ├── ui-store.ts            # Sidebar state, active panel, filters
-│   │   └── auth-store.ts          # Auth state mirror (Zustand)
-│   │
-│   ├── types/
-│   │   └── schema.ts              # Generated Supabase types
-│   │
-│   └── styles/                    # Additional CSS if needed
+│   │   ├── ui/                    # Shared primitives (Button, Field, Page, Dialog…)
+│   │   ├── shop/                  # Shared by several shop screens (statuses, receipt, scanner…)
+│   │   ├── layout/                # Sidebar, Topbar, search, shortcuts
+│   │   └── <area>/                # Parts of one screen: till, products, import, restock, contacts…
+│   ├── hooks/                     # All queries and mutations (TanStack Query)
+│   ├── lib/                       # Pure functions with their tests, PDF, demo, texts (`locales/fr/`)
+│   ├── stores/                    # Zustand: open drawer, search, signed-in user
+│   ├── types/schema.ts            # Database types
+│   └── test/                      # Test setup, in-memory Postgres
 │
-├── e2e/                           # Playwright tests
-│   ├── auth.spec.ts
-│   ├── contacts.spec.ts
-│   └── pipeline.spec.ts
+├── e2e/                           # Playwright tests, one file per area
 │
 └── .hermes/
     └── plans/                     # Implementation plans
@@ -141,109 +92,36 @@ CRM-Tecaa/
 
 ---
 
-## Design System Tokens
+## Design
 
-**All design tokens live in `src/app.css` via Tailwind's `@theme` directive.**
-Never add ad-hoc color values in component files — use the theme tokens below.
+**The design is `design/crm/`.** Read `design/crm/README.md` before touching a screen, `GLOSSAIRE.md` before writing
+French, and compare with the pictures in `design/crm/apercus/`. `design/prototype` is an older try: ignore it.
 
-### Background Hierarchy (luminance stepping instead of shadows)
+In short: white page, 4px gradient line on top, pale grey menu, square corners, 1px lines, no shadows.
+Green is money, purple is people (never a button). One green button per screen, one big amount per screen.
+A status is always a word on a pale tint. Everything you tap is at least 44px tall.
 
-| Token | Value | Usage |
-|-------|-------|-------|
-| `bg-primary` | `#08090a` | Page background, deepest canvas |
-| `bg-panel` | `#0f1011` | Sidebar, panels, input backgrounds |
-| `bg-surface` | `#191a1b` | Cards, dropdowns, elevated surfaces |
-| `bg-surface-2` | `#28282c` | Hover states, active elements |
-| `bg-hover` | `rgba(255,255,255,0.04)` | Universal hover overlay |
-| `bg-active` | `rgba(255,255,255,0.06)` | Active/pressed states |
+| What | Where |
+|------|-------|
+| Colours, fonts, corners | CSS variables in `src/app.css`, named for Tailwind in `tailwind.config.js` |
+| Type | `type-amount`, `type-title`, `type-label`, `type-small`, `type-mono`, `data-table` in `src/app.css` |
+| Shared components | `src/components/ui/` (`Page`, `PageHeader`, `WithPanel`, `Section`, `TableBox`, `Button`, `Field`, `Segmented`, `Tag`, `StatRow`, `BarChart`…) |
+| Statuses, reminders, payment methods | `src/components/shop/` |
 
-### Text
-
-| Token | Value | Usage |
-|-------|-------|-------|
-| `text-primary` | `#f7f8f8` | Headings, primary labels (not pure white) |
-| `text-secondary` | `#d0d6e0` | Body text, descriptions |
-| `text-tertiary` | `#8a8f98` | Muted text, placeholders, metadata |
-| `text-quaternary` | `#62666d` | Disabled text, timestamps |
-
-### Accent (Indigo-Violet — the only chromatic color in chrome)
-
-| Token | Value | Usage |
-|-------|-------|-------|
-| `accent` | `#5e6ad2` | Primary CTAs, active states, brand marks |
-| `accent-hover` | `#828fff` | Hover on accent elements |
-| `accent-muted` | `#7170ff` | Links, secondary accent |
-
-### Borders (always semi-transparent white — never solid dark colors)
-
-| Token | Value | Usage |
-|-------|-------|-------|
-| `border-default` | `rgba(255,255,255,0.08)` | Cards, inputs, dividers |
-| `border-subtle` | `rgba(255,255,255,0.05)` | Subtle structural lines |
-| `border-hover` | `rgba(255,255,255,0.12)` | Hover border highlight |
-
-### Semantic Colors
-
-| Token | Value | Usage |
-|-------|-------|-------|
-| `success` | `#27a644` | Active status, completed |
-| `warning` | `#f59e0b` | Attention needed, mid-priority |
-| `error` | `#ef4444` | Overdue, urgent, errors |
-
-### Typography
-
-| Property | Value |
-|----------|-------|
-| **Primary font** | Inter (via Google Fonts in `index.html`) |
-| **Mono font** | JetBrains Mono (via Google Fonts in `index.html`) |
-| **Font features** | `cv01`, `ss03` on ALL Inter text — transforms standard Inter into Linear's version |
-| **Weight 400** | Body, reading text |
-| **Weight 510** | UI labels, navigation, emphasis — this is our signature weight |
-| **Weight 590** | Headings, strong labels |
-
-### Border Radius
-
-| Token | Value |
-|-------|-------|
-| `radius-sm` | 4px |
-| `radius-md` | 6px (buttons, inputs) |
-| `radius-lg` | 8px (cards) |
-| `radius-xl` | 12px (panels, dialogs) |
-| `radius-full` | 9999px (pills, badges) |
-
-### Spacing
-
-Base unit: 8px. Scale: 1, 2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80.
+Colours are CSS variables, so `bg-error/10` does nothing: use `bg-error-soft`. No hex colours in components.
 
 ---
 
 ## Key UI Patterns (do not deviate)
 
-### 1. Surface elevation via luminance stepping
+### 1. Side drawers, not modals
 
-On dark backgrounds, shadows are invisible. Instead, elevate surfaces by making them \*lighter\*:
-- **Level 0** (deepest): `bg-primary` (`#08090a`)
-- **Level 1** (panels): `bg-panel` (`#0f1011`)
-- **Level 2** (cards): `bg-surface` (`#191a1b`)
-- **Level 3** (hovered): `bg-surface-2` (`#28282c`)
+Entity forms (contact create, deal edit) use a **right-side slide-over panel** (Radix Dialog with `data-[state=open]:animate-in`), **not** a centered modal. It keeps the page visible on the left.
+Products, documents and deliveries are full pages. Sales, documents, payments and stock are never optimistic: the database decides.
 
-### 2. Borders are semi-transparent white
+### 2. Optimistic updates on lists
 
-```css
-/* Good */
-border: 1px solid rgba(255, 255, 255, 0.08);
-
-/* Bad — invisible on dark backgrounds */
-border: 1px solid #333;
-```
-
-### 3. Side drawers, not modals
-
-Entity forms (contact create, deal edit) use a **right-side slide-over panel** (Radix Dialog with `data-[state=open]:animate-in`), **not** a centered modal. This is the Linear pattern — keeps context visible on the left.
-
-### 4. Optimistic updates on all mutations
-
-Every mutation (drag deal, toggle task, create/update entity) must:
+Changes to customers, companies, leads and tasks must:
 1. Update the cache immediately
 2. Persist to Supabase
 3. Rollback cache on error
@@ -265,7 +143,7 @@ const mutation = useMutation({
 });
 ```
 
-### 5. Keyboard-first navigation
+### 3. Keyboard navigation
 
 - `Cmd+K` opens command palette (search contacts, companies, deals + navigate)
 - `c` → new contact, `d` → new deal, `t` → new task
@@ -306,7 +184,7 @@ npm run build        # Production build
 npm run preview      # Preview production build
 npm run test         # Vitest (unit + integration)
 npx playwright test  # E2E tests
-npx biome check .    # Lint + format
+npm run lint         # Lint
 npx supabase db push          # Apply migrations to linked project
 npx supabase gen types typescript --linked  # Regenerate types from schema
 ```
@@ -317,8 +195,8 @@ npx supabase gen types typescript --linked  # Regenerate types from schema
 
 | ❌ Don't | ✅ Do instead |
 |----------|---------------|
-| Add inline hex colors | Use theme tokens (`bg-surface`, `text-secondary`) |
-| Use solid dark borders (`#333`) | Use `rgba(255,255,255,0.08)` |
+| Add inline hex colors | Use theme tokens (`bg-bg-panel`, `text-text-tertiary`) |
+| Add shadows, rounded corners or a second green button | Follow `design/crm/README.md` |
 | Center modals for forms | Right-side slide-over drawer |
 | Wrap every query in try/catch | Use TanStack Query's `onError` |
 | Manually manage loading/error | Use TanStack Query's `isLoading`, `isError` |

@@ -1,523 +1,238 @@
-import { useMemo, useState } from 'react';
-import { ArrowLeft, Check, Minus, Plus, ScanLine, Search, ShoppingCart, Trash2 } from 'lucide-react';
+import { ScanBarcode } from 'lucide-react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AmountInput } from '../../components/shop/amount-input';
-import { CustomerPicker, type Customer } from '../../components/shop/customer-picker';
-import { PaymentMethods } from '../../components/shop/payment-methods';
-import { DocumentActions } from '../../components/shop/document-actions';
-import { Receipt } from '../../components/shop/receipt';
+import { productSearch } from '../../components/products/search';
 import { Scanner } from '../../components/shop/scanner';
-import { Skeleton } from '../../components/ui';
-import { useCreateDocument, useProducts } from '../../hooks/use-shop';
-import { addToCart, cartSubtotal, cashSuggestions, setQuantity, type CartLine } from '../../lib/cart';
-import { formatNumber, money } from '../../lib/format';
+import { Notice, type SaleNotice } from '../../components/till/notice';
+import { PhoneScan } from '../../components/till/phone-scan';
+import { ProductGrid } from '../../components/till/product-grid';
+import { SaleDone } from '../../components/till/sale-done';
+import { SalePanel } from '../../components/till/sale-panel';
+import { useSaleStore } from '../../components/till/sale-store';
+import { useSale } from '../../components/till/use-sale';
+import { Button, EmptyState, Field, Input, Message, NativeSelect, Page, PageHeader, Skeleton } from '../../components/ui';
+import { useProducts } from '../../hooks/use-shop';
+import { mostOf, quantityIn, setQuantity } from '../../lib/cart';
+import { quantity } from '../../lib/documents';
+import { money } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import { cn } from '../../lib/utils';
-import type { DocumentWithDetails, PaymentMethod, Product } from '../../types/schema';
+import type { DocumentWithDetails, Product } from '../../types/schema';
 
-const primary =
-  'w-full py-4 rounded-radius-md bg-accent hover:bg-accent-hover text-base font-[590] text-text-primary transition-colors disabled:opacity-40 disabled:pointer-events-none';
-
-type Step = 'cart' | 'pay' | 'done';
+const NO_PRODUCTS: Product[] = [];
+/** Below this the panel drops under the products and the scanner fills the screen (Tailwind's lg). */
+const isWide = () => window.matchMedia('(min-width: 1024px)').matches;
 
 export default function TillPage() {
-  const { data: products, isLoading, isError } = useProducts();
   const navigate = useNavigate();
-  const [lines, setLines] = useState<CartLine[]>([]);
-  const [step, setStep] = useState<Step>('cart');
-  const [sale, setSale] = useState<DocumentWithDetails | null>(null);
-  const [change, setChange] = useState(0);
-  const [discount, setDiscount] = useState('');
-  const [cartOpen, setCartOpen] = useState(false);
+  const { data: products = NO_PRODUCTS, isLoading, isError, refetch } = useProducts();
+  const current = useSale(products);
   const [search, setSearch] = useState('');
-  const [scanning, setScanning] = useState(false);
-  const [unknown, setUnknown] = useState<string>();
-  const [category, setCategory] = useState<string | null>(null);
+  const [category, setCategory] = useState('');
+  const [scanning, setScanning] = useState<'computer' | 'phone' | null>(null);
+  const [notice, setNotice] = useState<SaleNotice | null>(null);
+  const [done, setDone] = useState<{ doc: DocumentWithDetails; change: number } | null>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const panel = useRef<HTMLElement>(null);
 
-  const categories = useMemo(
-    () => [...new Set((products ?? []).map((p) => p.category).filter((c): c is string => Boolean(c)))].sort(),
-    [products],
-  );
-  const shown = useMemo(() => {
-    const words = search.trim().toLowerCase();
-    return (products ?? []).filter(
-      (p) =>
-        (!category || p.category === category) &&
-        (!words || p.name.toLowerCase().includes(words) || p.barcode === search.trim()),
-    );
-  }, [products, search, category]);
+  const categories = useMemo(() => [...new Set(products.flatMap((p) => p.category ?? []))].sort((a, b) => a.localeCompare(b)), [products]);
+  const find = useMemo(() => productSearch(products), [products]);
+  const inCategory = (found: Product[]) => (category ? found.filter((p) => p.category === category) : found);
+  const typed = useDeferredValue(search);
+  const shown = inCategory(find(typed));
 
-  const subtotal = cartSubtotal(lines);
-  const total = Math.max(0, subtotal - Number(discount || 0));
-  const count = lines.reduce((sum, line) => sum + line.quantity, 0);
-
-  const add = (product: Product) => {
-    if (step === 'done') startOver();
-    setStep('cart');
-    setLines((current) => addToCart(current, product));
-  };
-
-  // A barcode scanner types the code and presses Enter.
-  const scan = () => {
-    const match = (products ?? []).find((p) => p.barcode && p.barcode === search.trim()) ?? (shown.length === 1 ? shown[0] : null);
-    if (match) {
-      add(match);
-      setSearch('');
+  /** Returns the quantity kept in the sale. */
+  const setCount = (product: Product, wanted: number): number => {
+    // Read from the store: two scans can come before the screen is drawn again.
+    const before = useSaleStore.getState().sale.lines;
+    if (current.saving) return quantityIn(before, product.id);
+    const lines = setQuantity(before, product, wanted);
+    const kept = quantityIn(lines, product.id);
+    current.change({ lines });
+    if (wanted <= kept) {
+      setNotice(wanted > quantityIn(before, product.id) ? { tone: 'success', text: t('{name} added', { name: product.name }) } : null);
+    } else {
+      setNotice({
+        tone: 'warning',
+        text:
+          mostOf(product) > 0
+            ? t('Only {count} left: {name}', { count: quantity(mostOf(product)), name: product.name })
+            : t('{name} is out of stock.', { name: product.name }),
+        link: { to: `/products/${product.id}`, label: t('Correct the stock') },
+      });
     }
+    return kept;
+  };
+  const add = (product: Product) => {
+    setDone(null);
+    setCount(product, quantityIn(useSaleStore.getState().sale.lines, product.id) + 1);
   };
 
-  function startOver() {
-    setLines([]);
-    setDiscount('');
-    setSale(null);
-    setChange(0);
-    setStep('cart');
-    setCartOpen(false);
-  }
+  /** Adds the product with this barcode or reference, or offers to create it. */
+  const readCode = (code: string): boolean => {
+    const match = products.find((p) => p.barcode === code) ?? products.find((p) => p.reference?.toLowerCase() === code.toLowerCase());
+    if (match) add(match);
+    else {
+      setNotice({
+        tone: 'warning',
+        text: t('No product has the code {code}', { code }),
+        link: { to: `/products/new?barcode=${encodeURIComponent(code)}`, label: t('Add a product') },
+      });
+    }
+    return Boolean(match);
+  };
 
-  return (
-    <div className="flex h-full">
-      {/* Products */}
-      <section className="flex-1 min-w-0 flex flex-col">
-        <div className="p-4 pb-3 space-y-3">
-          <div className="relative">
-            <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-tertiary pointer-events-none" />
-            <input
-              autoFocus={window.innerWidth >= 1024}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && scan()}
-              placeholder={t('Search or scan a product')}
-              aria-label={t('Search or scan a product')}
-              className="w-full pl-10 pr-14 py-3 bg-bg-surface border border-border-default rounded-radius-md text-base text-text-primary placeholder:text-text-quaternary focus:outline-none focus:ring-2 focus:ring-accent"
-            />
-            <button
-              type="button"
-              aria-label={t('Scan with the camera')}
-              onClick={() => setScanning(true)}
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 p-2.5 text-text-secondary hover:text-text-primary"
-            >
-              <ScanLine size={20} />
-            </button>
-          </div>
-          {categories.length > 0 && (
-            <div className="flex gap-2 overflow-x-auto scrollbar-hide">
-              {[null, ...categories].map((name) => (
-                <button
-                  key={name ?? 'all'}
-                  type="button"
-                  aria-pressed={category === name}
-                  onClick={() => setCategory(name)}
-                  className={cn(
-                    'px-3.5 py-2 rounded-radius-full text-sm font-[510] whitespace-nowrap transition-colors',
-                    category === name
-                      ? 'bg-accent text-text-primary'
-                      : 'bg-bg-surface text-text-secondary hover:bg-bg-surface-2',
-                  )}
-                >
-                  {name ?? t('All')}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+  // USB barcode readers type the code, then press Enter.
+  const enter = (text: string) => {
+    const code = text.trim();
+    if (!code || isLoading) return;
+    const found = inCategory(find(code));
+    const isCode = /^\d{6,}$/.test(code) || products.some((p) => p.barcode === code || p.reference?.toLowerCase() === code.toLowerCase());
+    if (isCode) readCode(code);
+    else if (found.length === 1) add(found[0]);
+    else return;
+    setSearch('');
+  };
 
-        <div className="flex-1 overflow-y-auto px-4 pb-28 lg:pb-4">
-          {isError ? (
-            <p className="py-16 text-center text-sm text-error">{t("Couldn't load the products. Check your connection.")}</p>
-          ) : isLoading ? (
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-2">
-              {Array.from({ length: 18 }, (_, i) => (
-                <Skeleton key={i} className="h-24 rounded-radius-lg" />
-              ))}
-            </div>
-          ) : shown.length === 0 ? (
-            <div className="py-16 text-center space-y-3">
-              <p className="text-sm text-text-tertiary">
-                {products?.length ? t('No product matches.') : t('Add your first product to start selling.')}
-              </p>
-              <button
-                type="button"
-                onClick={() => navigate('/products')}
-                className="text-sm font-[510] text-accent-hover hover:underline"
-              >
-                {t('Go to Products')}
-              </button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-2">
-              {shown.map((product) => {
-                const inCart = lines.find((line) => line.product.id === product.id)?.quantity;
-                return (
-                  <button
-                    key={product.id}
-                    type="button"
-                    onClick={() => add(product)}
-                    className={cn(
-                      'relative flex flex-col justify-between h-24 p-3 text-left rounded-radius-lg border transition-colors',
-                      'bg-bg-surface hover:bg-bg-surface-2 active:bg-bg-surface-2',
-                      inCart ? 'border-accent' : 'border-border-default',
-                    )}
-                  >
-                    <span className="text-sm font-[510] leading-snug text-text-primary line-clamp-2 pr-4">{product.name}</span>
-                    <span className="flex items-baseline justify-between gap-2">
-                      <span className="text-sm text-text-secondary tabular-nums">{money(product.price)}</span>
-                      <span
-                        className={cn(
-                          'text-xs tabular-nums',
-                          product.stock <= 0 ? 'text-error' : product.stock <= product.low_stock ? 'text-warning' : 'text-text-tertiary',
-                        )}
-                        title={t('In stock')}
-                      >
-                        {formatNumber(product.stock, 3)}
-                      </span>
-                    </span>
-                    {inCart ? (
-                      <span className="absolute top-2 right-2 min-w-5 h-5 px-1 rounded-radius-full bg-accent text-xs font-[590] text-text-primary flex items-center justify-center">
-                        {formatNumber(inCart, 3)}
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </section>
+  // A code read while a button has the focus goes to the search field; otherwise its Enter would press that button.
+  useEffect(() => {
+    if (scanning) return;
+    const toField = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (!/^\d$/.test(e.key) || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (target.closest('input, textarea, select, [contenteditable], [role="dialog"]')) return;
+      field.current?.focus();
+      field.current?.select();
+    };
+    window.addEventListener('keydown', toField);
+    return () => window.removeEventListener('keydown', toField);
+  }, [scanning]);
 
-      {scanning && (
-        <Scanner
-          key={unknown}
-          message={unknown && t('No product has the code {code}', { code: unknown })}
-          onCode={(code) => {
-            const match = products?.find((p) => p.barcode === code);
-            setUnknown(match ? undefined : code);
-            if (match) {
-              add(match);
-              setScanning(false);
-            }
-          }}
-          onClose={() => {
-            setUnknown(undefined);
-            setScanning(false);
-          }}
-        />
-      )}
-
-      {/* Phone: the total stays in reach */}
-      {!cartOpen && lines.length > 0 && (
-        <button
-          type="button"
-          onClick={() => setCartOpen(true)}
-          className="lg:hidden fixed inset-x-4 bottom-20 z-20 flex items-center gap-3 px-4 py-4 rounded-radius-lg bg-accent text-text-primary font-[590] shadow-xl"
-        >
-          <ShoppingCart size={18} />
-          <span className="flex-1 text-left">{t('{count} item|{count} items', { count })}</span>
-          <span className="tabular-nums">{money(total)}</span>
-        </button>
-      )}
-
-      {/* Current sale */}
-      <aside
-        aria-label={t('Current sale')}
-        className={cn(
-          'bg-bg-panel border-border-default flex-col lg:static lg:flex lg:w-[380px] lg:shrink-0 lg:border-l',
-          cartOpen ? 'fixed inset-0 z-50 flex' : 'hidden',
-        )}
-      >
-        {step === 'done' && sale ? (
-          <Done sale={sale} change={change} onNext={startOver} />
-        ) : step === 'pay' ? (
-          <Pay
-            lines={lines}
-            discount={Number(discount || 0)}
-            total={total}
-            onBack={() => setStep('cart')}
-            onDone={(created, back) => {
-              setSale(created);
-              setChange(back);
-              setStep('done');
-            }}
-          />
-        ) : (
-          <>
-            <header className="flex items-center gap-3 px-4 h-14 shrink-0 border-b border-border-default">
-              <button type="button" aria-label={t('Back')} onClick={() => setCartOpen(false)} className="lg:hidden p-1 text-text-secondary">
-                <ArrowLeft size={20} />
-              </button>
-              <h1 className="flex-1 text-base font-[590] text-text-primary">{t('Current sale')}</h1>
-              {lines.length > 0 && (
-                <button
-                  type="button"
-                  aria-label={t('Empty the cart')}
-                  onClick={startOver}
-                  className="p-2 text-text-tertiary hover:text-error"
-                >
-                  <Trash2 size={16} />
-                </button>
-              )}
-            </header>
-            <div className="flex-1 overflow-y-auto">
-              {lines.length === 0 ? (
-                <p className="px-6 py-16 text-center text-sm text-text-tertiary">{t('Tap a product to add it.')}</p>
-              ) : (
-                <ul className="divide-y divide-border-subtle">
-                  {lines.map((line) => (
-                    <CartRow
-                      key={line.product.id}
-                      line={line}
-                      onQuantity={(quantity) => setLines((current) => setQuantity(current, line.product.id, quantity))}
-                      onPrice={(price) =>
-                        setLines((current) => current.map((l) => (l.product.id === line.product.id ? { ...l, price } : l)))
-                      }
-                    />
-                  ))}
-                </ul>
-              )}
-            </div>
-            <footer className="p-4 space-y-3 border-t border-border-default">
-              <div className="flex items-center justify-between gap-4">
-                <label htmlFor="discount" className="text-sm text-text-secondary">
-                  {t('Discount')}
-                </label>
-                <div className="w-36">
-                  <AmountInput id="discount" value={discount} onChange={setDiscount} />
-                </div>
-              </div>
-              <div className="flex items-baseline justify-between text-text-primary font-[590]">
-                <span>{t('Total')}</span>
-                <span className="text-2xl tabular-nums">{money(total)}</span>
-              </div>
-              <button
-                type="button"
-                disabled={lines.length === 0 || Number(discount || 0) > subtotal}
-                onClick={() => setStep('pay')}
-                className={primary}
-              >
-                {t('Take payment')}
-              </button>
-            </footer>
-          </>
-        )}
-      </aside>
-    </div>
-  );
-}
-
-function CartRow({
-  line,
-  onQuantity,
-  onPrice,
-}: {
-  line: CartLine;
-  onQuantity: (quantity: number) => void;
-  onPrice: (price: number) => void;
-}) {
-  const [editing, setEditing] = useState(false);
-  const round = 'w-9 h-9 flex items-center justify-center rounded-radius-md bg-bg-surface hover:bg-bg-surface-2 text-text-primary';
-
-  return (
-    <li className="px-4 py-3 space-y-2">
-      <div className="flex justify-between gap-3 text-sm">
-        <span className="font-[510] text-text-primary">{line.product.name}</span>
-        <span className="shrink-0 text-text-primary tabular-nums">{money(line.quantity * line.price)}</span>
-      </div>
-      <div className="flex items-center gap-2">
-        <button type="button" aria-label={t('One less')} className={round} onClick={() => onQuantity(line.quantity - 1)}>
-          {line.quantity === 1 ? <Trash2 size={14} /> : <Minus size={14} />}
-        </button>
-        <input
-          key={line.quantity}
-          defaultValue={line.quantity}
-          inputMode="decimal"
-          aria-label={t('Quantity')}
-          onFocus={(e) => e.target.select()}
-          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-          onBlur={(e) => {
-            const quantity = Number(e.target.value.replace(',', '.'));
-            if (Number.isFinite(quantity) && quantity !== line.quantity) onQuantity(quantity);
-          }}
-          className="w-12 h-9 text-center bg-transparent border border-border-default rounded-radius-md text-sm text-text-primary tabular-nums"
-        />
-        <button type="button" aria-label={t('One more')} className={round} onClick={() => onQuantity(line.quantity + 1)}>
-          <Plus size={14} />
-        </button>
-        <span className="flex-1" />
-        {editing ? (
-          <div className="w-32">
-            <AmountInput
-              label={t('Unit price')}
-              value={String(line.price)}
-              onChange={(value) => onPrice(Number(value) || 0)}
-            />
-          </div>
-        ) : (
-          <button
-            type="button"
-            title={t('Change the price')}
-            onClick={() => setEditing(true)}
-            className="text-xs text-text-tertiary hover:text-text-primary underline decoration-dotted underline-offset-4 tabular-nums"
-          >
-            {t('{price} each', { price: money(line.price) })}
-          </button>
-        )}
-      </div>
-    </li>
-  );
-}
-
-function Pay({
-  lines,
-  discount,
-  total,
-  onBack,
-  onDone,
-}: {
-  lines: CartLine[];
-  discount: number;
-  total: number;
-  onBack: () => void;
-  onDone: (sale: DocumentWithDetails, change: number) => void;
-}) {
-  const createDocument = useCreateDocument();
-  const [method, setMethod] = useState<PaymentMethod>('cash');
-  const [customer, setCustomer] = useState<Customer | null>(null);
-  const [credit, setCredit] = useState(false);
-  const [received, setReceived] = useState('');
-
-  const given = received === '' ? (credit ? 0 : total) : Number(received);
-  const paid = Math.min(given, total);
-  const missing = total - paid;
-  const change = method === 'cash' ? Math.max(0, given - total) : 0;
-  const blocked = missing > 0 && !(credit && customer);
-
-  const confirm = async () => {
-    const sale = await createDocument.mutateAsync({
-      p_id: crypto.randomUUID(),
-        p_type: 'invoice',
-      p_items: lines.map((line) => ({
-        product_id: line.product.id,
-        name: line.product.name,
-        quantity: line.quantity,
-        unit_price: line.price,
-      })),
-      p_contact: customer?.contactId ?? null,
-      p_company: customer?.companyId ?? null,
-      p_discount: discount,
-      p_method: method,
-      p_paid: paid,
-    });
-    onDone(sale, change);
+  const charge = async () => {
+    const sold = await current.charge();
+    setScanning(null);
+    if (!sold) return;
+    setNotice(null);
+    setSearch('');
+    setDone(sold);
+    if (!isWide()) document.getElementById('content')?.scrollTo(0, 0);
   };
 
   return (
-    <>
-      <header className="flex items-center gap-3 px-4 h-14 shrink-0 border-b border-border-default">
-        <button type="button" aria-label={t('Back')} onClick={onBack} className="p-1 text-text-secondary hover:text-text-primary">
-          <ArrowLeft size={20} />
-        </button>
-        <h1 className="flex-1 text-base font-[590] text-text-primary">{t('Payment')}</h1>
-        <span className="text-xl font-[590] text-text-primary tabular-nums">{money(total)}</span>
-      </header>
-      <div className="flex-1 overflow-y-auto p-4 space-y-5">
-        <PaymentMethods value={method} onChange={setMethod} />
-
-        <div className="space-y-2">
-          <label htmlFor="received" className="block text-sm text-text-secondary">
-            {credit ? t('Paid now') : t('Amount received')}
-          </label>
-          <AmountInput
-            id="received"
-            value={received === '' ? String(given) : received}
-            onChange={(value) => setReceived(value === '' ? '0' : value)}
-            className="py-3 text-lg"
-          />
-          {method === 'cash' && !credit && (
-            <div className="flex flex-wrap gap-2">
-              {cashSuggestions(total).map((amount) => (
-                <button
-                  key={amount}
-                  type="button"
-                  onClick={() => setReceived(String(amount))}
-                  className="px-3 py-2 rounded-radius-md bg-bg-surface border border-border-default text-sm text-text-primary hover:bg-bg-surface-2 tabular-nums"
-                >
-                  {money(amount)}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <label className="flex items-center gap-3 text-sm text-text-primary cursor-pointer">
-          <input
-            type="checkbox"
-            checked={credit}
-            onChange={(e) => {
-              setCredit(e.target.checked);
-              setReceived('');
-            }}
-            className="w-5 h-5 accent-accent"
-          />
-          {t('The customer pays later')}
-        </label>
-
-        <div className="space-y-2">
-          <p className="text-sm text-text-secondary">
-            {credit ? t('Customer') : t('Customer (optional, to send the receipt)')}
-          </p>
-          <CustomerPicker value={customer} onChange={setCustomer} />
-        </div>
-      </div>
-      <footer className="p-4 space-y-3 border-t border-border-default">
-        {change > 0 && (
-          <div className="flex items-baseline justify-between text-text-primary">
-            <span>{t('Change to give back')}</span>
-            <span className="text-xl font-[590] tabular-nums">{money(change)}</span>
-          </div>
-        )}
-        {missing > 0 && (
-          <div className={cn('flex items-baseline justify-between', credit ? 'text-warning' : 'text-error')}>
-            <span>{credit ? t('Still to pay') : t('Missing')}</span>
-            <span className="text-xl font-[590] tabular-nums">{money(missing)}</span>
-          </div>
-        )}
-        {credit && !customer && <p className="text-sm text-text-tertiary">{t('Choose who will pay later.')}</p>}
-        {createDocument.isError && (
-          <p className="text-sm text-error">
-            {t('The sale was not saved: {reason}', { reason: t((createDocument.error as Error).message) })}
-          </p>
-        )}
-        <button type="button" disabled={blocked || createDocument.isPending} onClick={confirm} className={primary}>
-          {createDocument.isPending ? t('Saving…') : t('Confirm the sale')}
-        </button>
-      </footer>
-    </>
-  );
-}
-
-function Done({ sale, change, onNext }: { sale: DocumentWithDetails; change: number; onNext: () => void }) {
-  return (
-    <>
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
-        <div className="flex items-center gap-3 pt-2">
-          <span className="w-10 h-10 rounded-radius-full bg-success flex items-center justify-center text-text-primary">
-            <Check size={20} />
-          </span>
-          <div>
-            <h1 className="text-base font-[590] text-text-primary">{t('Sale saved')}</h1>
-            {change > 0 && (
-              <p className="text-sm text-text-secondary">{t('Give back {amount}', { amount: money(change) })}</p>
+    <Page>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-10">
+        <div className={cn('flex min-w-0 flex-col gap-6', done && 'hidden lg:flex')}>
+          <PageHeader title={t('New sale')} />
+          <div className="flex flex-wrap items-end gap-3">
+            <Field label={t('Find a product')} className="flex-[1_1_180px] sm:flex-[1_1_320px]">
+              <Input
+                ref={field}
+                type="search"
+                autoFocus={isWide()}
+                autoComplete="off"
+                enterKeyHint="done"
+                placeholder={t('Product name')}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) enter(e.currentTarget.value);
+                }}
+              />
+            </Field>
+            <Button variant="secondary" disabled={isLoading || isError} onClick={() => setScanning(isWide() ? 'computer' : 'phone')}>
+              <ScanBarcode size={20} strokeWidth={1.5} aria-hidden />
+              {t('Scan')}
+            </Button>
+            {categories.length > 1 && (
+              <NativeSelect
+                aria-label={t('Category')}
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="sm:w-64"
+              >
+                <option value="">{t('All categories')}</option>
+                {categories.map((name) => (
+                  <option key={name}>{name}</option>
+                ))}
+              </NativeSelect>
             )}
           </div>
+          {notice?.tone === 'warning' && !scanning && <Notice notice={notice} />}
+          <p role="status" className="sr-only">
+            {notice?.tone === 'success' && !scanning && notice.text}
+          </p>
+
+          {isLoading ? (
+            <Skeletons />
+          ) : isError ? (
+            <div className="flex flex-col items-start gap-3">
+              <Message tone="error">{t("Couldn't load the products. Check your connection.")}</Message>
+              <Button variant="secondary" onClick={() => refetch()}>
+                {t('Try again')}
+              </Button>
+            </div>
+          ) : products.length === 0 ? (
+            <EmptyState
+              title={t('Add your first product to start selling.')}
+              action={{ label: t('Add a product'), onClick: () => navigate('/products/new') }}
+            />
+          ) : shown.length === 0 ? (
+            <p>{t('No product matches. Check the spelling, or add it in Products.')}</p>
+          ) : (
+            <ProductGrid key={`${typed}|${category}`} products={shown} quantityOf={(id) => quantityIn(current.sale.lines, id)} onAdd={add} />
+          )}
+
+          {current.lines.length > 0 && (
+            <div className="sticky bottom-0 -mx-4 border-t bg-bg-surface px-4 py-3 sm:-mx-10 sm:px-10 lg:hidden">
+              <Button size="lg" className="w-full justify-between" onClick={() => panel.current?.scrollIntoView({ block: 'start' })}>
+                <span>{t('See the sale')}</span>
+                <span>{money(current.price.total)}</span>
+              </Button>
+            </div>
+          )}
         </div>
-        <Receipt doc={sale} />
+
+        <aside
+          ref={panel}
+          aria-label={t('Current sale')}
+          className={cn(
+            'flex min-w-0 flex-col gap-6 self-start lg:sticky lg:top-4 lg:max-h-[calc(100dvh-9rem)] lg:border',
+            done ? 'lg:overflow-y-auto lg:p-6' : 'border p-4 sm:p-6 lg:p-0',
+          )}
+        >
+          {done ? (
+            <SaleDone key={done.doc.id} sale={done.doc} change={done.change} onNext={() => setDone(null)} />
+          ) : (
+            <SalePanel current={current} onQuantity={setCount} onCharge={charge} />
+          )}
+        </aside>
       </div>
-      <footer className="p-4 space-y-2 border-t border-border-default">
-        <DocumentActions doc={sale} />
-        <button type="button" onClick={onNext} className={primary}>
-          {t('New sale')}
-        </button>
-      </footer>
-    </>
+
+      {scanning === 'computer' && (
+        <Scanner
+          continuous
+          message={notice?.tone === 'warning' && <Notice notice={notice} className="-mx-5 -my-3 px-5" />}
+          onCode={(code) => readCode(code) && setScanning(null)}
+          onClose={() => setScanning(null)}
+        />
+      )}
+      {scanning === 'phone' && (
+        <Scanner continuous onCode={readCode} onClose={() => setScanning(null)}>
+          <PhoneScan notice={notice && <Notice notice={notice} className="shrink-0 px-5" />} current={current} onCharge={charge} />
+        </Scanner>
+      )}
+    </Page>
   );
 }
+
+const Skeletons = () => (
+  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+    <p role="status" className="sr-only">
+      {t('Loading…')}
+    </p>
+    {Array.from({ length: 9 }, (_, i) => (
+      // biome-ignore lint/suspicious/noArrayIndexKey: these boxes never change
+      <Skeleton key={i} className="h-32" />
+    ))}
+  </div>
+);

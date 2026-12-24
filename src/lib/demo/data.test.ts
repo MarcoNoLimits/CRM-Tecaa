@@ -17,6 +17,16 @@ describe('the sample shop', () => {
       const ask = <T>(name: string, args: object) => runShopFunction(data, name, args, clock) as T;
 
       expect(data.documents.every((doc) => new Date(doc.created_at) <= date)).toBe(true);
+      // Each stock change starts from what the one before it left.
+      const left = new Map<string, number>();
+      for (const move of [...data.stock_movements].sort((a, b) => a.created_at.localeCompare(b.created_at))) {
+        expect(move.stock_after).toBe((left.get(move.product_id) ?? 0) + move.change);
+        left.set(move.product_id, move.stock_after ?? 0);
+      }
+      for (const note of data.documents.filter((doc) => doc.type === 'credit_note')) {
+        const invoice = data.documents.find((doc) => doc.id === note.source_id);
+        expect(note.created_at > (invoice?.created_at ?? '9')).toBe(true);
+      }
       expect(data.products.filter((p) => p.stock < 0)).toEqual([]);
       for (const product of data.products) {
         const moved = data.stock_movements.filter((m) => m.product_id === product.id).reduce((sum, m) => sum + m.change, 0);

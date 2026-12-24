@@ -346,6 +346,8 @@ export type ActivityWithRelations = Activity & {
 
 export type TaskWithAssignee = Task & {
   profiles: Pick<Profile, 'id' | 'full_name' | 'avatar_url'> | null;
+  contacts: Pick<Contact, 'id' | 'first_name' | 'last_name'> | null;
+  companies: Pick<Company, 'id' | 'name'> | null;
 };
 
 // ─── Shop (supabase/migrations/0005_shop.sql and 0006_design_crm.sql) ─────────

@@ -15,7 +15,7 @@ const RELATIONS: Partial<Record<Table, Partial<Record<Table, string>>>> = {
   contacts: { companies: 'company_id' },
   deals: { contacts: 'contact_id', companies: 'company_id', pipeline_stages: 'stage_id' },
   activities: { contacts: 'contact_id', companies: 'company_id', deals: 'deal_id' },
-  tasks: { profiles: 'assignee_id' },
+  tasks: { profiles: 'assignee_id', contacts: 'contact_id', companies: 'company_id' },
   documents: { contacts: 'contact_id', companies: 'company_id' },
   stock_movements: { documents: 'document_id', deliveries: 'delivery_id' },
   serials: { documents: 'document_id' },

@@ -1,60 +1,105 @@
-import { MessageCircle } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
-import { useOrg, useDocuments } from '../../hooks/use-shop';
-import { format, money } from '../../lib/format';
+import { Link, useNavigate } from 'react-router-dom';
+import type { BoughtProduct } from '../../lib/customers';
+import { shortDate } from '../../lib/dates';
+import { documentName, quantity } from '../../lib/documents';
+import { formatNumber } from '../../lib/format';
 import { t } from '../../lib/i18n';
-import { documentName, fullName, reminderText, whatsappLink } from '../../lib/documents';
-import type { Contact } from '../../types/schema';
+import type { DocumentWithDetails } from '../../types/schema';
+import { ShowMore } from '../contacts/show-more';
+import { Section, TableBox } from '../ui';
+import { DocumentStatus } from './status';
 
-/** Everything issued to a customer, what they still owe, and a ready-written reminder. */
-export function CustomerPurchases({ contact }: { contact: Contact }) {
+/** Everything issued to a customer, newest first. A company's list also says who bought. */
+export function CustomerDocuments({ documents, withName }: { documents: DocumentWithDetails[]; withName?: boolean }) {
   const navigate = useNavigate();
-  const { data: org } = useOrg();
-  const { data: documents } = useDocuments({ contactId: contact.id, limit: 200 });
-  const owed = (documents ?? []).reduce((sum, doc) => sum + doc.owed, 0);
-
   return (
-    <div className="bg-bg-panel border border-border-default rounded-radius-lg p-5 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-[590] text-text-primary">{t('Documents')}</h2>
-          {owed > 0 && <p className="text-sm text-warning mt-1">{t('{amount} to pay', { amount: money(owed) })}</p>}
-        </div>
-        {owed > 0 && org && (
-          <a
-            href={whatsappLink(contact.phone, reminderText(fullName(contact), owed, org))}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-2 px-3 py-2 rounded-radius-md bg-success text-sm font-[510] text-text-primary hover:text-text-primary hover:opacity-90"
-          >
-            <MessageCircle size={15} />
-            {t('Send a reminder')}
-          </a>
-        )}
-      </div>
-      {documents?.length ? (
-        <ul className="divide-y divide-border-subtle">
-          {documents.slice(0, 8).map((doc) => (
-            <li key={doc.id}>
-              <button
-                type="button"
-                onClick={() => navigate(`/documents/${doc.id}`)}
-                className="w-full flex items-center gap-3 py-2.5 text-left text-sm hover:bg-bg-hover rounded transition-colors"
-              >
-                <span className="flex-1 min-w-0 truncate text-text-secondary">
-                  {documentName(doc)}
-                </span>
-                <span className="text-xs text-text-tertiary shrink-0">{format(new Date(doc.created_at), 'MMM d')}</span>
-                <span className="text-text-primary tabular-nums shrink-0">
-                  {money(doc.total)}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
+    <Section title={t('Documents')}>
+      {documents.length === 0 ? (
+        <p>{t('No documents yet. Make a sale or a quote to start.')}</p>
       ) : (
-        <p className="text-sm text-text-tertiary">{t('No documents yet.')}</p>
+        <ShowMore items={documents} step={8}>
+          {(shown) => (
+            <TableBox label={t('Documents')} minWidth={520}>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col">{t('Document')}</th>
+                    <th scope="col">{t('Date')}</th>
+                    <th scope="col" className="num">{t('Total')}</th>
+                    <th scope="col">{t('Status')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((doc) => (
+                    // The link in the row does the same with the keyboard.
+                    // biome-ignore lint/a11y/useKeyWithClickEvents: see above
+                    <tr key={doc.id} data-href={`/documents/${doc.id}`} onClick={() => navigate(`/documents/${doc.id}`)}>
+                      <th scope="row">
+                        <Link
+                          to={`/documents/${doc.id}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="text-text-primary no-underline hover:underline"
+                        >
+                          {documentName(doc)}
+                        </Link>
+                        {withName && <div className="font-normal text-text-tertiary [overflow-wrap:anywhere]">{doc.customer_name}</div>}
+                      </th>
+                      <td className="whitespace-nowrap">{shortDate(doc.created_at)}</td>
+                      <td className="num type-mono">{formatNumber(Number(doc.total), 2)}</td>
+                      <td>
+                        <DocumentStatus doc={doc} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TableBox>
+          )}
+        </ShowMore>
       )}
-    </div>
+    </Section>
+  );
+}
+
+/** What they buy most, and the price they last paid for it. */
+export function CustomerProducts({ products }: { products: BoughtProduct[] }) {
+  if (products.length === 0) return null;
+  return (
+    <Section title={t('Products bought')}>
+      <ShowMore items={products} step={5}>
+        {(shown) => (
+          <TableBox label={t('Products bought')} minWidth={440}>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">{t('Product')}</th>
+                  <th scope="col" className="num">{t('Quantity')}</th>
+                  <th scope="col" className="num">{t('Last price')}</th>
+                  <th scope="col">{t('Last bought')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((product) => (
+                  <tr key={product.key}>
+                    <th scope="row" className="[overflow-wrap:anywhere]">
+                      {product.productId ? (
+                        <Link to={`/products/${product.productId}`} className="text-text-primary no-underline hover:underline">
+                          {product.name}
+                        </Link>
+                      ) : (
+                        product.name
+                      )}
+                    </th>
+                    <td className="num type-mono">{quantity(product.quantity)}</td>
+                    <td className="num type-mono">{formatNumber(product.lastPrice, 2)}</td>
+                    <td className="whitespace-nowrap">{shortDate(product.lastDate)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableBox>
+        )}
+      </ShowMore>
+    </Section>
   );
 }

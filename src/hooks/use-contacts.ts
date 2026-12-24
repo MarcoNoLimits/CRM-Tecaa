@@ -1,24 +1,26 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
+import { contactMatches } from '../lib/customers';
+import { fetchAll } from './fetch-all';
 import type { ContactWithCompany, ContactInsert, ContactUpdate } from '../types/schema';
 
+const COLUMNS = '*, companies(id, name)';
+
+/** Every customer by name, or those matching a name, company, e-mail or phone number. */
 export function useContacts(search?: string) {
   return useQuery({
-    queryKey: ['contacts', search],
-    queryFn: async () => {
-      let query = supabase
-        .from('contacts')
-        .select('*, companies(id, name)')
-        .order('created_at', { ascending: false });
-      if (search) {
-        query = query.or(
-          `first_name.ilike.%${search}%,last_name.ilike.%${search}%,email.ilike.%${search}%`,
-        );
-      }
-      const { data, error } = await query;
-      if (error) throw error;
-      return data as unknown as ContactWithCompany[];
-    },
+    queryKey: ['contacts', undefined],
+    queryFn: () =>
+      fetchAll<ContactWithCompany>((from, to) =>
+        supabase
+          .from('contacts')
+          .select(COLUMNS)
+          .order('first_name', { ascending: true })
+          .order('last_name', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to),
+      ),
+    select: search ? (contacts) => contacts.filter((contact) => contactMatches(contact, search)) : undefined,
   });
 }
 
@@ -28,7 +30,7 @@ export function useContact(id: string) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('contacts')
-        .select('*, companies(id, name)')
+        .select(COLUMNS)
         .eq('id', id)
         .single();
       if (error) throw error;
@@ -45,7 +47,7 @@ export function useCreateContact() {
       const { data, error } = await supabase
         .from('contacts')
         .insert(payload)
-        .select('*, companies(id, name)')
+        .select(COLUMNS)
         .single();
       if (error) throw error;
       return data as unknown as ContactWithCompany;
@@ -91,7 +93,7 @@ export function useUpdateContact() {
         .from('contacts')
         .update(payload)
         .eq('id', id)
-        .select('*, companies(id, name)')
+        .select(COLUMNS)
         .single();
       if (error) throw error;
       return data as unknown as ContactWithCompany;
@@ -121,7 +123,8 @@ export function useUpdateContact() {
   });
 }
 
-export function useDeleteContact() {
+/** `onDeleted` runs at once, before other queries refresh, so the page can leave a customer that no longer exists. */
+export function useDeleteContact(onDeleted?: () => void) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
@@ -136,6 +139,7 @@ export function useDeleteContact() {
       );
       return { previousList };
     },
+    onSuccess: onDeleted,
     onError: (_err, _id, context) => {
       if (context?.previousList)
         queryClient.setQueryData(['contacts', undefined], context.previousList);

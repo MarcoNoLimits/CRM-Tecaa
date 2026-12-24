@@ -1,224 +1,122 @@
-import { useForm } from 'react-hook-form';
+import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { Phone, Mail, Users, FileText, Calendar } from 'lucide-react';
 import {
-  DrawerRoot,
-  DrawerContent,
-  DrawerHeader,
+  Button,
   DrawerBody,
-  DrawerFooter,
-  DrawerTitle,
+  DrawerContent,
   DrawerDescription,
-} from '../ui/drawer';
-import { Button, Input } from '../ui';
+  DrawerFooter,
+  DrawerHeader,
+  DrawerRoot,
+  DrawerTitle,
+  Field,
+  Input,
+  Message,
+  Segmented,
+  Textarea,
+} from '../ui';
+import { type Customer, CustomerPicker } from '../shop/customer-picker';
 import { useCreateActivity } from '../../hooks/use-activities';
-import { useContacts } from '../../hooks/use-contacts';
-import { useCompanies } from '../../hooks/use-companies';
-import { cn } from '../../lib/utils';
+import { dayKey, timeOf } from '../../lib/dates';
 import { t } from '../../lib/i18n';
+import { kinds } from './types';
 
 const schema = z.object({
-  type: z.enum(['call', 'email', 'meeting', 'note']).default('call'),
-  subject: z.string().min(1, 'Subject is required'),
-  description: z.string().optional(),
-  due_date: z.string().optional(),
-  contact_id: z.string().optional(),
-  company_id: z.string().optional(),
+  type: z.enum(['call', 'email', 'meeting', 'note']),
+  subject: z.string().trim().min(1),
+  when: z.string().min(1),
+  description: z.string(),
 });
-
 type FormValues = z.infer<typeof schema>;
 
-const ACTIVITY_TYPES = [
-  { value: 'call', label: 'Call', Icon: Phone },
-  { value: 'email', label: 'Email', Icon: Mail },
-  { value: 'meeting', label: 'Meeting', Icon: Users },
-  { value: 'note', label: 'Note', Icon: FileText },
-] as const;
-
-interface LogActivityDialogProps {
-  open: boolean;
-  onClose: () => void;
-}
-
-function Field({
-  label,
-  error,
-  children,
-}: {
-  label: string;
-  error?: string;
-  children: React.ReactNode;
-}) {
+export function LogActivityDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
-    <div className="flex flex-col gap-1.5">
-      <label className="text-sm font-[510] text-text-secondary">{label}</label>
-      {children}
-      {error && <p className="text-xs text-error">{t(error)}</p>}
-    </div>
+    <DrawerRoot open={open} onOpenChange={(next) => !next && onClose()}>
+      <DrawerContent>
+        <DrawerHeader>
+          <DrawerTitle>{t('Log Activity')}</DrawerTitle>
+          <DrawerDescription>{t('Keep track of what you said to a customer.')}</DrawerDescription>
+        </DrawerHeader>
+        <ActivityForm onClose={onClose} />
+      </DrawerContent>
+    </DrawerRoot>
   );
 }
 
-export function LogActivityDialog({ open, onClose }: LogActivityDialogProps) {
-  const { data: contacts } = useContacts();
-  const { data: companies } = useCompanies();
-  const createActivity = useCreateActivity();
-
+function ActivityForm({ onClose }: { onClose: () => void }) {
+  const create = useCreateActivity();
+  const [customer, setCustomer] = useState<Customer | null>(null);
   const {
     register,
+    control,
     handleSubmit,
-    watch,
-    setValue,
-    reset,
-    formState: { errors, isSubmitting },
+    formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: {
-      type: 'call',
-      subject: '',
-      description: '',
-      due_date: '',
-      contact_id: '',
-      company_id: '',
-    },
+    defaultValues: { type: 'call', subject: '', when: `${dayKey()}T${timeOf(new Date())}`, description: '' },
   });
 
-  const currentType = watch('type');
-
-  const onSubmit = async (values: FormValues) => {
-    await createActivity.mutateAsync({
-      type: values.type,
-      subject: values.subject,
-      description: values.description || null,
-      due_date: values.due_date ? new Date(values.due_date).toISOString() : null,
-      contact_id: values.contact_id || null,
-      company_id: values.company_id || null,
-    });
-    reset();
-    onClose();
+  const save = ({ when, ...values }: FormValues) => {
+    const date = new Date(when);
+    create.mutate(
+      {
+        ...values,
+        description: values.description.trim() || null,
+        due_date: date.toISOString(),
+        // Something still to come is planned, the rest has happened.
+        completed_at: date > new Date() ? null : date.toISOString(),
+        contact_id: customer?.contactId ?? null,
+        company_id: customer?.companyId ?? null,
+      },
+      { onSuccess: onClose },
+    );
   };
 
   return (
-    <DrawerRoot open={open} onOpenChange={(v) => !v && onClose()}>
-      <DrawerContent>
-        <DrawerHeader>
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-radius-lg bg-accent/10 flex items-center justify-center">
-              <Phone size={16} className="text-accent" />
-            </div>
-            <div>
-              <DrawerTitle>{t('Log Activity')}</DrawerTitle>
-              <DrawerDescription>{t('Record a call, email, meeting, or note')}</DrawerDescription>
-            </div>
-          </div>
-        </DrawerHeader>
-
-        <DrawerBody>
-          <form id="activity-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            {/* Type selector */}
-            <Field label={t('Activity Type')} error={errors.type?.message}>
-              <div className="flex gap-2">
-                {ACTIVITY_TYPES.map(({ value, label, Icon }) => (
-                  <button
-                    key={value}
-                    type="button"
-                    onClick={() => setValue('type', value)}
-                    className={cn(
-                      'flex-1 flex flex-col items-center gap-1.5 py-2.5 rounded-radius-md border text-xs font-[510] transition-colors',
-                      currentType === value
-                        ? 'bg-accent/10 border-accent/30 text-accent'
-                        : 'bg-bg-surface border-border-default text-text-tertiary hover:border-border-hover hover:text-text-secondary',
-                    )}
-                  >
-                    <Icon size={15} />
-                    {t(label)}
-                  </button>
-                ))}
-              </div>
-            </Field>
-
-            <Field label={t('Subject')} error={errors.subject?.message}>
-              <Input
-                placeholder={
-                  currentType === 'call'
-                    ? t('Discovery call with Sarah Connor')
-                    : currentType === 'email'
-                    ? t('Sent pricing proposal')
-                    : currentType === 'meeting'
-                    ? t('Product demo — TechCorp team')
-                    : t('Internal notes on lead status')
-                }
-                {...register('subject')}
+    <>
+      <DrawerBody className="flex flex-col gap-5">
+        {/* Outside the form, so that Enter in its search does not save the activity. */}
+        <div role="group" aria-label={t('Customer')} className="flex flex-col gap-2">
+          <p className="type-label">{t('Customer')}</p>
+          <CustomerPicker value={customer} onChange={setCustomer} />
+        </div>
+        <form id="activity-form" onSubmit={handleSubmit(save)} noValidate className="flex flex-col gap-5">
+          <Controller
+            name="type"
+            control={control}
+            render={({ field }) => (
+              <Segmented
+                label={t('Activity Type')}
+                columns={2}
+                value={field.value}
+                onChange={field.onChange}
+                options={kinds.map(([value, { name, icon }]) => ({ value, label: t(name), icon }))}
               />
-            </Field>
-
-            <Field label={t('Notes')} error={errors.description?.message}>
-              <textarea
-                placeholder={t('What happened? Key takeaways, action items…')}
-                rows={4}
-                className={cn(
-                  'w-full px-3 py-2 bg-bg-surface border border-border-default rounded-radius-md',
-                  'text-sm text-text-primary placeholder:text-text-quaternary resize-none',
-                  'focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent',
-                )}
-                {...register('description')}
-              />
-            </Field>
-
-            <Field label={t('Date / Time')} error={errors.due_date?.message}>
-              <div className="relative">
-                <Calendar size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-quaternary pointer-events-none" />
-                <Input type="datetime-local" className="pl-8" {...register('due_date')} />
-              </div>
-            </Field>
-
-            <Field label={t('Customer')} error={errors.contact_id?.message}>
-              <select
-                {...register('contact_id')}
-                className={cn(
-                  'w-full px-3 py-2 bg-bg-surface border border-border-default rounded-radius-md',
-                  'text-sm text-text-primary appearance-none focus:outline-none focus:ring-2 focus:ring-accent',
-                )}
-              >
-                <option value="">{t('No customer')}</option>
-                {(contacts ?? []).map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.first_name} {c.last_name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-
-            <Field label={t('Company')} error={errors.company_id?.message}>
-              <select
-                {...register('company_id')}
-                className={cn(
-                  'w-full px-3 py-2 bg-bg-surface border border-border-default rounded-radius-md',
-                  'text-sm text-text-primary appearance-none focus:outline-none focus:ring-2 focus:ring-accent',
-                )}
-              >
-                <option value="">{t('No company')}</option>
-                {(companies ?? []).map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
-            </Field>
-          </form>
-        </DrawerBody>
-
-        <DrawerFooter>
-          <Button variant="ghost" size="sm" onClick={onClose}>{t('Cancel')}</Button>
-          <Button
-            variant="primary"
-            size="sm"
-            type="submit"
-            form="activity-form"
-            disabled={isSubmitting}
+            )}
+          />
+          <Field label={t('Subject')} error={errors.subject && t('Write in a few words what it was about.')}>
+            <Input placeholder={t('Asked for the price of rice')} {...register('subject')} />
+          </Field>
+          <Field
+            label={t('When')}
+            error={errors.when && t('Choose a date and a time.')}
+            hint={t('Choose a date to come to plan it.')}
           >
-            {isSubmitting ? t('Saving…') : t('Log Activity')}
-          </Button>
-        </DrawerFooter>
-      </DrawerContent>
-    </DrawerRoot>
+            <Input type="datetime-local" {...register('when')} />
+          </Field>
+          <Field label={t('Notes')}>
+            <Textarea {...register('description')} />
+          </Field>
+        </form>
+        {create.isError && <Message tone="error">{t('Nothing was saved. Check your connection and try again.')}</Message>}
+      </DrawerBody>
+      <DrawerFooter>
+        <Button type="submit" form="activity-form" isLoading={create.isPending}>
+          {t('Save')}
+        </Button>
+      </DrawerFooter>
+    </>
   );
 }

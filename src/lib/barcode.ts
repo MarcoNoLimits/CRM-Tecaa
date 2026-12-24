@@ -24,3 +24,18 @@ export async function lookUpBarcode(code: string): Promise<string | null> {
     return null;
   }
 }
+
+/**
+ * A camera reads the same barcode many times a second. The function returned says whether a
+ * reading is a new one: another code, or the same one after it was out of sight for `pause` ms.
+ */
+export function newReadings(pause = 1500) {
+  let last = '';
+  let seen = Number.NEGATIVE_INFINITY;
+  return (code: string, now = Date.now()): boolean => {
+    const isNew = code !== last || now - seen >= pause;
+    last = code;
+    seen = now;
+    return isNew;
+  };
+}

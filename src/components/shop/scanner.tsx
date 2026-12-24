@@ -1,19 +1,138 @@
-import { useEffect, useRef, useState } from 'react';
+import * as RadixDialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { newReadings } from '../../lib/barcode';
 import { t } from '../../lib/i18n';
-import { Button, Input } from '../ui';
+import { cn } from '../../lib/utils';
+import { Button } from '../ui/button';
+import { DialogOverlay } from '../ui/dialog';
+import { Input } from '../ui/input';
 
-/** Full-screen camera that reads one barcode, with typing as the way out when it can't. */
-export function Scanner({ message, onCode, onClose }: { message?: string; onCode: (code: string) => void; onClose: () => void }) {
-  const video = useRef<HTMLVideoElement>(null);
-  const report = useRef(onCode);
-  report.current = onCode;
+interface ScannerProps {
+  message?: React.ReactNode;
+  onCode: (code: string) => void;
+  onClose: () => void;
+  /** Keeps reading after a code, for several products in a row. Without it, the camera stops at the first one. */
+  continuous?: boolean;
+  /** Shown under the camera, which then fills the screen: the phone layout of the till. */
+  children?: React.ReactNode;
+}
+
+/** Reads barcodes with the camera. The code can be typed when the camera can't read it. */
+export function Scanner({ message, onCode, onClose, continuous = false, children }: ScannerProps) {
+  const input = useRef<HTMLInputElement>(null);
   const [failed, setFailed] = useState(false);
+  const [typing, setTyping] = useState(false);
   const [typed, setTyped] = useState('');
+  const full = children !== undefined;
+
+  return (
+    <RadixDialog.Root open onOpenChange={(open) => !open && onClose()}>
+      <RadixDialog.Portal>
+        <DialogOverlay className="z-[60]" />
+        <RadixDialog.Content
+          aria-describedby={undefined}
+          onOpenAutoFocus={(e) => {
+            // Not on phones, where the keyboard would cover the camera.
+            if (!window.matchMedia('(pointer: fine)').matches || !input.current) return;
+            e.preventDefault();
+            input.current.focus();
+          }}
+          className={cn(
+            'fixed z-[60] flex flex-col bg-bg-surface',
+            full ? 'inset-0' : 'inset-x-0 top-1/2 mx-auto max-h-dvh max-w-lg -translate-y-1/2 overflow-y-auto',
+          )}
+        >
+          <RadixDialog.Title className="sr-only">{t('Scan a barcode')}</RadixDialog.Title>
+          <div className="relative h-80 max-h-[45dvh] shrink-0 overflow-hidden bg-black text-on-accent">
+            {failed ? (
+              <p className="absolute inset-0 flex items-center justify-center px-8 text-center">
+                {t("The camera isn't available. Allow it in your browser, or type the code below.")}
+              </p>
+            ) : (
+              <>
+                <Camera continuous={continuous} onCode={onCode} onFail={() => setFailed(true)} />
+                <Corners />
+                <p className="absolute inset-x-0 bottom-4 text-center">
+                  <span className="inline-block bg-black px-3 py-2">{t('Point the camera at the barcode')}</span>
+                </p>
+              </>
+            )}
+            <RadixDialog.Close
+              aria-label={t('Close')}
+              className="absolute right-2 top-2 flex size-11 items-center justify-center bg-black focus-visible:outline-on-accent"
+            >
+              <X size={20} strokeWidth={1.5} aria-hidden />
+            </RadixDialog.Close>
+            {full && !failed && !typing && (
+              <button
+                type="button"
+                onClick={() => setTyping(true)}
+                className="absolute left-2 top-2 min-h-11 bg-black px-3 text-sm underline underline-offset-2 focus-visible:outline-on-accent"
+              >
+                {t('Type the code')}
+              </button>
+            )}
+          </div>
+          {message && (
+            <div role="status" className="bg-bg-panel px-5 py-3">
+              {message}
+            </div>
+          )}
+          {(!full || failed || typing) && (
+            <form
+              className="flex shrink-0 gap-3 border-b p-5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const code = typed.trim();
+                if (!code) return;
+                setTyped('');
+                onCode(code);
+              }}
+            >
+              <Input
+                ref={input}
+                autoFocus={typing}
+                aria-label={t('Barcode')}
+                placeholder={t('Or type the code')}
+                inputMode="numeric"
+                autoComplete="off"
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+              />
+              <Button type="submit" variant="secondary" disabled={!typed.trim()} className="shrink-0">
+                {t('Use this code')}
+              </Button>
+            </form>
+          )}
+          {children}
+        </RadixDialog.Content>
+      </RadixDialog.Portal>
+    </RadixDialog.Root>
+  );
+}
+
+const Corners = () => (
+  <svg
+    aria-hidden="true"
+    viewBox="0 0 290 164"
+    fill="none"
+    strokeWidth={3}
+    className="pointer-events-none absolute inset-x-0 top-1/2 mx-auto w-[290px] max-w-[80%] -translate-y-1/2 stroke-chart"
+  >
+    <path d="M2 34V2h32M256 2h32v32M288 130v32h-32M34 162H2v-32" />
+  </svg>
+);
+
+function Camera({ continuous, onCode, onFail }: { continuous: boolean; onCode: (code: string) => void; onFail: () => void }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const latest = useRef({ onCode, onFail });
+  latest.current = { onCode, onFail };
 
   useEffect(() => {
     let stop: (() => void) | undefined;
     let closed = false;
+    const isNew = newReadings();
     (async () => {
       const { BrowserMultiFormatReader } = await import('@zxing/browser');
       if (closed || !video.current) return;
@@ -22,61 +141,24 @@ export function Scanner({ message, onCode, onClose }: { message?: string; onCode
         video.current,
         (result, _error, current) => {
           if (!result || closed) return;
-          closed = true;
-          current.stop();
+          const code = result.getText();
+          if (!isNew(code)) return;
+          if (!continuous) {
+            closed = true;
+            current.stop();
+          }
           navigator.vibrate?.(60);
-          report.current(result.getText());
+          latest.current.onCode(code);
         },
       );
       if (closed) controls.stop();
       else stop = () => controls.stop();
-    })().catch(() => setFailed(true));
+    })().catch(() => !closed && latest.current.onFail());
     return () => {
       closed = true;
       stop?.();
     };
-  }, []);
+  }, [continuous]);
 
-  return (
-    <div className="fixed inset-0 z-[60] flex flex-col bg-bg-primary" role="dialog" aria-label={t('Scan a barcode')}>
-      <div className="flex items-center justify-between gap-3 px-4 h-14 shrink-0">
-        <p className="text-base font-[590] text-text-primary">{message ?? t('Scan a barcode')}</p>
-        <button type="button" aria-label={t('Close')} onClick={onClose} className="p-2 text-text-secondary hover:text-text-primary">
-          <X size={20} />
-        </button>
-      </div>
-      <div className="relative flex-1 min-h-0 bg-black">
-        {failed ? (
-          <p className="absolute inset-0 flex items-center justify-center p-8 text-center text-sm text-text-secondary">
-            {t("The camera isn't available. Allow it in your browser, or type the code below.")}
-          </p>
-        ) : (
-          <>
-            {/* biome-ignore lint/a11y/useMediaCaption: live camera picture, there is no sound */}
-            <video ref={video} className="w-full h-full object-cover" playsInline muted />
-            <div className="absolute inset-x-10 top-1/2 h-28 -translate-y-1/2 border-2 border-text-primary rounded-radius-lg pointer-events-none" />
-          </>
-        )}
-      </div>
-      <form
-        className="flex gap-2 p-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (typed.trim()) onCode(typed.trim());
-        }}
-      >
-        <Input
-          aria-label={t('Barcode')}
-          placeholder={t('Or type the code')}
-          inputMode="numeric"
-          value={typed}
-          onChange={(e) => setTyped(e.target.value)}
-          className="flex-1"
-        />
-        <Button type="submit" size="sm" disabled={!typed.trim()}>
-          {t('Use this code')}
-        </Button>
-      </form>
-    </div>
-  );
+  return <video ref={video} className="size-full object-cover" playsInline muted />;
 }

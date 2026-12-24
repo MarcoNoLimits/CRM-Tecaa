@@ -1,4 +1,5 @@
-import type { DocumentType, DocumentWithDetails, Org, PaymentMethod, ShopDocument } from '../types/schema';
+import { parseISO } from 'date-fns';
+import type { DocumentItem, DocumentType, DocumentWithDetails, Org, PaymentMethod, ShopDocument } from '../types/schema';
 import { format, formatNumber, money } from './format';
 import { getLanguage, t } from './i18n';
 
@@ -15,13 +16,6 @@ export const fullName = (person: { first_name: string; last_name: string }) =>
   `${person.first_name} ${person.last_name}`.trim();
 
 export const quantity = (value: number) => formatNumber(value, 3);
-
-/** WhatsApp needs plain spaces, not the non-breaking ones used on screen. */
-const plain = (lines: Array<string | null | false>) =>
-  lines
-    .filter((line): line is string => line !== null && line !== false)
-    .join('\n')
-    .replace(/\u00a0/g, ' ');
 
 export const TYPE_NAMES: Record<DocumentType, string> = {
   quote: 'Quote',
@@ -56,20 +50,125 @@ export function taxBreakdown(total: number, rate: number) {
   return { base, tax: Math.round((total - base) * 100) / 100 };
 }
 
+/** Delivery and transport notes travel with the goods, so they say nothing about money. */
+export const hasPrices = (doc: Pick<ShopDocument, 'type'>) => doc.type !== 'delivery_note' && doc.type !== 'transport_note';
+
+/** "1er décembre 2026": on paper the year is always written. */
+export function paperDate(value: string): string {
+  const text = format(parseISO(value), 'MMMM d, yyyy');
+  return getLanguage() === 'fr' ? text.replace(/^1 /, '1er ') : text;
+}
+
+export const labelled = (label: string, value: string) => t('{label}: {value}', { label, value });
+
+/** The discount of a line as it was typed: "5 %" or "1 000 FCFA". Empty when there is none. */
+export function lineDiscount(item: Pick<DocumentItem, 'discount' | 'discount_value' | 'discount_unit'>): string {
+  if (!(Number(item.discount) > 0)) return '';
+  return item.discount_unit === 'percent' ? t('{rate}%', { rate: formatNumber(item.discount_value, 2) }) : money(item.discount);
+}
+
+export interface PaperRow {
+  label: string;
+  value: string;
+}
+
+/** Dates and delivery details written under the document's title. */
+export function documentDetails(doc: ShopDocument): PaperRow[] {
+  const dueLabel =
+    doc.type === 'invoice' ? t('Pay by') : doc.type === 'quote' || doc.type === 'proforma' ? t('Valid until') : t('Delivery date');
+  return [
+    { label: dueLabel, value: doc.due_date ? paperDate(doc.due_date) : '' },
+    { label: t('Deliver to'), value: doc.deliver_to ?? '' },
+    { label: t('Vehicle'), value: doc.vehicle ?? '' },
+    { label: t('Route'), value: doc.route ?? '' },
+  ].filter((row) => row.value);
+}
+
+export interface DocumentSums {
+  /** Before discounts, then the discounts. Empty when there are none. */
+  before: PaperRow[];
+  total: string;
+  /** One line: prices already include the tax. Null when the rate is 0. */
+  tax: PaperRow | null;
+  /** What came in, one line per payment method. */
+  paid: PaperRow[];
+  /** What is left to pay. Null when nothing is. */
+  owed: string | null;
+}
+
+/** The amounts under the lines, the same on the PDF and the receipt. Null on documents without prices. */
+export function documentSums(doc: Pick<DocumentWithDetails, 'type' | 'gross' | 'total' | 'tax_rate' | 'owed' | 'payments'>): DocumentSums | null {
+  if (!hasPrices(doc)) return null;
+  const total = Number(doc.total);
+  const rate = Number(doc.tax_rate);
+  const discounts = Number(doc.gross) - total;
+  const methods = new Map<PaymentMethod, number>();
+  for (const { method, amount } of doc.payments) methods.set(method, (methods.get(method) ?? 0) + Number(amount));
+  return {
+    before:
+      discounts > 0
+        ? [
+            { label: t('Before discounts'), value: money(doc.gross) },
+            { label: t('Discounts'), value: money(-discounts) },
+          ]
+        : [],
+    total: money(total),
+    tax:
+      rate > 0
+        ? { label: t('including tax ({rate}%)', { rate: formatNumber(rate, 2) }), value: money(taxBreakdown(total, rate).tax) }
+        : null,
+    paid: [...methods].map(([method, amount]) => ({ label: labelled(t('Paid'), t(METHOD_NAMES[method])), value: money(amount) })),
+    owed: Number(doc.owed) > 0 ? money(doc.owed) : null,
+  };
+}
+
+/**
+ * WhatsApp shows non-breaking spaces oddly on some phones, so messages only have plain ones.
+ * `false` leaves a line out; empty lines never pile up.
+ */
+const plain = (lines: Array<string | false>) =>
+  lines
+    .filter((line): line is string => line !== false)
+    .join('\n')
+    .replace(/[\u00a0\u202f\u2009]/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
+/** WhatsApp refuses links that are too long, and nobody reads 100 lines in a chat. The PDF has them all. */
+const MAX_LINES = 30;
+
 export function documentText(doc: DocumentWithDetails, org: Org): string {
+  const sums = documentSums(doc);
+  const items = doc.document_items;
+  const shown = items.length > MAX_LINES ? items.slice(0, MAX_LINES - 1) : items;
+  const hidden = items.length - shown.length;
+  const due = doc.due_date && paperDate(doc.due_date);
+  const written = ({ label, value }: PaperRow) => labelled(label, value);
+
   return plain([
     `*${org.name}*`,
     documentName(doc),
-    format(new Date(doc.created_at), 'dd/MM/yyyy'),
+    paperDate(doc.created_at),
+    doc.status === 'cancelled' && `*${t('Cancelled')}*`,
     '',
-    ...doc.document_items.map(
-      (item) => `${quantity(item.quantity)} x ${item.name}: ${money(item.total)}`,
-    ),
+    ...shown.map((item) => {
+      const name = `${quantity(item.quantity)} × ${item.name}`;
+      if (!sums) return name;
+      const discount = lineDiscount(item);
+      return labelled(name, money(item.total)) + (discount && ` (${t('discount {discount}', { discount })})`);
+    }),
+    hidden > 0 && t('and {count} more line|and {count} more lines', { count: hidden }),
     '',
-    doc.discount > 0 && `${t('Discount')}: ${money(doc.discount)}`,
-    `*${t('Total')}: ${money(doc.total)}*`,
-    doc.owed > 0 && doc.paid > 0 && `${t('Paid')}: ${money(doc.paid)}`,
-    doc.owed > 0 && `${t('Still to pay')}: ${money(doc.owed)}`,
+    ...(sums
+      ? [
+          ...sums.before.map(written),
+          `*${labelled(t('Total'), sums.total)}*`,
+          Number(doc.paid) > 0 && labelled(t('Paid'), money(doc.paid)),
+          sums.owed !== null && `*${labelled(t('Still to pay'), sums.owed)}*`,
+          sums.owed !== null && Boolean(due) && t('Due {date}', { date: due as string }),
+          (doc.type === 'quote' || doc.type === 'proforma') && Boolean(due) && t('Valid until {date}', { date: due as string }),
+        ]
+      : documentDetails(doc).map(written)),
     '',
     org.receipt_note || t('Thank you, see you soon'),
   ]);
@@ -80,7 +179,6 @@ export function reminderText(name: string, owed: number, org: Org): string {
     t('Hello {name},', { name }),
     '',
     t('You still have {amount} to pay at {shop}.', { amount: money(owed), shop: org.name }),
-    '',
     t('You can come by the shop or pay by mobile money.'),
     '',
     t('Thank you'),
@@ -94,5 +192,7 @@ export function reminderText(name: string, owed: number, org: Org): string {
 export function whatsappLink(phone: string | null | undefined, text: string): string {
   const digits = (phone ?? '').replace(/\D/g, '').replace(/^00(?!0)/, '');
   const usable = digits.length >= 8 && !digits.startsWith('0');
-  return `https://wa.me/${usable ? digits : ''}?text=${encodeURIComponent(text)}`;
+  // Eight digits is a number typed the local way, without Mali's 223 in front.
+  const full = digits.length === 8 ? `223${digits}` : digits;
+  return `https://wa.me/${usable ? full : ''}?text=${encodeURIComponent(text)}`;
 }

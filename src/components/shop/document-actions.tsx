@@ -1,66 +1,93 @@
 import { useEffect, useState } from 'react';
-import { Download, MessageCircle, Printer } from 'lucide-react';
-import { useOrg } from '../../hooks/use-shop';
+import { Download, MessageSquare, Printer } from 'lucide-react';
+import { useDocument, useOrg } from '../../hooks/use-shop';
 import { documentText, whatsappLink } from '../../lib/documents';
 import { t } from '../../lib/i18n';
 import { documentPdf, downloadFile } from '../../lib/pdf';
 import type { DocumentWithDetails } from '../../types/schema';
+import { Button, DropdownMenuContent, DropdownMenuItem, DropdownMenuRoot, DropdownMenuTrigger } from '../ui';
+
+const icon = { size: 20, strokeWidth: 1.5, className: 'shrink-0', 'aria-hidden': true } as const;
+
+interface DocumentActionsProps {
+  doc: DocumentWithDetails;
+  /** Two white buttons, for a screen whose green button is something else. */
+  quiet?: boolean;
+}
 
 /**
- * Send, save or print. Phones can hand the PDF straight to WhatsApp through the
- * share sheet; computers can't, so there the PDF downloads and WhatsApp opens with
- * the text ready.
+ * Send, save or print. Phones can hand the PDF straight to WhatsApp through the share sheet; computers
+ * can't, so there the PDF downloads and WhatsApp opens with the text ready. Printing needs a <Receipt>
+ * on the page: it is the only thing printed.
  */
-export function DocumentActions({ doc }: { doc: DocumentWithDetails }) {
+export function DocumentActions({ doc, quiet = false }: DocumentActionsProps) {
   const { data: org } = useOrg();
-  const [file, setFile] = useState<File | null>(null);
+  // A credit note names the invoice it cancels.
+  const { data: source } = useDocument(doc.type === 'credit_note' ? doc.source_id : null);
+  /** undefined while it is being made, null when it could not be made. */
+  const [file, setFile] = useState<File | null | undefined>();
+  const [sent, setSent] = useState(false);
 
   // Prepared ahead of time: browsers only allow sharing directly after a tap.
   useEffect(() => {
+    if (!org) return;
     let current = true;
-    setFile(null);
-    if (org) documentPdf(doc, org).then((pdf) => current && setFile(pdf));
+    setFile(undefined);
+    setSent(false);
+    documentPdf(doc, org, source).then(
+      (pdf) => current && setFile(pdf),
+      () => current && setFile(null),
+    );
     return () => {
       current = false;
     };
-  }, [doc, org]);
+  }, [doc, org, source]);
 
-  if (!org) return null;
-  const phone = window.matchMedia('(pointer: coarse)').matches;
-  const canShare = phone && file !== null && Boolean(navigator.canShare?.({ files: [file] }));
-  const link = whatsappLink(doc.contacts?.phone, documentText(doc, org));
-  const button =
-    'flex-1 inline-flex items-center justify-center gap-2 px-3 py-3 rounded-radius-md text-sm font-[510] transition-colors disabled:opacity-50';
-  const secondary = `${button} bg-bg-surface border border-border-default text-text-primary hover:bg-bg-surface-2`;
+  const send = async () => {
+    if (!org) return;
+    const text = documentText(doc, org);
+    const onPhone = window.matchMedia('(pointer: coarse)').matches;
+    if (file && onPhone && navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], text });
+      } catch {
+        // The person closed the share sheet.
+        return;
+      }
+    } else {
+      if (file) downloadFile(file);
+      window.open(whatsappLink(doc.contacts?.phone ?? doc.companies?.phone, text), '_blank', 'noopener');
+    }
+    setSent(true);
+  };
 
-  return (
-    <div className="flex flex-wrap gap-2">
-      <button
-        type="button"
-        disabled={!file}
-        onClick={() => {
-          if (!file) return;
-          if (canShare) {
-            // Rejects when the person closes the share sheet, which needs no message.
-            navigator.share({ files: [file], text: documentText(doc, org) }).catch(() => {});
-          } else {
-            downloadFile(file);
-            window.open(link, '_blank', 'noopener');
-          }
-        }}
-        className={`${button} bg-success text-text-primary hover:opacity-90`}
-      >
-        <MessageCircle size={16} />
-        WhatsApp
-      </button>
-      <button type="button" disabled={!file} onClick={() => file && downloadFile(file)} className={secondary}>
-        <Download size={16} />
-        PDF
-      </button>
-      <button type="button" onClick={() => window.print()} className={secondary}>
-        <Printer size={16} />
-        {t('Print')}
-      </button>
-    </div>
+  const isReceipt = doc.type === 'invoice' && doc.status === 'issued' && !(doc.owed > 0) && !quiet;
+  const label = isReceipt
+    ? sent ? t('Receipt sent') : t('Send receipt on WhatsApp')
+    : sent ? t('Sent') : t('Send on WhatsApp');
+
+  const buttons = (
+    <>
+      <Button variant={quiet ? 'secondary' : 'primary'} disabled={!org || file === undefined} onClick={send}>
+        <MessageSquare {...icon} />
+        {label}
+      </Button>
+      <DropdownMenuRoot>
+        <DropdownMenuTrigger asChild>
+          <Button variant="secondary">{t('Print or PDF')}</Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem onSelect={() => window.print()}>
+            <Printer {...icon} />
+            {t('Print')}
+          </DropdownMenuItem>
+          <DropdownMenuItem disabled={!file} onSelect={() => file && downloadFile(file)}>
+            <Download {...icon} />
+            {t('Download the PDF')}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenuRoot>
+    </>
   );
+  return quiet ? buttons : <div className="flex flex-col gap-3">{buttons}</div>;
 }

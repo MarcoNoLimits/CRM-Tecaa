@@ -1,154 +1,154 @@
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { Plus, ScanLine, Search } from 'lucide-react';
-import { ProductDrawer } from '../../components/shop/product-drawer';
+import { Link, useNavigate } from 'react-router-dom';
+import { Plus, ScanBarcode } from 'lucide-react';
+import { productSearch } from '../../components/products/search';
 import { Scanner } from '../../components/shop/scanner';
-import { Button, Skeleton } from '../../components/ui';
+import { StockTag } from '../../components/shop/status';
+import { Button, ButtonLink, EmptyState, Field, Input, Message, Page, PageHeader, Skeleton, TableBox } from '../../components/ui';
 import { useProducts } from '../../hooks/use-shop';
-import { formatNumber, money } from '../../lib/format';
+import { quantity } from '../../lib/documents';
+import { currencySymbol, formatNumber } from '../../lib/format';
 import { t } from '../../lib/i18n';
-import { cn } from '../../lib/utils';
 import type { Product } from '../../types/schema';
 
+/** Rows drawn at once: a shop can have thousands of products. */
+const PAGE = 100;
+
 export default function ProductsPage() {
-  const { data: products, isLoading, isError } = useProducts();
-  const [params, setParams] = useSearchParams();
-  const lowOnly = params.get('show') === 'low';
-  const [search, setSearch] = useState('');
-  const [editing, setEditing] = useState<string | 'new' | null>(null);
+  const navigate = useNavigate();
+  const { data: products, isError, refetch } = useProducts();
+  const [typed, setTyped] = useState('');
+  const [limit, setLimit] = useState(PAGE);
   const [scanning, setScanning] = useState(false);
-  const [scanned, setScanned] = useState<string>();
 
-  const open = (id: string | 'new') => {
-    setScanned(undefined);
-    setEditing(id);
-  };
+  const search = useMemo(() => productSearch(products ?? []), [products]);
+  const found = useMemo(() => search(typed), [search, typed]);
 
-  // A known code opens that product to update its stock; a new one starts a product.
+  // A code the shop knows opens its product; a new one starts a product.
   const openCode = (code: string) => {
-    setScanning(false);
-    setScanned(code);
-    setEditing(products?.find((p) => p.barcode === code)?.id ?? 'new');
+    const known = products?.find((product) => product.barcode === code);
+    navigate(known ? `/products/${known.id}` : `/products/new?barcode=${encodeURIComponent(code)}`);
   };
-
-  const shown = useMemo(() => {
-    const words = search.trim().toLowerCase();
-    return (products ?? []).filter(
-      (p) =>
-        (!lowOnly || p.stock <= p.low_stock) &&
-        (!words || p.name.toLowerCase().includes(words) || p.barcode?.includes(words) || p.category?.toLowerCase().includes(words)),
-    );
-  }, [products, search, lowOnly]);
-
-  const stockValue = (products ?? []).reduce((sum, p) => sum + Math.max(0, p.stock) * p.cost, 0);
 
   return (
-    <div className="p-4 sm:p-6 space-y-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-[590] text-text-primary">{t('Products')}</h1>
-          {products && (
-            <p className="text-sm text-text-tertiary mt-0.5">
-              {t('{count} product, {value} of stock|{count} products, {value} of stock', {
-                count: products.length,
-                value: money(stockValue),
-              })}
-            </p>
-          )}
-        </div>
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button size="sm" variant="secondary" onClick={() => open('new')}>
-            <Plus size={16} className="mr-1.5" />
-            {t('New product')}
-          </Button>
-          <Button size="sm" onClick={() => setScanning(true)}>
-            <ScanLine size={16} className="mr-1.5" />
-            {t('Scan products')}
-          </Button>
-        </div>
-      </div>
+    <Page>
+      <PageHeader title={t('Products')}>
+        <ButtonLink variant="secondary" to="/products/import">
+          {t('Import a list')}
+        </ButtonLink>
+        <ButtonLink variant="secondary" to="/products/new">
+          <Plus size={20} strokeWidth={1.5} aria-hidden />
+          {t('Add by hand')}
+        </ButtonLink>
+        <Button disabled={!products} onClick={() => setScanning(true)}>
+          <ScanBarcode size={20} strokeWidth={1.5} aria-hidden />
+          {t('Scan to add')}
+        </Button>
+      </PageHeader>
 
-      <div className="flex flex-wrap gap-2">
-        <div className="relative flex-1 min-w-52 max-w-sm">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-tertiary pointer-events-none" />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t('Search products…')}
-            aria-label={t('Search products…')}
-            className="w-full bg-bg-surface border border-border-default rounded-radius-md pl-9 pr-3 py-2 text-sm text-text-primary placeholder:text-text-quaternary focus:outline-none focus:ring-2 focus:ring-accent"
-          />
-        </div>
-        <button
-          type="button"
-          aria-pressed={lowOnly}
-          onClick={() => setParams(lowOnly ? {} : { show: 'low' })}
-          className={cn(
-            'px-3.5 py-2 rounded-radius-full text-sm font-[510] transition-colors',
-            lowOnly ? 'bg-accent text-text-primary' : 'bg-bg-surface text-text-secondary hover:bg-bg-surface-2',
-          )}
-        >
-          {t('Low stock')}
-        </button>
-      </div>
+      <Field label={t('Search for a product')} className="max-w-[440px]">
+        <Input
+          type="search"
+          placeholder={t('Name, reference or barcode')}
+          value={typed}
+          onChange={(e) => {
+            setTyped(e.target.value);
+            setLimit(PAGE);
+          }}
+        />
+      </Field>
 
-      {isError ? (
-        <p className="py-12 text-center text-sm text-error">{t("Couldn't load the products. Check your connection.")}</p>
-      ) : isLoading ? (
-        <Skeleton className="h-64 rounded-radius-lg" />
-      ) : shown.length === 0 ? (
-        <p className="py-16 text-center text-sm text-text-tertiary">
-          {products?.length ? t('No product matches.') : t('Add your first product to start selling.')}
-        </p>
-      ) : (
-        <ul className="bg-bg-panel border border-border-default rounded-radius-lg divide-y divide-border-subtle overflow-hidden">
-          {shown.map((product) => (
-            <li key={product.id}>
-              <button
-                type="button"
-                onClick={() => open(product.id)}
-                className="w-full flex items-center gap-3 sm:gap-4 px-4 py-3 text-left hover:bg-bg-hover transition-colors"
-              >
-                <span className="flex-1 min-w-0">
-                  <span className="block text-sm font-[510] text-text-primary sm:truncate">{product.name}</span>
-                  <span className="block text-xs text-text-tertiary truncate">{product.category}</span>
+      {products ? (
+        found.length > 0 ? (
+          <>
+            <ProductTable products={found.slice(0, limit)} />
+            {found.length > limit && (
+              <div className="flex flex-wrap items-center gap-4">
+                <Button variant="secondary" onClick={() => setLimit(limit + PAGE)}>
+                  {t('Show more')}
+                </Button>
+                <span className="type-small text-text-tertiary">
+                  {t('{shown} of {total}', { shown: formatNumber(limit), total: formatNumber(found.length) })}
                 </span>
-                <StockLevel product={product} />
-                <span className="sm:w-28 text-right text-sm text-text-primary tabular-nums shrink-0">{money(product.price)}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+              </div>
+            )}
+          </>
+        ) : products.length > 0 ? (
+          <EmptyState title={t('No product matches.')} description={t('Check the spelling, or search by reference or barcode.')} />
+        ) : (
+          <EmptyState title={t('No products yet.')} description={t('Add your first product to start selling.')} />
+        )
+      ) : isError ? (
+        <Message tone="error" className="flex flex-wrap items-center justify-between gap-3">
+          {t("Couldn't load the products. Check your connection.")}
+          <Button variant="secondary" onClick={() => refetch()}>
+            {t('Try again')}
+          </Button>
+        </Message>
+      ) : (
+        <Skeleton className="h-96" />
       )}
 
-      <ProductDrawer
-        open={editing !== null}
-        product={products?.find((p) => p.id === editing) ?? null}
-        barcode={scanned}
-        onClose={() => setEditing(null)}
-        onSaved={
-          scanned
-            ? () => {
-                setEditing(null);
-                setScanning(true);
-              }
-            : undefined
-        }
-      />
       {scanning && <Scanner onCode={openCode} onClose={() => setScanning(false)} />}
-    </div>
+    </Page>
   );
 }
 
-function StockLevel({ product }: { product: Product }) {
+function ProductTable({ products }: { products: Product[] }) {
   return (
-    <span
-      className={cn(
-        'text-xs sm:text-sm tabular-nums shrink-0',
-        product.stock <= 0 ? 'text-error' : product.stock <= product.low_stock ? 'text-warning' : 'text-text-secondary',
-      )}
-    >
-      {product.stock <= 0 ? t('Out of stock') : t('{count} in stock', { count: formatNumber(product.stock, 3) })}
-    </span>
+    <TableBox label={t('Products')} minWidth={820}>
+      <table className="data-table table-fixed">
+        <thead>
+          <tr>
+            <th scope="col" className="w-[24%]">
+              {t('Product')}
+            </th>
+            <th scope="col" className="w-[12%]">
+              {t('Reference')}
+            </th>
+            <th scope="col" className="w-[16%]">
+              {t('Barcode')}
+            </th>
+            <th scope="col" className="w-[13%]">
+              {t('Type')}
+            </th>
+            <th scope="col" className="num w-[12%]">
+              {t('Price, {currency}', { currency: currencySymbol() })}
+            </th>
+            <th scope="col" className="num w-[10%]">
+              {t('Quantity')}
+            </th>
+            <th scope="col" className="w-[13%]">
+              {t('Status')}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {products.map((product) => {
+            const stock = Number(product.stock);
+            return (
+              <tr key={product.id}>
+                <th scope="row">
+                  <Link
+                    to={`/products/${product.id}`}
+                    className="-my-3 inline-block max-w-full break-words py-3 text-text-primary underline underline-offset-2 hover:text-accent"
+                  >
+                    {product.name}
+                  </Link>
+                </th>
+                <td className="type-mono overflow-hidden text-ellipsis">{product.reference}</td>
+                <td className="type-mono overflow-hidden text-ellipsis">{product.barcode}</td>
+                <td className="break-words">{product.category}</td>
+                <td className="num type-mono">{formatNumber(Number(product.price), 2)}</td>
+                <td className="num type-mono">{quantity(stock)}</td>
+                <td>
+                  <StockTag product={{ stock, low_stock: Number(product.low_stock) }} />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </TableBox>
   );
 }

@@ -240,6 +240,13 @@ describe('the demo follows the same rules as the database', () => {
     expect((await sell(41, ['T1'])).error).toBe('This serial number was already sold');
     await both('cancel_invoice', { p_document: id(40), p_reason: 'Panne' });
     await sell(41, ['T1', 'T9'], 2);
+    // T1 is sold: only T2 and T3 can still leave the shop by hand.
+    await both('receive_delivery', { p_items: [{ product_id: product.phone, quantity: 1, unit_cost: 55000, serials: ['T3'] }] });
+    const lose = (p_serials: string[], p_change = -p_serials.length) =>
+      both('adjust_stock', { p_product: product.phone, p_change, p_reason: 'removal', p_note: 'Volé', p_serials });
+    expect((await lose(['T1'])).error).toBe('Give one serial number for each piece');
+    expect((await lose(['T2'], -2)).error).toBeTruthy();
+    expect((await lose(['T2'])).error).toBeFalsy();
   });
 
   it('changes stock by hand', async () => {

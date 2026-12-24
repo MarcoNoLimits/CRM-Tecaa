@@ -1,40 +1,44 @@
-import { useEffect } from 'react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Building2, Globe, Users } from 'lucide-react';
-import {
-  DrawerRoot,
-  DrawerContent,
-  DrawerHeader,
-  DrawerBody,
-  DrawerFooter,
-  DrawerTitle,
-  DrawerDescription,
-} from '../ui/drawer';
-import { Button, Input } from '../ui';
-import { useCreateCompany, useUpdateCompany, useCompany } from '../../hooks/use-companies';
-import { cn } from '../../lib/utils';
+import { useCompany, useCreateCompany, useUpdateCompany } from '../../hooks/use-companies';
 import { t } from '../../lib/i18n';
+import type { Company } from '../../types/schema';
+import { NO_TERMS, OptionalCreditFields, termsAreValid, termsOf } from '../contacts/credit-terms';
+import { LoadError } from '../contacts/load-error';
+import {
+  Button,
+  DrawerBody,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerRoot,
+  DrawerTitle,
+  Field,
+  Input,
+  Message,
+  NativeSelect,
+  Skeleton,
+} from '../ui';
 
 const schema = z.object({
-  name: z.string().min(1, 'Company name is required'),
-  domain: z.string().optional(),
-  website: z.string().optional(),
-  industry: z.string().optional(),
-  size: z.string().optional(),
+  name: z.string().trim().min(1, 'Enter a name.'),
+  phone: z.string().trim(),
+  industry: z.string(),
+  size: z.string(),
+  website: z.string().trim(),
 });
-
 type FormValues = z.infer<typeof schema>;
 
 const INDUSTRIES = [
-  'Technology', 'SaaS', 'Finance', 'Healthcare', 'Retail', 'Manufacturing',
-  'Logistics', 'Education', 'Real Estate', 'Media', 'Consulting', 'Other',
+  'Retail', 'Manufacturing', 'Logistics', 'Education', 'Healthcare', 'Finance',
+  'Real Estate', 'Media', 'Consulting', 'Technology', 'SaaS', 'Other',
 ];
-
-const COMPANY_SIZES = [
-  '1-10', '11-50', '51-200', '201-1000', '1001-5000', '5000+',
-];
+const SIZES = ['1-10', '11-50', '51-200', '201-1000', '1001-5000', '5000+'];
+/** Keeps a value that is not in the list, instead of losing it on the next save. */
+const withCurrent = (list: string[], value: string | null | undefined) => (value && !list.includes(value) ? [value, ...list] : list);
 
 interface CompanyDrawerProps {
   open: boolean;
@@ -42,155 +46,108 @@ interface CompanyDrawerProps {
   entityId?: string | null;
 }
 
-function Field({
-  label,
-  error,
-  children,
-}: {
-  label: string;
-  error?: string;
-  children: React.ReactNode;
-}) {
+/** Adds a company, or edits the one given. */
+export function CompanyDrawer({ open, onClose, entityId }: CompanyDrawerProps) {
+  const query = useCompany(entityId ?? '');
   return (
-    <div className="flex flex-col gap-1.5">
-      <label className="text-sm font-[510] text-text-secondary">{label}</label>
-      {children}
-      {error && <p className="text-xs text-error">{t(error)}</p>}
-    </div>
+    <DrawerRoot open={open} onOpenChange={(next) => !next && onClose()}>
+      <DrawerContent>
+        <DrawerHeader>
+          <DrawerTitle>{entityId ? t('Edit Company') : t('Add a company')}</DrawerTitle>
+          <DrawerDescription>{entityId ? t('Update company details') : t('A name is enough to start.')}</DrawerDescription>
+        </DrawerHeader>
+        {entityId && !query.data ? (
+          <DrawerBody>
+            {query.isError ? (
+              <LoadError text={t("Couldn't load this page. Check your connection.")} onRetry={query.refetch} />
+            ) : (
+              <Skeleton className="h-64" />
+            )}
+          </DrawerBody>
+        ) : (
+          <CompanyForm company={entityId ? query.data : undefined} onClose={onClose} />
+        )}
+      </DrawerContent>
+    </DrawerRoot>
   );
 }
 
-export function CompanyDrawer({ open, onClose, entityId }: CompanyDrawerProps) {
-  const isEdit = Boolean(entityId);
-  const { data: existing } = useCompany(entityId ?? '');
-  const createCompany = useCreateCompany();
-  const updateCompany = useUpdateCompany();
-
+function CompanyForm({ company, onClose }: { company?: Company; onClose: () => void }) {
+  const create = useCreateCompany();
+  const update = useUpdateCompany();
+  const [terms, setTerms] = useState(NO_TERMS);
   const {
     register,
     handleSubmit,
-    reset,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { name: '', domain: '', website: '', industry: '', size: '' },
+    defaultValues: {
+      name: company?.name ?? '',
+      phone: company?.phone ?? '',
+      industry: company?.industry ?? '',
+      size: company?.size ?? '',
+      website: company?.website ?? '',
+    },
   });
 
-  useEffect(() => {
-    if (isEdit && existing) {
-      reset({
-        name: existing.name,
-        domain: existing.domain ?? '',
-        website: existing.website ?? '',
-        industry: existing.industry ?? '',
-        size: existing.size ?? '',
-      });
-    } else if (!isEdit) {
-      reset({ name: '', domain: '', website: '', industry: '', size: '' });
+  const save = handleSubmit(async ({ name, phone, industry, size, website }) => {
+    if (!termsAreValid(terms)) return;
+    const values = { name, phone: phone || null, industry: industry || null, size: size || null, website: website || null };
+    try {
+      if (company) await update.mutateAsync({ id: company.id, ...values });
+      else await create.mutateAsync({ ...values, ...termsOf(terms) });
+      onClose();
+    } catch {
+      // Shown above the buttons.
     }
-  }, [isEdit, existing, reset]);
-
-  const onSubmit = async (values: FormValues) => {
-    const payload = {
-      name: values.name,
-      domain: values.domain || null,
-      website: values.website || null,
-      industry: values.industry || null,
-      size: values.size || null,
-    };
-    if (isEdit && entityId) {
-      await updateCompany.mutateAsync({ id: entityId, ...payload });
-    } else {
-      await createCompany.mutateAsync(payload);
-    }
-    onClose();
-  };
+  });
 
   return (
-    <DrawerRoot open={open} onOpenChange={(v) => !v && onClose()}>
-      <DrawerContent>
-        <DrawerHeader>
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-radius-lg bg-accent/10 flex items-center justify-center">
-              <Building2 size={16} className="text-accent" />
-            </div>
-            <div>
-              <DrawerTitle>{isEdit ? t('Edit Company') : t('New Company')}</DrawerTitle>
-              <DrawerDescription>
-                {isEdit ? t('Update company details') : t('Add a new company account')}
-              </DrawerDescription>
-            </div>
-          </div>
-        </DrawerHeader>
-
-        <DrawerBody>
-          <form id="company-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <Field label={t('Company Name')} error={errors.name?.message}>
-              <div className="relative">
-                <Building2 size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-quaternary pointer-events-none" />
-                <Input placeholder={t('Acme Corp')} className="pl-8" {...register('name')} />
-              </div>
-            </Field>
-
-            <Field label={t('Domain')} error={errors.domain?.message}>
-              <Input placeholder="acme.com" {...register('domain')} />
-            </Field>
-
-            <Field label={t('Website')} error={errors.website?.message}>
-              <div className="relative">
-                <Globe size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-quaternary pointer-events-none" />
-                <Input placeholder="https://acme.com" className="pl-8" {...register('website')} />
-              </div>
-            </Field>
-
-            <Field label={t('Industry')} error={errors.industry?.message}>
-              <select
-                {...register('industry')}
-                className={cn(
-                  'w-full px-3 py-2 bg-bg-surface border border-border-default rounded-radius-md',
-                  'text-sm text-text-primary appearance-none focus:outline-none focus:ring-2 focus:ring-accent',
-                )}
-              >
-                <option value="">{t('Select industry')}</option>
-                {INDUSTRIES.map((i) => (
-                  <option key={i} value={i}>{t(i)}</option>
-                ))}
-              </select>
-            </Field>
-
-            <Field label={t('Company Size')} error={errors.size?.message}>
-              <div className="relative">
-                <Users size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-quaternary pointer-events-none" />
-                <select
-                  {...register('size')}
-                  className={cn(
-                    'w-full pl-8 pr-3 py-2 bg-bg-surface border border-border-default rounded-radius-md',
-                    'text-sm text-text-primary appearance-none focus:outline-none focus:ring-2 focus:ring-accent',
-                  )}
-                >
-                  <option value="">{t('Select size')}</option>
-                  {COMPANY_SIZES.map((s) => (
-                    <option key={s} value={s}>{t('{size} employees', { size: s })}</option>
-                  ))}
-                </select>
-              </div>
-            </Field>
-          </form>
-        </DrawerBody>
-
-        <DrawerFooter>
-          <Button variant="ghost" size="sm" onClick={onClose}>{t('Cancel')}</Button>
-          <Button
-            variant="primary"
-            size="sm"
-            type="submit"
-            form="company-form"
-            disabled={isSubmitting}
-          >
-            {isSubmitting ? t('Saving…') : isEdit ? t('Save Changes') : t('Create Company')}
-          </Button>
-        </DrawerFooter>
-      </DrawerContent>
-    </DrawerRoot>
+    <>
+      <DrawerBody>
+        <form id="company-form" noValidate onSubmit={save} className="flex flex-col gap-5">
+          <Field label={t('Name')} error={errors.name?.message && t(errors.name.message)}>
+            <Input autoComplete="off" {...register('name')} />
+          </Field>
+          <Field label={t('WhatsApp number')}>
+            <Input type="tel" autoComplete="off" placeholder="+223" {...register('phone')} />
+          </Field>
+          <Field label={t('Industry')}>
+            <NativeSelect {...register('industry')}>
+              <option value="">{t('Select industry')}</option>
+              {withCurrent(INDUSTRIES, company?.industry).map((industry) => (
+                <option key={industry} value={industry}>
+                  {t(industry)}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+          <Field label={t('Company Size')}>
+            <NativeSelect {...register('size')}>
+              <option value="">{t('Select size')}</option>
+              {withCurrent(SIZES, company?.size).map((size) => (
+                <option key={size} value={size}>
+                  {t('{size} employees', { size })}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+          <Field label={t('Website')}>
+            <Input type="url" autoComplete="off" {...register('website')} />
+          </Field>
+          {!company && <OptionalCreditFields value={terms} onChange={setTerms} />}
+          {(create.isError || update.isError) && <Message tone="error">{t("Couldn't save. Try again.")}</Message>}
+        </form>
+      </DrawerBody>
+      <DrawerFooter>
+        <Button variant="secondary" onClick={onClose}>
+          {t('Cancel')}
+        </Button>
+        <Button type="submit" form="company-form" isLoading={isSubmitting}>
+          {company ? t('Save') : t('Save the company')}
+        </Button>
+      </DrawerFooter>
+    </>
   );
 }

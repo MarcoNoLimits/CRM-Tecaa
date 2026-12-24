@@ -27,7 +27,8 @@ export function QuantityStepper({ name, value, onChange }: QuantityStepperProps)
         onBlur={(e) => {
           const typed = Number(e.target.value.replace(',', '.').replace(/[^\d.]/g, ''));
           if (e.target.value.trim() && Number.isFinite(typed) && typed !== value) onChange(typed);
-          else e.target.value = quantity(value);
+          // A quantity that is refused must not stay on screen; an accepted one redraws the field.
+          e.target.value = quantity(value);
         }}
         className="type-mono w-10 bg-transparent text-center"
       />

@@ -1,38 +1,40 @@
-import { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useForm } from 'react-hook-form';
+import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { FileText } from 'lucide-react';
+import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { BarChart3, Calendar, FileText } from 'lucide-react';
 import {
-  DrawerRoot,
-  DrawerContent,
-  DrawerHeader,
+  Button,
+  ButtonLink,
+  ConfirmButton,
   DrawerBody,
-  DrawerFooter,
-  DrawerTitle,
+  DrawerContent,
   DrawerDescription,
-} from '../ui/drawer';
-import { Button, Input } from '../ui';
-import { ConfirmButton } from '../ui/confirm-button';
-import { useCreateDeal, useDeleteDeal, useUpdateDeal, useDeal } from '../../hooks/use-deals';
+  DrawerFooter,
+  DrawerHeader,
+  DrawerRoot,
+  DrawerTitle,
+  Field,
+  Input,
+  Message,
+  NativeSelect,
+  Skeleton,
+} from '../ui';
+import { AmountInput } from '../shop/amount-input';
+import { type Customer, CustomerPicker } from '../shop/customer-picker';
+import { useCreateDeal, useDeal, useDeleteDeal, useUpdateDeal } from '../../hooks/use-deals';
 import { usePipelineStages } from '../../hooks/use-pipeline-stages';
-import { useContacts } from '../../hooks/use-contacts';
-import { useCompanies } from '../../hooks/use-companies';
-import { cn } from '../../lib/utils';
 import { t } from '../../lib/i18n';
-import { currencySymbol } from '../../lib/format';
+import { inStage, leadName, quotePath, stageOf } from '../../lib/leads';
+import { dayToTimestamp, timestampToDay } from '../../lib/tasks';
+import type { DealWithRelations, PipelineStage } from '../../types/schema';
 
 const schema = z.object({
-  title: z.string().min(1, 'Deal title is required'),
-  value: z.coerce.number().min(0, 'Value must be positive').optional(),
-  stage_id: z.string().optional(),
-  contact_id: z.string().optional(),
-  company_id: z.string().optional(),
-  status: z.enum(['open', 'won', 'lost']).default('open'),
-  close_date: z.string().optional(),
+  title: z.string().trim().min(1),
+  value: z.string(),
+  stage_id: z.string(),
+  close_date: z.string(),
 });
-
 type FormValues = z.infer<typeof schema>;
 
 interface DealPanelProps {
@@ -41,237 +43,127 @@ interface DealPanelProps {
   entityId?: string | null;
 }
 
-function Field({
-  label,
-  error,
-  children,
-}: {
-  label: string;
-  error?: string;
-  children: React.ReactNode;
-}) {
+export function DealPanel({ open, onClose, entityId }: DealPanelProps) {
+  const { data: lead, isError: leadFailed } = useDeal(entityId ?? '');
+  const { data: stages, isError: stagesFailed } = usePipelineStages();
+  const ready = stages && (!entityId || lead);
+
   return (
-    <div className="flex flex-col gap-1.5">
-      <label className="text-sm font-[510] text-text-secondary">{label}</label>
-      {children}
-      {error && <p className="text-xs text-error">{t(error)}</p>}
-    </div>
+    <DrawerRoot open={open} onOpenChange={(next) => !next && onClose()}>
+      <DrawerContent>
+        <DrawerHeader>
+          <DrawerTitle>{entityId ? t('Edit Lead') : t('Add a lead')}</DrawerTitle>
+          <DrawerDescription>
+            {entityId ? (lead ? leadName(lead) : t('Loading…')) : t('Someone who asks for a price or plans to buy.')}
+          </DrawerDescription>
+        </DrawerHeader>
+        {ready ? (
+          <LeadForm key={entityId ?? 'new'} lead={entityId ? lead : undefined} stages={stages} onClose={onClose} />
+        ) : (
+          <DrawerBody>
+            {leadFailed || stagesFailed ? (
+              <Message tone="error">{t('The leads could not be loaded. Check your connection.')}</Message>
+            ) : (
+              <Skeleton className="h-64" />
+            )}
+          </DrawerBody>
+        )}
+      </DrawerContent>
+    </DrawerRoot>
   );
 }
 
-export function DealPanel({ open, onClose, entityId }: DealPanelProps) {
-  const navigate = useNavigate();
-  const isEdit = Boolean(entityId);
-  const { data: existing } = useDeal(entityId ?? '');
-  const { data: stages } = usePipelineStages();
-  const { data: contacts } = useContacts();
-  const { data: companies } = useCompanies();
-  const createDeal = useCreateDeal();
-  const updateDeal = useUpdateDeal();
-  const deleteDeal = useDeleteDeal();
-
+function LeadForm({ lead, stages, onClose }: { lead?: DealWithRelations; stages: PipelineStage[]; onClose: () => void }) {
+  const create = useCreateDeal();
+  const update = useUpdateDeal();
+  const remove = useDeleteDeal();
+  const linked = lead?.contacts || lead?.companies;
+  const [customer, setCustomer] = useState<Customer | null>(
+    lead && linked ? { contactId: lead.contact_id, companyId: lead.company_id, name: leadName(lead) } : null,
+  );
+  const current = lead ? stageOf(lead, stages) : stages.find((stage) => stage.outcome === 'open');
   const {
     register,
+    control,
     handleSubmit,
-    reset,
-    formState: { errors, isSubmitting },
+    formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
-      title: '',
-      value: undefined,
-      stage_id: '',
-      contact_id: '',
-      company_id: '',
-      status: 'open',
-      close_date: '',
+      title: lead?.title ?? '',
+      value: lead?.value == null ? '' : String(Number(lead.value)),
+      stage_id: current?.id ?? '',
+      close_date: timestampToDay(lead?.close_date),
     },
   });
+  const saving = create.isPending || update.isPending || remove.isPending;
 
-  useEffect(() => {
-    if (isEdit && existing) {
-      reset({
-        title: existing.title,
-        value: existing.value ?? undefined,
-        stage_id: existing.stage_id ?? '',
-        contact_id: existing.contact_id ?? '',
-        company_id: existing.company_id ?? '',
-        status: existing.status,
-        close_date: existing.close_date ? existing.close_date.slice(0, 10) : '',
-      });
-    } else if (!isEdit) {
-      // Default to first stage
-      reset({
-        title: '',
-        value: undefined,
-        stage_id: stages?.[0]?.id ?? '',
-        contact_id: '',
-        company_id: '',
-        status: 'open',
-        close_date: '',
-      });
-    }
-  }, [isEdit, existing, stages, reset]);
-
-  const onSubmit = async (values: FormValues) => {
-    const payload = {
+  const save = (values: FormValues) => {
+    const stage = stages.find((other) => other.id === values.stage_id);
+    const changes = {
       title: values.title,
-      value: values.value ?? null,
-      stage_id: values.stage_id || null,
-      contact_id: values.contact_id || null,
-      company_id: values.company_id || null,
-      status: values.status,
-      close_date: values.close_date ? new Date(values.close_date).toISOString() : null,
+      value: values.value ? Number(values.value) : null,
+      contact_id: customer?.contactId ?? null,
+      company_id: customer?.companyId ?? null,
+      close_date: values.close_date ? dayToTimestamp(values.close_date) : null,
+      ...(stage && inStage(stage)),
     };
-    if (isEdit && entityId) {
-      await updateDeal.mutateAsync({ id: entityId, ...payload });
-    } else {
-      await createDeal.mutateAsync(payload);
-    }
-    onClose();
+    if (lead) update.mutate({ id: lead.id, ...changes }, { onSuccess: onClose });
+    else create.mutate(changes, { onSuccess: onClose });
   };
 
   return (
-    <DrawerRoot open={open} onOpenChange={(v) => !v && onClose()}>
-      <DrawerContent>
-        <DrawerHeader>
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-radius-lg bg-accent/10 flex items-center justify-center">
-              <BarChart3 size={16} className="text-accent" />
-            </div>
-            <div>
-              <DrawerTitle>{isEdit ? t('Edit Lead') : t('New Lead')}</DrawerTitle>
-              <DrawerDescription>
-                {isEdit ? t('Update lead information') : t('Add a lead to your pipeline')}
-              </DrawerDescription>
-            </div>
-          </div>
-        </DrawerHeader>
-
-        <DrawerBody>
-          {entityId && (
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                navigate(`/documents/new?type=quote&lead=${entityId}`);
-              }}
-              className="w-full mb-5 inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-radius-md bg-accent hover:bg-accent-hover text-sm font-[510] text-text-primary transition-colors"
-            >
-              <FileText size={15} />
-              {t('Make a quote')}
-            </button>
-          )}
-          <form id="deal-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <Field label={t('Lead Title')} error={errors.title?.message}>
-              <Input placeholder={t('Enterprise Cloud Migration')} {...register('title')} />
-            </Field>
-
-            <div className="grid grid-cols-2 gap-3">
-              <Field label={`${t('Value')} (${currencySymbol()})`} error={errors.value?.message}>
-                <div className="relative">
-                  <Input
-                    type="number"
-                    placeholder="10000"
-                                        {...register('value')}
-                  />
-                </div>
+    <>
+      <DrawerBody className="flex flex-col gap-5">
+        {/* Outside the form, so that Enter in its search does not save the lead. */}
+        <div role="group" aria-label={t('Customer')} className="flex flex-col gap-2">
+          <p className="type-label">{t('Customer')}</p>
+          <CustomerPicker value={customer} onChange={setCustomer} />
+        </div>
+        <form id="lead-form" onSubmit={handleSubmit(save)} noValidate className="flex flex-col gap-5">
+          <Field label={t('What they want')} error={errors.title && t('Write what the customer wants.')}>
+            <Input placeholder={t('Rice for a wedding')} {...register('title')} />
+          </Field>
+          <Controller
+            name="value"
+            control={control}
+            render={({ field }) => (
+              <Field label={t('Expected amount')}>
+                <AmountInput value={field.value} onChange={field.onChange} />
               </Field>
-
-              <Field label={t('Close Date')} error={errors.close_date?.message}>
-                <div className="relative">
-                  <Calendar size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-quaternary pointer-events-none" />
-                  <Input
-                    type="date"
-                    className="pl-8"
-                    {...register('close_date')}
-                  />
-                </div>
-              </Field>
-            </div>
-
-            <Field label={t('Stage')} error={errors.stage_id?.message}>
-              <select
-                {...register('stage_id')}
-                className={cn(
-                  'w-full px-3 py-2 bg-bg-surface border border-border-default rounded-radius-md',
-                  'text-sm text-text-primary appearance-none focus:outline-none focus:ring-2 focus:ring-accent',
-                )}
-              >
-                <option value="">{t('No stage')}</option>
-                {(stages ?? []).map((s) => (
-                  <option key={s.id} value={s.id}>{s.name}</option>
-                ))}
-              </select>
-            </Field>
-
-            <Field label={t('Status')} error={errors.status?.message}>
-              <select
-                {...register('status')}
-                className={cn(
-                  'w-full px-3 py-2 bg-bg-surface border border-border-default rounded-radius-md',
-                  'text-sm text-text-primary appearance-none focus:outline-none focus:ring-2 focus:ring-accent',
-                )}
-              >
-                <option value="open">{t('Open')}</option>
-                <option value="won">{t('Won')}</option>
-                <option value="lost">{t('Lost')}</option>
-              </select>
-            </Field>
-
-            <Field label={t('Customer')} error={errors.contact_id?.message}>
-              <select
-                {...register('contact_id')}
-                className={cn(
-                  'w-full px-3 py-2 bg-bg-surface border border-border-default rounded-radius-md',
-                  'text-sm text-text-primary appearance-none focus:outline-none focus:ring-2 focus:ring-accent',
-                )}
-              >
-                <option value="">{t('No customer')}</option>
-                {(contacts ?? []).map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.first_name} {c.last_name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-
-            <Field label={t('Company')} error={errors.company_id?.message}>
-              <select
-                {...register('company_id')}
-                className={cn(
-                  'w-full px-3 py-2 bg-bg-surface border border-border-default rounded-radius-md',
-                  'text-sm text-text-primary appearance-none focus:outline-none focus:ring-2 focus:ring-accent',
-                )}
-              >
-                <option value="">{t('No company')}</option>
-                {(companies ?? []).map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
-            </Field>
-          </form>
-        </DrawerBody>
-
-        <DrawerFooter>
-          {entityId && (
-            <ConfirmButton
-              className="mr-auto"
-              onConfirm={() => deleteDeal.mutate(entityId, { onSuccess: onClose })}
-            />
-          )}
-          <Button variant="ghost" size="sm" onClick={onClose}>{t('Cancel')}</Button>
-          <Button
-            variant="primary"
-            size="sm"
-            type="submit"
-            form="deal-form"
-            disabled={isSubmitting}
-          >
-            {isSubmitting ? t('Saving…') : isEdit ? t('Save Changes') : t('Create Lead')}
-          </Button>
-        </DrawerFooter>
-      </DrawerContent>
-    </DrawerRoot>
+            )}
+          />
+          <Field label={t('Stage')}>
+            <NativeSelect {...register('stage_id')}>
+              {stages.map((stage) => (
+                <option key={stage.id} value={stage.id}>
+                  {t(stage.name)}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+          <Field label={t('Answer expected on')}>
+            <Input type="date" {...register('close_date')} />
+          </Field>
+        </form>
+        {lead && lead.status === 'open' && (
+          <ButtonLink variant="secondary" to={quotePath(lead)} onClick={onClose}>
+            <FileText size={20} strokeWidth={1.5} aria-hidden />
+            {t('Send a quote')}
+          </ButtonLink>
+        )}
+        {(create.isError || update.isError || remove.isError) && (
+          <Message tone="error">{t('Nothing was saved. Check your connection and try again.')}</Message>
+        )}
+      </DrawerBody>
+      <DrawerFooter>
+        {lead && (
+          <ConfirmButton className="mr-auto" disabled={saving} onConfirm={() => remove.mutate(lead.id, { onSuccess: onClose })} />
+        )}
+        <Button type="submit" form="lead-form" isLoading={create.isPending || update.isPending}>
+          {t('Save')}
+        </Button>
+      </DrawerFooter>
+    </>
   );
 }

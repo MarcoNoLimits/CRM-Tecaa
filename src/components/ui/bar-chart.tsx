@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { formatNumber } from '../../lib/format';
 import { cn } from '../../lib/utils';
 
@@ -15,6 +15,11 @@ export function BarChart({ title, bars }: { title: string; bars: Bar[] }) {
   const [chosen, setChosen] = useState<number | null>(null);
   const at = Math.min(chosen ?? bars.length - 1, bars.length - 1);
   const top = Math.max(1, ...bars.map((bar) => bar.value));
+  // When the bars don't all fit, start on the latest ones.
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (box.current) box.current.scrollLeft = box.current.scrollWidth;
+  }, []);
   return (
     <div className="flex flex-col gap-6">
       <div>
@@ -23,8 +28,8 @@ export function BarChart({ title, bars }: { title: string; bars: Bar[] }) {
           {bars[at]?.detail}
         </p>
       </div>
-      <div className="overflow-x-auto">
-        <div className="grid grid-flow-col [grid-auto-columns:minmax(56px,1fr)]">
+      <div ref={box} className="overflow-x-auto">
+        <div className="grid grid-flow-col" style={{ gridAutoColumns: `minmax(${top >= 1_000_000 ? 76 : 56}px, 1fr)` }}>
           {bars.map((bar, i) => (
             <button
               key={bar.label}

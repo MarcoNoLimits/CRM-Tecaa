@@ -2,6 +2,7 @@ import * as RadixDialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { t } from '../../lib/i18n';
+import { useReturnFocus } from './return-focus';
 
 // ─── Root ─────────────────────────────────────────────────────────────────────
 
@@ -31,16 +32,19 @@ interface DialogContentProps {
 }
 
 export function DialogContent({ children, className }: DialogContentProps) {
+  const { remember, onCloseAutoFocus } = useReturnFocus();
   return (
     <RadixDialog.Portal>
       <DialogOverlay />
       <RadixDialog.Content
+        onCloseAutoFocus={onCloseAutoFocus}
         className={cn(
           'fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2',
-          'max-h-[100dvh] w-full max-w-md overflow-y-auto border bg-bg-surface',
+          'max-h-dvh w-full max-w-md overflow-y-auto overscroll-contain border bg-bg-surface',
           className,
         )}
       >
+        {remember}
         {children}
         <RadixDialog.Close
           className="absolute right-2 top-2 flex size-11 items-center justify-center hover:bg-bg-surface-2"

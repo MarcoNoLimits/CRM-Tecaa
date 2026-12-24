@@ -271,19 +271,27 @@ $$;
 
 -- 8. Stock by hand ----------------------------------------------------------------------
 DROP FUNCTION crm.adjust_stock(UUID, NUMERIC, TEXT);
-CREATE FUNCTION crm.adjust_stock(p_product UUID, p_change NUMERIC, p_reason TEXT, p_note TEXT DEFAULT NULL)
+-- p_serials: the serial numbers of the pieces taken out, so that the list keeps matching what is in the shop.
+CREATE FUNCTION crm.adjust_stock(p_product UUID, p_change NUMERIC, p_reason TEXT, p_note TEXT DEFAULT NULL, p_serials TEXT[] DEFAULT NULL)
 RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
   org UUID := crm.require_org();
   left_over NUMERIC;
+  gone INTEGER;
 BEGIN
   IF COALESCE(p_change, 0) = 0 OR NOT COALESCE(p_reason = 'correction' OR (p_reason = 'restock' AND p_change > 0)
     OR (p_reason = 'removal' AND p_change < 0), FALSE) THEN
     RAISE EXCEPTION 'Invalid stock change';
   END IF;
-  left_over := crm.move_stock(org, p_product, p_change, p_reason, p_note => p_note);
+  left_over := crm.move_stock(org, p_product, p_change, p_reason,
+    p_note => CONCAT_WS(' · ', NULLIF(TRIM(p_note), ''), NULLIF(ARRAY_TO_STRING(p_serials, ', '), '')));
   IF p_reason = 'removal' AND left_over < 0 THEN RAISE EXCEPTION 'There is not that much in stock'; END IF;
+  IF CARDINALITY(p_serials) > 0 THEN
+    DELETE FROM crm.serials s WHERE s.org_id = org AND s.product_id = p_product AND s.document_id IS NULL AND s.serial = ANY (p_serials);
+    GET DIAGNOSTICS gone = ROW_COUNT;
+    IF gone <> CARDINALITY(p_serials) OR gone <> -p_change THEN RAISE EXCEPTION 'Give one serial number for each piece'; END IF;
+  END IF;
 END $$;
 
 -- "This is what I counted": the difference is worked out here, so a sale made meanwhile is not lost.
@@ -787,12 +795,12 @@ $$;
 -- 14. Who may call what -----------------------------------------------------------------------------
 REVOKE ALL ON FUNCTION crm.set_reference(), crm.round_money(NUMERIC, TEXT), crm.discount_amount(NUMERIC, NUMERIC, TEXT, TEXT),
   crm.move_stock(UUID, UUID, NUMERIC, TEXT, UUID, UUID, TEXT), crm.cash_taken(UUID, DATE, TEXT),
-  crm.adjust_stock(UUID, NUMERIC, TEXT, TEXT), crm.count_stock(UUID, NUMERIC, TEXT),
+  crm.adjust_stock(UUID, NUMERIC, TEXT, TEXT, TEXT[]), crm.count_stock(UUID, NUMERIC, TEXT),
   crm.create_document(TEXT, JSONB, UUID, UUID, NUMERIC, NUMERIC, TEXT, DATE, TEXT, UUID, UUID, TEXT, UUID[], TEXT, TEXT, TEXT, UUID),
   crm.log_reminder(UUID[]), crm.receive_delivery(JSONB, UUID, TEXT, BOOLEAN, UUID), crm.pay_delivery(UUID),
   crm.import_products(JSONB, BOOLEAN), crm.undo_import(UUID), crm.close_day(DATE, NUMERIC, NUMERIC, NUMERIC, TEXT),
   crm.cash_day(DATE, TEXT), crm.shop_report(DATE, DATE, TEXT), crm.debts(DATE) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION crm.adjust_stock(UUID, NUMERIC, TEXT, TEXT), crm.count_stock(UUID, NUMERIC, TEXT),
+GRANT EXECUTE ON FUNCTION crm.adjust_stock(UUID, NUMERIC, TEXT, TEXT, TEXT[]), crm.count_stock(UUID, NUMERIC, TEXT),
   crm.create_document(TEXT, JSONB, UUID, UUID, NUMERIC, NUMERIC, TEXT, DATE, TEXT, UUID, UUID, TEXT, UUID[], TEXT, TEXT, TEXT, UUID),
   crm.log_reminder(UUID[]), crm.receive_delivery(JSONB, UUID, TEXT, BOOLEAN, UUID), crm.pay_delivery(UUID),
   crm.import_products(JSONB, BOOLEAN), crm.undo_import(UUID), crm.close_day(DATE, NUMERIC, NUMERIC, NUMERIC, TEXT),

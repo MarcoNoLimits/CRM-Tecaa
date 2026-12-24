@@ -1,123 +1,128 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Plus } from 'lucide-react';
-import { Button, Skeleton } from '../../components/ui';
-import { useDocuments } from '../../hooks/use-shop';
-import { documentNumber, TYPE_NAMES } from '../../lib/documents';
-import { format, money } from '../../lib/format';
+import { FileText, Plus } from 'lucide-react';
+import { DocumentTable } from '../../components/documents/document-table';
+import { FILTER_QUERIES, type Filter, readFilter } from '../../components/documents/document-view';
+import { Button, ButtonLink, EmptyState, Field, Input, Message, Page, PageHeader, Segmented, Skeleton, StatRow } from '../../components/ui';
+import { useDebounce } from '../../hooks/use-debounce';
+import { useDebts, useDocuments } from '../../hooks/use-shop';
+import { dayKey } from '../../lib/dates';
+import { money } from '../../lib/format';
 import { t } from '../../lib/i18n';
-import { cn } from '../../lib/utils';
-import type { DocumentType, DocumentWithDetails } from '../../types/schema';
+import type { Debts } from '../../types/schema';
 
 const PAGE = 50;
-const FILTERS: Array<[key: string, label: string]> = [
-  ['all', 'All'],
-  ['unpaid', 'Still to pay'],
-  ['invoice', 'Invoices'],
-  ['quote', 'Quotes'],
-  ['proforma', 'Proformas'],
-  ['delivery_note', 'Delivery notes'],
-  ['credit_note', 'Credit notes'],
-];
 
 export default function DocumentsPage() {
-  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const show = params.get('show') ?? 'all';
+  const filter = readFilter(params.get('filter'));
+  const [typed, setTyped] = useState('');
+  const search = useDebounce(typed.trim(), 250);
   const [limit, setLimit] = useState(PAGE);
-  const { data: documents, isLoading, isError } = useDocuments({
-    unpaid: show === 'unpaid',
-    type: show === 'all' || show === 'unpaid' ? undefined : (show as DocumentType),
-    limit,
-  });
+  const documents = useDocuments({ ...FILTER_QUERIES[filter], search, limit });
+  const debts = useDebts(dayKey());
 
   return (
-    <div className="p-4 sm:p-6 space-y-5">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-[590] text-text-primary">{t('Documents')}</h1>
-        <Button size="sm" onClick={() => navigate('/documents/new')}>
-          <Plus size={16} className="mr-1.5" />
+    <Page>
+      <PageHeader title={t('Invoices')}>
+        <ButtonLink to="/documents/new">
+          <Plus size={20} strokeWidth={1.5} aria-hidden />
           {t('New document')}
-        </Button>
-      </div>
+        </ButtonLink>
+      </PageHeader>
 
-      <div className="flex gap-2 overflow-x-auto scrollbar-hide">
-        {FILTERS.map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            aria-pressed={show === key}
-            onClick={() => {
+      {debts.data ? <DebtFigures debts={debts.data} /> : debts.isLoading && <Skeleton className="h-36" />}
+
+      <div className="flex flex-wrap items-end gap-4">
+        <Field label={t('Search for a document')} className="flex-[1_1_260px]">
+          <Input
+            type="search"
+            placeholder={t('Number or customer')}
+            value={typed}
+            onChange={(e) => {
+              setTyped(e.target.value);
               setLimit(PAGE);
-              setParams(key === 'all' ? {} : { show: key });
             }}
-            className={cn(
-              'px-3.5 py-2 rounded-radius-full text-sm font-[510] whitespace-nowrap transition-colors',
-              show === key ? 'bg-accent text-text-primary' : 'bg-bg-surface text-text-secondary hover:bg-bg-surface-2',
-            )}
-          >
-            {t(label)}
-          </button>
-        ))}
+          />
+        </Field>
+        <Segmented<Filter>
+          label={t('Show')}
+          className="flex-[1_1_min(700px,100%)]"
+          value={filter}
+          onChange={(next) => {
+            setLimit(PAGE);
+            setParams(next === 'all' ? {} : { filter: next }, { replace: true });
+          }}
+          options={[
+            { value: 'all', label: t('All') },
+            { value: 'unpaid', label: t('To collect') },
+            { value: 'paid', label: t('Paid invoices') },
+            { value: 'quotes', label: t('Quotes') },
+            { value: 'deliveries', label: t('Deliveries') },
+            { value: 'credit_notes', label: t('Credit notes') },
+          ]}
+        />
       </div>
 
-      {isError ? (
-        <p className="py-12 text-center text-sm text-error">{t("Couldn't load the documents. Check your connection.")}</p>
-      ) : isLoading ? (
-        <Skeleton className="h-64 rounded-radius-lg" />
-      ) : !documents?.length ? (
-        <p className="py-16 text-center text-sm text-text-tertiary">
-          {show === 'unpaid' ? t('Nobody owes you money.') : t('Nothing here yet.')}
-        </p>
-      ) : (
-        <ul className="bg-bg-panel border border-border-default rounded-radius-lg divide-y divide-border-subtle overflow-hidden">
-          {documents.map((doc) => (
-            <li key={doc.id}>
-              <button
-                type="button"
-                onClick={() => navigate(`/documents/${doc.id}`)}
-                className="w-full flex items-center gap-4 px-4 py-3 text-left hover:bg-bg-hover transition-colors"
-              >
-                <span className="flex-1 min-w-0">
-                  <span className="block text-sm font-[510] text-text-primary truncate">
-                    {doc.customer_name ?? t('Shop sale')}
-                  </span>
-                  <span className="block text-xs text-text-tertiary truncate">
-                    {t(TYPE_NAMES[doc.type])} {documentNumber(doc)} · {format(new Date(doc.created_at), 'MMM d')}
-                  </span>
-                </span>
-                <span className="text-right shrink-0">
-                  <span
-                    className={cn(
-                      'block text-sm font-[510] tabular-nums',
-                      doc.status === 'cancelled' ? 'line-through text-text-tertiary' : 'text-text-primary',
-                    )}
-                  >
-                    {doc.type !== 'delivery_note' && money(doc.total)}
-                  </span>
-                  <DocumentState doc={doc} />
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {documents && documents.length === limit && (
-        <div className="text-center">
-          <Button variant="secondary" size="sm" onClick={() => setLimit(limit + PAGE)}>
-            {t('Show more')}
+      {documents.isError || debts.isError ? (
+        <Message tone="error" className="flex flex-wrap items-center justify-between gap-3">
+          {t("Couldn't load the documents. Check your connection.")}
+          <Button
+            variant="secondary"
+            onClick={() => {
+              documents.refetch();
+              debts.refetch();
+            }}
+          >
+            {t('Try again')}
           </Button>
+        </Message>
+      ) : null}
+      {documents.isLoading && <Skeleton className="h-96" />}
+      {documents.data?.length === 0 && <NoDocuments filter={filter} searching={search !== ''} />}
+      {documents.data && documents.data.length > 0 && (
+        <div aria-busy={documents.isPlaceholderData} className="flex flex-col items-start gap-6">
+          <div className="w-full">
+            <DocumentTable documents={documents.data} />
+          </div>
+          {documents.data.length === limit && (
+            <Button variant="secondary" onClick={() => setLimit(limit + PAGE)}>
+              {t('Show more')}
+            </Button>
+          )}
         </div>
       )}
-    </div>
+    </Page>
   );
 }
 
-function DocumentState({ doc }: { doc: DocumentWithDetails }) {
-  if (doc.status === 'cancelled') return <span className="text-xs text-text-tertiary">{t('Cancelled')}</span>;
-  if (doc.status === 'invoiced') return <span className="text-xs text-success">{t('Invoiced')}</span>;
-  if (doc.owed > 0)
-    return <span className="text-xs text-warning tabular-nums">{t('{amount} to pay', { amount: money(doc.owed) })}</span>;
-  if (doc.type === 'invoice') return <span className="text-xs text-success">{t('Paid')}</span>;
-  return null;
+function DebtFigures({ debts }: { debts: Debts }) {
+  const owed = Number(debts.owed);
+  const late = Number(debts.late);
+  const invoices = (count: number) => t('{count} invoice|{count} invoices', { count });
+  return (
+    <StatRow
+      label={t('Key figures')}
+      stats={[
+        { label: t('To collect'), value: money(owed), detail: invoices(debts.invoices) },
+        { label: t('Not due yet'), value: money(owed - late), detail: invoices(debts.invoices - debts.late_invoices) },
+        { label: t('Overdue'), value: money(late), detail: invoices(debts.late_invoices), tone: late > 0 ? 'error' : undefined },
+      ]}
+    />
+  );
+}
+
+function NoDocuments({ filter, searching }: { filter: Filter; searching: boolean }) {
+  const navigate = useNavigate();
+  if (searching) return <p role="status">{t('No results. Try another number or another name.')}</p>;
+  if (filter === 'unpaid') return <p>{t('Nobody owes you money.')}</p>;
+  if (filter !== 'all') return <p>{t('Nothing here yet.')}</p>;
+  return (
+    <EmptyState
+      icon={FileText}
+      title={t('No documents yet.')}
+      description={t('Your sales, quotes and delivery notes will be listed here.')}
+      action={{ label: t('Sell'), onClick: () => navigate('/till') }}
+    />
+  );
 }

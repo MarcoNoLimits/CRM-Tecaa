@@ -614,8 +614,15 @@ function run(data: DemoData, name: string, args: Args, clock: Clock): unknown {
       const { p_change, p_reason } = args;
       const valid = p_reason === 'correction' || (p_reason === 'restock' && p_change > 0) || (p_reason === 'removal' && p_change < 0);
       if (!p_change || !valid) throw new Error('Invalid stock change');
-      const left = moveStock(data, clock, args.p_product, p_change, p_reason, { note: args.p_note });
+      const serials = (args.p_serials ?? []) as string[];
+      const p_note = [args.p_note?.trim(), serials.join(', ')].filter(Boolean).join(' · ');
+      const left = moveStock(data, clock, args.p_product, p_change, p_reason, { note: p_note });
       if (p_reason === 'removal' && left < 0) throw new Error('There is not that much in stock');
+      if (serials.length > 0) {
+        const gone = data.serials.filter((s) => s.product_id === args.p_product && !s.document_id && serials.includes(s.serial));
+        if (gone.length !== serials.length || gone.length !== -p_change) throw new Error('Give one serial number for each piece');
+        data.serials = data.serials.filter((s) => !gone.includes(s));
+      }
       return null;
     }
     case 'count_stock': {

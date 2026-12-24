@@ -285,6 +285,12 @@ const slug = (text: string) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '');
 
+/** The 13th digit of a barcode, without which a scanner refuses the label. */
+const withCheckDigit = (code: string) => {
+  const sum = [...code].reduce((total, digit, i) => total + Number(digit) * (i % 2 ? 3 : 1), 0);
+  return code + ((10 - (sum % 10)) % 10);
+};
+
 export function createDemoData(now = Date.now()): DemoData {
   const random = createRandom(2026);
   const int = (min: number, max: number) => min + Math.floor(random() * (max - min + 1));
@@ -484,7 +490,7 @@ export function createDemoData(now = Date.now()): DemoData {
         name: t(sample.name),
         category: t(sample.category),
         // 200-299 is the range shops use for their own labels, so no real product has these codes.
-        barcode: `20000000${String(i + 1).padStart(5, '0')}`,
+        barcode: withCheckDigit(`20000000${String(i + 1).padStart(4, '0')}`),
         price: sample.price,
         cost: sample.cost,
         low_stock: sample.serials ? 1 : sample.left === 6 ? 10 : 5,
@@ -551,6 +557,9 @@ export function createDemoData(now = Date.now()): DemoData {
     // Before opening time today, the morning's sales are placed just after midnight.
     const from = closing > opening ? opening : midnight(back);
     const span = Math.max(60_000, (back === 0 ? now : closing) - from);
+    // The day is planned first, then played in the order of the clock, like a real one.
+    const plan: Array<{ when: number; action: () => void }> = [];
+    const at = (when: number, action: () => void) => plan.push({ when, action });
 
     if (back === 30) {
       deliver(from - 2 * HOUR, PRODUCTS.flatMap(({ serials, left }, i) => (serials ? [] : [[i, left === undefined ? int(40, 90) : 50] as [number, number]])));
@@ -566,6 +575,7 @@ export function createDemoData(now = Date.now()): DemoData {
     const sales = back === 0 ? 9 : new Date(opening).getDay() === 0 ? 6 : int(10, 17);
     for (let i = 0; i < sales; i++) {
       const when = from + Math.floor((span * (i + 1)) / (sales + 2));
+      at(when, () => {
       const wanted = new Map<number, number>();
       for (let n = int(1, 4); n > 0; n--) {
         const index = pick(often);
@@ -584,10 +594,12 @@ export function createDemoData(now = Date.now()): DemoData {
         p_method: pick(methods),
         ...(random() < 0.3 ? customer(pick(contacts)) : {}),
       });
+      });
     }
 
     for (const [n, [, days, paidAfter]] of CREDIT.entries()) {
       if (CREDIT[n][0] !== back) continue;
+      at(from + span * 0.4, () => {
       const person = private_[n % private_.length];
       const items = [line(0, int(1, 2)), line(2, 1), ...(n % 2 ? [line(6, 3)] : [])];
       const total = items.reduce((sum, item) => sum + item.quantity * item.unit_price, 0);
@@ -605,6 +617,7 @@ export function createDemoData(now = Date.now()): DemoData {
       } else if (back > days) {
         later.push({ back: Math.max(1, back - days - 1), action: (when) => run(when, 'log_reminder', { p_documents: [id] }) });
       }
+      });
     }
 
     // Bigger orders from leads: a quote, then for the ones that were won an invoice and a delivery.
@@ -615,16 +628,17 @@ export function createDemoData(now = Date.now()): DemoData {
       const [index, quantity] = requests.get(deal.id) as [number, number];
       const order = { p_items: [line(index, quantity)], p_deal: deal.id, p_discount: quantity >= 20 ? 5 : 0, p_discount_unit: 'percent', ...customer(contact) };
       const when = from + span * 0.7;
+      at(when, () => {
       const quote = run(when, 'create_document', {
         ...order,
         p_type: back % 5 === 0 ? 'proforma' : 'quote',
         p_due_date: localDay(new Date(when + 15 * DAY)),
       });
       if (sold) {
-        deliver(when + 5 * 60_000, [[index, quantity]]);
+        deliver(when + 20_000, [[index, quantity]]);
         const total = data.documents[data.documents.length - 1].total;
         const credit = back % 10 === 4;
-        const invoice = run(when + 10 * 60_000, 'create_document', {
+        const invoice = run(when + 40_000, 'create_document', {
           ...order,
           p_type: 'invoice',
           p_source: quote,
@@ -633,7 +647,7 @@ export function createDemoData(now = Date.now()): DemoData {
           p_method: 'transfer',
         });
         if (back % 6 === 0) {
-          run(when + 20 * 60_000, 'create_document', {
+          run(when + 60_000, 'create_document', {
             ...order,
             p_type: back % 12 === 0 ? 'transport_note' : 'delivery_note',
             p_source: invoice,
@@ -642,49 +656,59 @@ export function createDemoData(now = Date.now()): DemoData {
           });
         }
       }
+      });
     }
 
     // Delivered three times to the same restaurant, to charge on one invoice.
     if ([6, 4, 2].includes(back)) {
-      run(from + span * 0.5, 'create_document', {
+      at(from + span * 0.5, () => run(from + span * 0.5, 'create_document', {
         p_type: 'delivery_note',
         p_items: [line(0, 2), line(2, 3)],
         p_deliver_to: 'Badalabougou, Bamako',
         ...customer(contacts[0]),
-      });
+      }));
     }
     if ([7, 3, 1].includes(back)) {
-      run(from + span * 0.6, 'create_document', { p_type: 'order', p_items: [line(13, 10), line(0, 4)], p_deliver_to: 'Kalaban Coura, Bamako', ...customer(contacts[back]) });
+      at(from + span * 0.6, () => run(from + span * 0.6, 'create_document', { p_type: 'order', p_items: [line(13, 10), line(0, 4)], p_deliver_to: 'Kalaban Coura, Bamako', ...customer(contacts[back]) }));
     }
     if (back === 12 || back === 4) {
       const index = back === 12 ? 34 : 35;
-      run(from + span * 0.3, 'create_document', {
+      at(from + span * 0.3, () => run(from + span * 0.3, 'create_document', {
         p_type: 'invoice',
         p_items: [line(index, 1, { serials: [serial(index, 1)] })],
         p_paid: product(index).price,
         p_method: 'orange_money',
         ...customer(contacts[back + 10]),
-      });
+      }));
     }
     if (back === 9 || back === 1) {
-      const last = data.documents.filter((doc) => doc.type === 'invoice' && doc.status === 'issued' && doc.owed === 0 && !doc.source_id).pop();
-      run(from + span * 0.85, 'cancel_invoice', { p_document: last?.id, p_reason: t('The customer changed their mind') });
+      const when = from + span * 0.85;
+      at(when, () => {
+      const last = data.documents
+        .filter((doc) => doc.type === 'invoice' && doc.status === 'issued' && doc.owed === 0 && !doc.source_id)
+        .pop();
+      run(when, 'cancel_invoice', { p_document: last?.id, p_reason: t('The customer changed their mind') });
+      });
     }
-    if (back === 11) run(from + span * 0.2, 'adjust_stock', { p_product: product(9).id, p_change: -2, p_reason: 'removal', p_note: t('Bags torn') });
-    if (back === 8) run(from + span * 0.2, 'count_stock', { p_product: product(0).id, p_counted: product(0).stock - 1, p_note: t('Monthly count') });
+    if (back === 11) at(from + span * 0.2, () => run(from + span * 0.2, 'adjust_stock', { p_product: product(9).id, p_change: -2, p_reason: 'removal', p_note: t('Bags torn') }));
+    if (back === 8) at(from + span * 0.2, () => run(from + span * 0.2, 'count_stock', { p_product: product(0).id, p_counted: product(0).stock - 1, p_note: t('Monthly count') }));
 
     if (back === 1) {
       // Whatever is above the planned quantity leaves in one last sale; anything below arrives.
+      at(from + span * 0.95, () => {
       const extra: ReturnType<typeof line>[] = [];
       PRODUCTS.forEach(({ left }, i) => {
         if (left === undefined) return;
         if (product(i).stock > left) extra.push(line(i, product(i).stock - left));
-        else if (product(i).stock < left) run(from + span * 0.88, 'adjust_stock', { p_product: product(i).id, p_change: left - product(i).stock, p_reason: 'restock' });
+        else if (product(i).stock < left) run(from + span * 0.95, 'adjust_stock', { p_product: product(i).id, p_change: left - product(i).stock, p_reason: 'restock' });
       });
       if (extra.length > 0) {
-        run(from + span * 0.9, 'create_document', { p_type: 'invoice', p_items: extra, p_paid: extra.reduce((sum, item) => sum + item.quantity * item.unit_price, 0), p_method: 'orange_money' });
+        run(from + span * 0.96, 'create_document', { p_type: 'invoice', p_items: extra, p_paid: extra.reduce((sum, item) => sum + item.quantity * item.unit_price, 0), p_method: 'orange_money' });
       }
+      });
     }
+
+    for (const { action } of plan.sort((a, b) => a.when - b.when)) action();
 
     if (back > 0) {
       const p_day = localDay(new Date(opening));

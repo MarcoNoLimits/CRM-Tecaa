@@ -11,7 +11,8 @@ What should make it better than Vendus: **much simpler to use**, and **receipts 
 - The CRM only ever touches the `crm` schema. The Supabase project is shared with other apps.
 - French and English for every text. Prices include tax. Default currency is FCFA (XOF).
 - An issued document is never edited or deleted. A credit note cancels an invoice.
-- Documents, payments and stock change only through the database functions in `0005_shop.sql`.
+- Documents, payments and stock change only through the database functions in `0005_shop.sql` and `0006_design_crm.sql`.
+- The look and the wording are in `design/crm/`. French is the default language.
 
 ## Done
 - Documents: quote, proforma, invoice, delivery note, credit note, each with its own yearly numbering.
@@ -21,18 +22,25 @@ What should make it better than Vendus: **much simpler to use**, and **receipts 
 - Products with stock, low-stock warning and stock history. Scanning with the phone camera or a USB scanner;
   the name is looked up in Open Food Facts when the product is known there.
 - Till for quick sales, dashboard with today's sales, French and English, phone layout.
+- The design in `design/crm/` on every screen, on computer and phone.
+- Discounts in % or money on a line and on the total, a price changed for one document only.
+- Payment delay, credit limit and usual discount for each customer.
+- Orders, transport notes, one invoice for several delivery notes, serial numbers for phones and computers.
+- Import of products from Excel, CSV or a copied table, checked before saving and undone in one tap.
+- Restock with suppliers, reports, closing the day, export to Excel.
 - Demo at `/demo` with a full sample shop, running entirely in the browser.
 
 ## Next, in this order
-1. **Make the real app work.** `0005_shop.sql` passed its local tests but is not applied to Supabase yet, so only the demo works.
+1. **Make the real app work.** `0005_shop.sql` and `0006_design_crm.sql` passed their local tests but are not applied to Supabase yet, so only the demo works.
    - Restart the Supabase project if its API still answers 503 (this affects the other apps: ask the owner first).
    - In the API settings, expose `crm` and remove the old `fitter` entry.
-   - Apply `0005_shop.sql`, then run the security advisors.
+   - Apply `0005_shop.sql`, then `0006_design_crm.sql`, then run the security advisors. Do this before publishing the new screens: they need both.
    - Allow `https://crm.tecaa.xyz` as a Google sign-in redirect.
    - Sign in for real, then create a product, a quote, an invoice and a payment.
-2. **Drafts**: save a document without issuing it, then finish or delete it.
-3. **Logo** on the PDF, set in Settings.
-4. **Import products from Excel or CSV**, with a preview before saving.
+2. **Selling without internet**, as an app installed on the phone (PWA). The door is open: every sale goes through
+   `create_document`, with an id made in the browser, so sending the same sale twice records it once.
+3. **Drafts**: save a document without issuing it, then finish or delete it.
+4. **Logo** on the PDF, set in Settings.
 5. **New shops**: a way to add a shop and invite its staff. Today each shop is added by hand in the database.
 6. **Credit note for part of an invoice.** Today it cancels the whole invoice.
 7. **Try it with one real shop** and fix what slows them down before adding anything else.

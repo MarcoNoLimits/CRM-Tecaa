@@ -8,10 +8,11 @@
 
 | Module | What it does |
 |---|---|
-| **Dashboard** | Today's sales and profit, unpaid invoices, low stock, latest leads |
-| **Till** | Quick sales by tapping or scanning products |
-| **Documents** | Quotes, proformas, invoices, delivery notes and credit notes, as PDF, on a receipt printer or on WhatsApp |
-| **Products** | Prices and stock. Scan a barcode with the phone camera to add a product |
+| **Today** | Today's sales, who owes you, what to reorder, best sellers |
+| **Sell** | Quick sales by tapping or scanning products |
+| **Documents** | Quotes, proformas, orders, invoices, delivery and transport notes, credit notes, as PDF, on a receipt printer or on WhatsApp |
+| **Products** | Prices and stock. Scan a barcode to add a product, or import a list from Excel |
+| **Restock, Reports** | Deliveries and suppliers, sales by period, closing the day |
 | **Customers, Companies** | Everyone you sell to, with their documents and what they owe |
 | **Leads** | Drag-and-drop board of possible sales, each one tap from a quote |
 | **Tasks, Activities** | To-dos, calls, meetings and notes |
@@ -19,7 +20,7 @@
 
 What comes next is in [`docs/PLAN.md`](docs/PLAN.md).
 
-A command palette and side drawers (rather than modal dialogs) keep you in context, and every change is applied optimistically and rolled back if the server rejects it.
+A command palette and side drawers (rather than modal dialogs) keep you in context, and changes to customers, leads and tasks show at once and are rolled back if the server rejects them. Sales and stock wait for the database.
 
 ## Architecture
 

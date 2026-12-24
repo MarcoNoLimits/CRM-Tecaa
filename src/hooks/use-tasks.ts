@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import type { TaskWithAssignee, TaskInsert, TaskUpdate } from '../types/schema';
+import { patchCached } from './optimistic';
 
 interface TaskFilters {
   status?: string;
@@ -15,7 +16,7 @@ export function useTasks(filters?: TaskFilters) {
     queryFn: async () => {
       let query = supabase
         .from('tasks')
-        .select('*, profiles!assignee_id(id, full_name)')
+        .select('*, profiles!assignee_id(id, full_name), contacts(id, first_name, last_name), companies(id, name)')
         .order('created_at', { ascending: false });
       if (filters?.status) query = query.eq('status', filters.status);
       if (filters?.assignee_id) query = query.eq('assignee_id', filters.assignee_id);
@@ -34,7 +35,7 @@ export function useTask(id: string) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('tasks')
-        .select('*, profiles!assignee_id(id, full_name)')
+        .select('*, profiles!assignee_id(id, full_name), contacts(id, first_name, last_name), companies(id, name)')
         .eq('id', id)
         .single();
       if (error) throw error;
@@ -45,84 +46,26 @@ export function useTask(id: string) {
 }
 
 export function useCreateTask() {
-  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (payload: TaskInsert) => {
-      const { data, error } = await supabase
-        .from('tasks')
-        .insert(payload)
-        .select('*, profiles!assignee_id(id, full_name)')
-        .single();
+      const { error } = await supabase.from('tasks').insert(payload);
       if (error) throw error;
-      return data as unknown as TaskWithAssignee;
     },
-    onMutate: async (newData) => {
-      await queryClient.cancelQueries({ queryKey: ['tasks'] });
-      const previousList = queryClient.getQueryData<TaskWithAssignee[]>(['tasks', undefined]);
-      queryClient.setQueryData<TaskWithAssignee[]>(['tasks', undefined], (old) => [
-        ...(old ?? []),
-        {
-          id: `temp-${Date.now()}`,
-          title: newData.title,
-          description: newData.description ?? null,
-          status: (newData.status ?? 'todo') as TaskWithAssignee['status'],
-          priority: (newData.priority ?? 'medium') as TaskWithAssignee['priority'],
-          assignee_id: newData.assignee_id ?? null,
-          contact_id: newData.contact_id ?? null,
-          company_id: newData.company_id ?? null,
-          deal_id: newData.deal_id ?? null,
-          created_by: newData.created_by ?? null,
-          due_date: newData.due_date ?? null,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-          profiles: null,
-        },
-      ]);
-      return { previousList };
-    },
-    onError: (_err, _data, context) => {
-      if (context?.previousList)
-        queryClient.setQueryData(['tasks', undefined], context.previousList);
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['tasks'] }),
   });
 }
 
 export function useUpdateTask() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, ...payload }: TaskUpdate & { id: string }) => {
-      const { data, error } = await supabase
+    mutationFn: async ({ id, ...changes }: TaskUpdate & { id: string }) => {
+      const { error } = await supabase
         .from('tasks')
-        .update(payload)
-        .eq('id', id)
-        .select('*, profiles!assignee_id(id, full_name)')
-        .single();
+        .update({ ...changes, updated_at: new Date().toISOString() })
+        .eq('id', id);
       if (error) throw error;
-      return data as unknown as TaskWithAssignee;
     },
-    onMutate: async ({ id, ...updates }) => {
-      await queryClient.cancelQueries({ queryKey: ['tasks'] });
-      const previousList = queryClient.getQueryData<TaskWithAssignee[]>(['tasks', undefined]);
-      const previousItem = queryClient.getQueryData<TaskWithAssignee>(['tasks', 'detail', id]);
-      queryClient.setQueryData<TaskWithAssignee[]>(['tasks', undefined], (old) =>
-        (old ?? []).map((t) => (t.id === id ? { ...t, ...updates } : t)),
-      );
-      queryClient.setQueryData<TaskWithAssignee>(['tasks', 'detail', id], (old) =>
-        old ? { ...old, ...updates } : old,
-      );
-      return { previousList, previousItem };
-    },
-    onError: (_err, { id }, context) => {
-      if (context?.previousList)
-        queryClient.setQueryData(['tasks', undefined], context.previousList);
-      if (context?.previousItem)
-        queryClient.setQueryData(['tasks', 'detail', id], context.previousItem);
-    },
-    onSettled: (_data, _err, { id }) => {
-      queryClient.invalidateQueries({ queryKey: ['tasks'] });
-      queryClient.invalidateQueries({ queryKey: ['tasks', 'detail', id] });
-    },
+    onMutate: ({ id, ...changes }) => patchCached(queryClient, 'tasks', id, { ...changes, updated_at: new Date().toISOString() }),
+    onError: (_error, _changes, undo) => undo?.(),
   });
 }
 
@@ -133,54 +76,7 @@ export function useDeleteTask() {
       const { error } = await supabase.from('tasks').delete().eq('id', id);
       if (error) throw error;
     },
-    onMutate: async (id) => {
-      await queryClient.cancelQueries({ queryKey: ['tasks'] });
-      const previousList = queryClient.getQueryData<TaskWithAssignee[]>(['tasks', undefined]);
-      queryClient.setQueryData<TaskWithAssignee[]>(['tasks', undefined], (old) =>
-        (old ?? []).filter((t) => t.id !== id),
-      );
-      return { previousList };
-    },
-    onError: (_err, _id, context) => {
-      if (context?.previousList)
-        queryClient.setQueryData(['tasks', undefined], context.previousList);
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['tasks'] }),
-  });
-}
-
-export function useToggleTask() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (id: string) => {
-      const current = queryClient.getQueryData<TaskWithAssignee[]>(['tasks', undefined]);
-      const task = current?.find((t) => t.id === id);
-      const newStatus = task?.status === 'done' ? 'todo' : 'done';
-      const { data, error } = await supabase
-        .from('tasks')
-        .update({ status: newStatus, updated_at: new Date().toISOString() })
-        .eq('id', id)
-        .select('*, profiles!assignee_id(id, full_name)')
-        .single();
-      if (error) throw error;
-      return data as unknown as TaskWithAssignee;
-    },
-    onMutate: async (id) => {
-      await queryClient.cancelQueries({ queryKey: ['tasks'] });
-      const previousList = queryClient.getQueryData<TaskWithAssignee[]>(['tasks', undefined]);
-      queryClient.setQueryData<TaskWithAssignee[]>(['tasks', undefined], (old) =>
-        (old ?? []).map((t) =>
-          t.id === id
-            ? { ...t, status: (t.status === 'done' ? 'todo' : 'done') as TaskWithAssignee['status'] }
-            : t,
-        ),
-      );
-      return { previousList };
-    },
-    onError: (_err, _id, context) => {
-      if (context?.previousList)
-        queryClient.setQueryData(['tasks', undefined], context.previousList);
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['tasks'] }),
+    onMutate: (id) => patchCached(queryClient, 'tasks', id, null),
+    onError: (_error, _id, undo) => undo?.(),
   });
 }

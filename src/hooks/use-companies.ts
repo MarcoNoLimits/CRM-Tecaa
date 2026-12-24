@@ -1,22 +1,23 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
+import { companyMatches } from '../lib/customers';
+import { fetchAll } from './fetch-all';
 import type { Company, CompanyInsert, CompanyUpdate } from '../types/schema';
 
+/** Every company by name, or those matching a name, website or phone number. */
 export function useCompanies(search?: string) {
   return useQuery({
-    queryKey: ['companies', search],
-    queryFn: async () => {
-      let query = supabase
-        .from('companies')
-        .select('*')
-        .order('name', { ascending: true });
-      if (search) {
-        query = query.ilike('name', `%${search}%`);
-      }
-      const { data, error } = await query;
-      if (error) throw error;
-      return data as unknown as Company[];
-    },
+    queryKey: ['companies', undefined],
+    queryFn: () =>
+      fetchAll<Company>((from, to) =>
+        supabase
+          .from('companies')
+          .select('*')
+          .order('name', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to),
+      ),
+    select: search ? (companies) => companies.filter((company) => companyMatches(company, search)) : undefined,
   });
 }
 
@@ -117,7 +118,8 @@ export function useUpdateCompany() {
   });
 }
 
-export function useDeleteCompany() {
+/** `onDeleted` runs at once, before other queries refresh, so the page can leave a company that no longer exists. */
+export function useDeleteCompany(onDeleted?: () => void) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
@@ -132,6 +134,7 @@ export function useDeleteCompany() {
       );
       return { previousList };
     },
+    onSuccess: onDeleted,
     onError: (_err, _id, context) => {
       if (context?.previousList)
         queryClient.setQueryData(['companies', undefined], context.previousList);
