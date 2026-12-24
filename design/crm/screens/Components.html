@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Composants</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;family=Sora:wght@400;600&amp;family=Tomorrow:ital,wght@0,600;0,700;1,800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#00791b}a:hover{color:#000}
+button,input,select{font-family:Sora,system-ui,sans-serif;font-size:16px;line-height:24px;border-radius:0;box-sizing:border-box}
+button{cursor:pointer}
+:focus-visible{outline:2px solid #00791b;outline-offset:2px}
+.b1,.b2,.b3{box-sizing:border-box;min-height:44px;padding:9px 20px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;white-space:nowrap}
+.b1{background:#00791b;color:#fff;border:1px solid #00791b}.b1:hover{background:#005f15;color:#fff}
+.b2{background:#fff;color:#000;border:1px solid #767676}.b2:hover{background:#ebebeb;color:#000}
+.b3{background:none;color:#00791b;border:1px solid transparent}.b3:hover{background:#e6f4e8;color:#00791b}
+.h{margin:0;font:600 24px/32px Tomorrow,Sora,sans-serif}
+.s{font-size:14px;line-height:20px;color:#555}
+.m{font:400 13px/20px "JetBrains Mono",monospace;white-space:nowrap}
+.tag{display:inline-block;padding:2px 8px;border-radius:2px;font-size:14px;line-height:20px;white-space:nowrap}
+.g{background:#e6f4e8;color:#00791b}.p{background:#f3ebfd;color:#6c33b0}.a{background:#fff1d6;color:#7a4a00}.r{background:#fdecea;color:#a81c12}
+.f{width:100%;min-height:44px;padding:9px 12px;border:1px solid #767676;background:#fff;color:#000}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;width:100%}
+.t th,.t td{text-align:left;padding:12px 16px;font-size:14px;line-height:20px;font-weight:400;border-bottom:1px solid #d7d7d7}
+.t thead th{background:#f8f8f8;color:#555}
+.t tbody th{font-weight:600}
+.t tbody tr:last-child th,.t tbody tr:last-child td{border-bottom:0}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="text/plain" id="template">
+<div style="box-sizing: border-box; font-family: Sora, system-ui, sans-serif; font-size: 16px; line-height: 24px; color: #000000; background: #ffffff"><div style="box-sizing: border-box; max-width: 1280px; margin: 0 auto; padding: 48px 40px 64px; display: flex; flex-direction: column; gap: 40px">
+<h1 style="margin: 0; font: 700 40px/48px Tomorrow, Sora, sans-serif">Composants</h1>
+<section style="display: flex; flex-direction: column; gap: 20px; padding-top: 24px; border-top: 1px solid #d7d7d7">
+<div style="display: flex; flex-direction: column; gap: 4px"><h2 class="h">Boutons</h2><p class="s" style="margin: 0; max-width: 560px">Un seul bouton vert par écran&nbsp;: ce que le commerçant est venu faire.</p></div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center"><button class="b1">Encaisser</button><button class="b1"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M7 8v8M10 8v8M13.500 8v8M17 8v8"/></svg>Scanner pour ajouter</button><button class="b2">Ajouter à la main</button><button class="b3">Voir toutes les ventes</button><button class="b2" style="color: #a81c12; border-color: #a81c12">Annuler la facture</button><button class="b2" disabled style="background: #ebebeb; color: #555555; border-color: #ebebeb; cursor: default">Indisponible</button></div>
+</section><section style="display: flex; flex-direction: column; gap: 20px; padding-top: 24px; border-top: 1px solid #d7d7d7">
+<div style="display: flex; flex-direction: column; gap: 4px"><h2 class="h">Champs</h2><p class="s" style="margin: 0; max-width: 560px">Le nom reste au-dessus du champ. Une erreur dit comment la corriger.</p></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 24px; align-items: start">
+<div style="display: flex; flex-direction: column; gap: 8px"><label for="c1" style="font-weight: 600">Nom du produit</label><input id="c1" class="f" value="Riz 25&nbsp;kg"></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><label for="c2" style="font-weight: 600">Prix de vente, FCFA</label><input id="c2" class="f" value="14 5OO" aria-describedby="e2" style="border-color: #a81c12"><span id="e2" style="font-size: 14px; line-height: 20px; color: #a81c12">Mettez seulement des chiffres, par exemple 14&nbsp;500</span></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><label for="c3" style="font-weight: 600">Type</label><select id="c3" class="f"><option>Alimentation</option><option>Maison</option></select></div>
+</div>
+</section><section style="display: flex; flex-direction: column; gap: 20px; padding-top: 24px; border-top: 1px solid #d7d7d7">
+<div style="display: flex; flex-direction: column; gap: 4px"><h2 class="h">Étiquettes de statut</h2><p class="s" style="margin: 0; max-width: 560px">Une étiquette porte toujours un mot. La couleur ne fait que le répéter.</p></div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center"><span class="tag g">Payé</span><span class="tag g">En stock</span><span class="tag p">Nouveau prospect</span><span class="tag p">Devis envoyé</span><span class="tag a">Stock bas</span><span class="tag a">À crédit</span><span class="tag r">Épuisé</span><span class="tag r">En retard</span></div>
+</section><section style="display: flex; flex-direction: column; gap: 20px; padding-top: 24px; border-top: 1px solid #d7d7d7">
+<div style="display: flex; flex-direction: column; gap: 4px"><h2 class="h">Quantité et paiement</h2><p class="s" style="margin: 0; max-width: 560px">Essayez-les. Les deux sont à la taille du pouce.</p></div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; gap: 32px">
+<div style="display: flex; align-items: center; border: 1px solid #767676"><button aria-label="Un de moins" onClick="{{ less }}" style="width: 44px; height: 44px; padding: 0; border: 0; background: none; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><path d="M5 12h14"/></svg></button><span class="m" style="width: 36px; text-align: center">{{ q }}</span><button aria-label="Un de plus" onClick="{{ more }}" style="width: 44px; height: 44px; padding: 0; border: 0; background: none; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><path d="M12 5v14M5 12h14"/></svg></button></div>
+<div role="group" aria-label="Paiement" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); flex: 0 1 420px">
+<sc-for list="{{ pays }}" as="y" hint-placeholder-count="3"><button onClick="{{ y.pick }}" aria-pressed="{{ y.on }}" style="min-height: 48px; padding: 4px; font-size: 14px; line-height: 20px; border: 1px solid {{ y.edge }}; background: {{ y.bg }}; color: {{ y.ink }}; font-weight: {{ y.w }}">{{ y.n }}</button></sc-for></div></div>
+</section><section style="display: flex; flex-direction: column; gap: 20px; padding-top: 24px; border-top: 1px solid #d7d7d7">
+<div style="display: flex; flex-direction: column; gap: 4px"><h2 class="h">Cartes</h2><p class="s" style="margin: 0; max-width: 560px">Un produit montre son prix. Une personne montre ses initiales en violet. Un prospect montre ce qu’il reste à faire.</p></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 24px; align-items: start">
+<button style="min-height: 128px; padding: 16px; text-align: left; border: 1px solid #00791b; background: #e6f4e8; color: #000000; display: flex; flex-direction: column; justify-content: space-between; gap: 12px"><span style="font-weight: 600">Huile 5&nbsp;L</span><span style="display: flex; justify-content: space-between; width: 100%; gap: 8px"><span class="m">6&nbsp;500</span><span style="font-size: 14px; line-height: 20px">2 dans la vente</span></span></button>
+<div style="border: 1px solid #d7d7d7; padding: 16px; display: flex; flex-direction: column; gap: 16px"><div style="display: flex; align-items: center; gap: 12px"><span aria-hidden="true" style="flex: none; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; background: #f3ebfd; color: #6c33b0; font-size: 14px; font-weight: 600">AK</span><div><div style="font-weight: 600">Aminata Keïta</div><div style="font-size: 14px; line-height: 20px; color: #a81c12">8 jours de retard, 42&nbsp;000&nbsp;FCFA</div></div></div><button class="b2"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><path d="M4 4h16v12H10l-5 4v-4H4z"/></svg>Relancer sur WhatsApp</button></div>
+<div style="border: 1px solid #d7d7d7; padding: 16px; display: flex; flex-direction: column; gap: 12px"><div><div style="font-weight: 600">Restaurant Badala</div><div class="s">Huile, 20 bidons</div></div><span class="m">130&nbsp;000&nbsp;FCFA</span><button class="b2">Envoyer un devis<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
+</div>
+</section><section style="display: flex; flex-direction: column; gap: 20px; padding-top: 24px; border-top: 1px solid #d7d7d7">
+<div style="display: flex; flex-direction: column; gap: 4px"><h2 class="h">Messages</h2><p class="s" style="margin: 0; max-width: 560px">Dites ce qui s’est passé, puis quoi faire.</p></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 24px; align-items: start">
+<div style="background: #e6f4e8; color: #00791b; padding: 16px; display: flex; gap: 12px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><path d="m5 12 5 5 9-10"/></svg><span>Reçu envoyé à Awa Traoré</span></div>
+<div style="background: #fdecea; color: #a81c12; padding: 16px">Pas de connexion. La vente est enregistrée sur ce téléphone et sera envoyée plus tard.</div>
+<div style="border: 1px solid #d7d7d7; padding: 16px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start"><span>Aucun produit pour l’instant. Scannez le premier pour commencer.</span><button class="b1"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M7 8v8M10 8v8M13.500 8v8M17 8v8"/></svg>Scanner pour ajouter</button></div>
+</div>
+</section><section style="display: flex; flex-direction: column; gap: 20px; padding-top: 24px; border-top: 1px solid #d7d7d7">
+<div style="display: flex; flex-direction: column; gap: 4px"><h2 class="h">Icônes</h2><p class="s" style="margin: 0; max-width: 560px">Traits fins de 1,5&nbsp;px, bouts carrés, toujours à côté d’un mot dans le menu.</p></div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; gap: 28px"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><path d="M2 6h12v11H2zM14 10h4l4 4v3h-8z"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><path d="M4 3v18h17M9 17v-5M14 17V7M19 17v-8"/></svg><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><path d="M3 4h3l2 11h11l2-8H7"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9"/></svg><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><path d="M5 3h10l4 4v14H5zM8 11h8M8 15h8"/></svg><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><circle cx="9" cy="8" r="4"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 4.5a4 4 0 0 1 0 7M18 14.5c2.500.8 4 2.500 4 5.500"/></svg><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><path d="M3 4h5v16H3zM10 4h5v11h-5zM17 4h4v7h-4z"/></svg><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M7 8v8M10 8v8M13.500 8v8M17 8v8"/></svg><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><path d="M4 4h16v12H10l-5 4v-4H4z"/></svg><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><path d="M12 5v14M5 12h14"/></svg><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><path d="M5 12h14"/></svg><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><path d="m5 12 5 5 9-10"/></svg><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><path d="M5 12h14M13 6l6 6-6 6"/></svg><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><circle cx="11" cy="11" r="6"/><path d="m16 16 5 5"/></svg></div>
+</section>
+</div></div>
+</script>
+<script type="text/plain" id="logic">
+class Component extends DCLogic {
+state = { q: 2, pay: 'Espèces' };
+renderVals() {
+return { q: this.state.q, less: () => this.setState({ q: Math.max(1, this.state.q - 1) }), more: () => this.setState({ q: this.state.q + 1 }),
+pays: ['Espèces', 'Orange Money', 'À crédit'].map((n) => { const on = this.state.pay === n; return { n, on, edge: on ? '#00791b' : '#767676', bg: on ? '#e6f4e8' : '#ffffff', ink: on ? '#00791b' : '#000000', w: on ? 600 : 400, pick: () => this.setState({ pay: n }) }; }) };
+}
+}
+</script>
+<script src="_sidebar.js"></script>
+<script src="_runtime.js"></script>
+<script>start()</script>
+</body>
+</html>

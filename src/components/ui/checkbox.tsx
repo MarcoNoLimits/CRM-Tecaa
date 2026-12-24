@@ -1,5 +1,5 @@
 import * as RadixCheckbox from '@radix-ui/react-checkbox';
-import { Check } from 'lucide-react';
+import { Check, Minus } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
 interface CheckboxProps {
@@ -27,18 +27,21 @@ export function Checkbox({
       disabled={disabled}
       aria-label={ariaLabel}
       className={cn(
-        'flex h-4 w-4 shrink-0 items-center justify-center rounded-radius-sm',
-        'border border-border-default transition-colors',
-        'hover:border-border-hover',
-        'focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-1 focus:ring-offset-bg-primary',
+        // The box is 24px; the invisible edge around it makes 44px to tap.
+        'relative flex size-6 shrink-0 items-center justify-center border border-border-strong bg-bg-surface transition-colors',
+        "after:absolute after:-inset-2.5 after:content-['']",
         'data-[state=checked]:bg-accent data-[state=checked]:border-accent',
-        'data-[state=indeterminate]:bg-accent/50 data-[state=indeterminate]:border-accent/50',
+        'data-[state=indeterminate]:bg-accent data-[state=indeterminate]:border-accent',
         'disabled:pointer-events-none disabled:opacity-50',
         className,
       )}
     >
       <RadixCheckbox.Indicator>
-        <Check size={10} className="text-bg-primary stroke-[3]" />
+        {checked === 'indeterminate' ? (
+          <Minus size={18} strokeWidth={2} className="text-on-accent" aria-hidden />
+        ) : (
+          <Check size={18} strokeWidth={2} className="text-on-accent" aria-hidden />
+        )}
       </RadixCheckbox.Indicator>
     </RadixCheckbox.Root>
   );

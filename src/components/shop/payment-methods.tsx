@@ -1,27 +1,17 @@
-import { t } from '../../lib/i18n';
 import { METHOD_NAMES } from '../../lib/documents';
-import { cn } from '../../lib/utils';
+import { t } from '../../lib/i18n';
 import { PAYMENT_METHODS, type PaymentMethod } from '../../types/schema';
+import { Segmented } from '../ui/segmented';
 
-export function PaymentMethods({ value, onChange }: { value: PaymentMethod; onChange: (method: PaymentMethod) => void }) {
-  return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2" role="group" aria-label={t('Payment method')}>
-      {PAYMENT_METHODS.map((method) => (
-        <button
-          key={method}
-          type="button"
-          aria-pressed={value === method}
-          onClick={() => onChange(method)}
-          className={cn(
-            'px-2 py-3 text-sm font-[510] rounded-radius-md border transition-colors',
-            value === method
-              ? 'bg-accent border-accent text-text-primary'
-              : 'bg-bg-surface border-border-default text-text-secondary hover:bg-bg-surface-2',
-          )}
-        >
-          {t(METHOD_NAMES[method])}
-        </button>
-      ))}
-    </div>
-  );
+interface PaymentMethodsProps<T extends PaymentMethod | 'credit'> {
+  value: T;
+  onChange: (method: T) => void;
+  /** Adds "On credit" to the six ways to pay. */
+  credit?: T extends 'credit' ? boolean : never;
+}
+
+export function PaymentMethods<T extends PaymentMethod | 'credit'>({ value, onChange, credit }: PaymentMethodsProps<T>) {
+  const options = PAYMENT_METHODS.map((method) => ({ value: method as T, label: t(METHOD_NAMES[method]) }));
+  if (credit) options.push({ value: 'credit' as T, label: t('On credit') });
+  return <Segmented label={t('Payment method')} options={options} value={value} onChange={onChange} columns={3} />;
 }

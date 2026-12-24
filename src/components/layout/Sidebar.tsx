@@ -1,100 +1,108 @@
-import { useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
 import {
   Activity,
+  BarChart3,
+  Box,
   Building2,
-  CheckSquare,
   FileText,
-  LayoutDashboard,
+  Home,
+  Kanban,
+  ListChecks,
+  type LucideIcon,
   Menu,
-  Package,
   Settings,
-  Store,
-  TrendingUp,
+  ShoppingCart,
+  Truck,
   Users,
   X,
-  type LucideIcon,
 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
 import { t } from '../../lib/i18n';
 import { cn } from '../../lib/utils';
 
 type Item = { icon: LucideIcon; label: string; path: string };
 
-const HOME: Item = { icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard' };
-const TILL: Item = { icon: Store, label: 'Till', path: '/till' };
-const DOCUMENTS: Item = { icon: FileText, label: 'Documents', path: '/documents' };
-const PRODUCTS: Item = { icon: Package, label: 'Products', path: '/products' };
-
-const GROUPS: Array<{ title?: string; items: Item[] }> = [
-  { items: [HOME] },
-  { title: 'Sell', items: [TILL, DOCUMENTS, PRODUCTS] },
-  {
-    title: 'Customers',
-    items: [
-      { icon: Users, label: 'Customers', path: '/contacts' },
-      { icon: Building2, label: 'Companies', path: '/companies' },
-      { icon: TrendingUp, label: 'Leads', path: '/pipeline' },
-    ],
-  },
-  {
-    title: 'Follow up',
-    items: [
-      { icon: CheckSquare, label: 'Tasks', path: '/tasks' },
-      { icon: Activity, label: 'Activities', path: '/activities' },
-    ],
-  },
+const EVERYDAY: Item[] = [
+  { icon: Home, label: 'Today', path: '/dashboard' },
+  { icon: ShoppingCart, label: 'Sell', path: '/till' },
+  { icon: Box, label: 'Products', path: '/products' },
+  { icon: FileText, label: 'Invoices', path: '/documents' },
+];
+const MAIN: Item[] = [
+  ...EVERYDAY,
+  { icon: Users, label: 'Customers', path: '/contacts' },
+  { icon: Kanban, label: 'Leads', path: '/pipeline' },
+  { icon: Truck, label: 'Restock', path: '/restock' },
+  { icon: BarChart3, label: 'Reports', path: '/reports' },
+];
+const MORE: Item[] = [
+  { icon: Building2, label: 'Companies', path: '/companies' },
+  { icon: ListChecks, label: 'Tasks', path: '/tasks' },
+  { icon: Activity, label: 'Activities', path: '/activities' },
+  { icon: Settings, label: 'Settings', path: '/settings' },
 ];
 
 export function Sidebar() {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
-  const inTabs = [HOME, TILL, DOCUMENTS, PRODUCTS].some((item) => pathname.startsWith(item.path));
+  const inTabs = EVERYDAY.some((item) => pathname.startsWith(item.path));
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: going to another page closes the menu
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [open]);
 
   return (
     <>
       <aside
+        id="menu"
         className={cn(
-          'fixed inset-y-0 left-0 z-40 w-60 flex flex-col bg-bg-panel border-r border-border-default transition-transform duration-200',
-          'lg:static lg:translate-x-0',
-          open ? 'translate-x-0' : '-translate-x-full invisible lg:visible',
+          'z-40 w-[232px] shrink-0 flex-col gap-8 overflow-y-auto border-r bg-bg-panel px-4 pb-6 pt-6',
+          'lg:flex',
+          open ? 'fixed inset-y-0 left-0 top-1 flex pb-24' : 'hidden',
         )}
       >
-        <div className="px-6 h-16 flex items-center shrink-0 border-b border-border-default">
-          <p className="text-lg font-[590] text-text-primary">CRM Tecaa</p>
-        </div>
-        <nav className="flex-1 p-3 space-y-5 overflow-y-auto">
-          {GROUPS.map(({ title, items }) => (
-            <div key={title ?? 'home'} className="space-y-1">
-              {title && <p className="px-3 pb-1 text-xs text-text-tertiary">{t(title)}</p>}
-              {items.map((item) => (
-                <SideLink key={item.path} item={item} onClick={() => setOpen(false)} />
-              ))}
-            </div>
+        <NavLink to="/dashboard" className="self-start px-3">
+          <img src="/tecaa.svg" alt="TECAA CRM" className="h-auto w-[148px]" />
+        </NavLink>
+        <nav aria-label={t('Main menu')} className="flex flex-1 flex-col gap-1">
+          {MAIN.map((item) => (
+            <SideLink key={item.path} {...item} />
           ))}
+          <div className="mt-4 flex flex-col gap-1 border-t pt-4">
+            {MORE.map((item) => (
+              <SideLink key={item.path} {...item} quiet />
+            ))}
+          </div>
         </nav>
-        <div className="p-3 pb-20 lg:pb-3 border-t border-border-default">
-          <SideLink item={{ icon: Settings, label: 'Settings', path: '/settings' }} onClick={() => setOpen(false)} />
-        </div>
       </aside>
       {open && (
         <button
           type="button"
+          tabIndex={-1}
           aria-label={t('Close menu')}
-          className="fixed inset-0 z-30 bg-black/50 lg:hidden"
+          className="fixed inset-0 z-30 bg-black/40 lg:hidden"
           onClick={() => setOpen(false)}
         />
       )}
 
       {/* Phones: the four everyday screens, plus everything else behind Menu */}
-      <nav className="lg:hidden fixed inset-x-0 bottom-0 z-40 h-16 grid grid-cols-5 bg-bg-panel border-t border-border-default">
-        {[HOME, TILL, DOCUMENTS, PRODUCTS].map(({ icon: Icon, label, path }) => (
-          <NavLink key={path} to={path} onClick={() => setOpen(false)} className={({ isActive }) => tab(isActive && !open)}>
-            <Icon size={20} />
+      <nav
+        aria-label={t('Everyday screens')}
+        className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-5 border-t bg-bg-surface lg:hidden print:hidden"
+      >
+        {EVERYDAY.map(({ icon: Icon, label, path }) => (
+          <NavLink key={path} to={path} className={({ isActive }) => tab(isActive && !open)}>
+            <Icon size={20} strokeWidth={1.5} aria-hidden />
             <span>{t(label)}</span>
           </NavLink>
         ))}
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={tab(open || !inTabs)}>
-          {open ? <X size={20} /> : <Menu size={20} />}
+        <button type="button" aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)} className={tab(open || !inTabs)}>
+          {open ? <X size={20} strokeWidth={1.5} aria-hidden /> : <Menu size={20} strokeWidth={1.5} aria-hidden />}
           <span>{t('Menu')}</span>
         </button>
       </nav>
@@ -104,25 +112,25 @@ export function Sidebar() {
 
 const tab = (active: boolean) =>
   cn(
-    'flex flex-col items-center justify-center gap-1 text-[11px] font-[510] transition-colors',
-    active ? 'text-accent-hover' : 'text-text-tertiary',
+    'flex min-w-0 flex-col items-center justify-center gap-1 text-[11px] leading-4 focus-visible:-outline-offset-2',
+    active ? 'bg-accent-soft font-semibold text-accent hover:text-accent' : 'text-text-primary hover:text-text-primary',
   );
 
-function SideLink({ item: { icon: Icon, label, path }, onClick }: { item: Item; onClick: () => void }) {
+function SideLink({ icon: Icon, label, path, quiet }: Item & { quiet?: boolean }) {
   return (
     <NavLink
       to={path}
-      onClick={onClick}
       className={({ isActive }) =>
         cn(
-          'flex items-center gap-3 px-3 py-2 rounded-radius-md text-sm font-[510] transition-colors',
+          'flex min-h-11 items-center gap-3 px-3 py-2.5 transition-colors',
+          quiet && 'text-sm',
           isActive
-            ? 'bg-bg-surface-2 text-text-primary hover:text-text-primary'
-            : 'text-text-secondary hover:bg-bg-hover hover:text-text-primary',
+            ? 'bg-accent-soft font-semibold text-accent hover:text-accent'
+            : cn('hover:bg-bg-hover hover:text-text-primary', quiet ? 'text-text-tertiary' : 'text-text-primary'),
         )
       }
     >
-      <Icon size={17} />
+      <Icon size={20} strokeWidth={1.5} className="shrink-0" aria-hidden />
       {t(label)}
     </NavLink>
   );

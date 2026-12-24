@@ -38,7 +38,7 @@ export function AuthGuard() {
 
   if (membership.isError || shop.isError) {
     return (
-      <Message title={t('The CRM can\'t reach its database')} text="Your data is safe. Try again in a moment.">
+      <Message title={t('The CRM can\'t reach its database')} text={t('Your data is safe. Try again in a moment.')}>
         <Button size="sm" onClick={() => (membership.isError ? membership.refetch() : shop.refetch())}>{t('Try again')}</Button>
         <Button size="sm" variant="ghost" onClick={() => signOut()}>{t('Sign out')}</Button>
       </Message>

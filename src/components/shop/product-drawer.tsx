@@ -249,6 +249,10 @@ const REASONS: Record<StockMovement['reason'], string> = {
   refund: 'Returned',
   restock: 'Goods received',
   correction: 'Count corrected',
+  removal: 'Taken out',
+  count: 'Counted',
+  delivery: 'Delivery',
+  import: 'Imported',
 };
 
 function History({ productId }: { productId: string }) {

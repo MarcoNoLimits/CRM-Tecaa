@@ -27,7 +27,7 @@ describe('demo client', () => {
     expect(found.length).toBeGreaterThan(0);
     expect(found[0].companies.name).toBeTruthy();
     const stages = (await demoClient.from('pipeline_stages').select('*').order('position')).data as AnyRow[];
-    expect(stages.map((s) => s.position)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(stages.map((s) => s.position)).toEqual([0, 1, 2, 3, 4]);
   });
 
   it('creates, updates and deletes, keeping links correct', async () => {

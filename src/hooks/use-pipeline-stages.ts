@@ -39,6 +39,7 @@ export function useCreateStage() {
           color: newData.color ?? null,
           position: newData.position,
           probability: newData.probability ?? 0,
+          outcome: newData.outcome ?? 'open',
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         },

@@ -393,7 +393,8 @@ function Pay({
 
   const confirm = async () => {
     const sale = await createDocument.mutateAsync({
-      p_type: 'invoice',
+      p_id: crypto.randomUUID(),
+        p_type: 'invoice',
       p_items: lines.map((line) => ({
         product_id: line.product.id,
         name: line.product.name,

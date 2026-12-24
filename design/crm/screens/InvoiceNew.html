@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nouveau document</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;family=Sora:wght@400;600&amp;family=Tomorrow:ital,wght@0,600;0,700;1,800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#00791b}a:hover{color:#000}
+button,input,select{font-family:Sora,system-ui,sans-serif;font-size:16px;line-height:24px;border-radius:0;box-sizing:border-box}
+button{cursor:pointer}
+:focus-visible{outline:2px solid #00791b;outline-offset:2px}
+.b1,.b2,.b3{box-sizing:border-box;min-height:44px;padding:9px 20px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;white-space:nowrap}
+.b1{background:#00791b;color:#fff;border:1px solid #00791b}.b1:hover{background:#005f15;color:#fff}
+.b2{background:#fff;color:#000;border:1px solid #767676}.b2:hover{background:#ebebeb;color:#000}
+.b3{background:none;color:#00791b;border:1px solid transparent}.b3:hover{background:#e6f4e8;color:#00791b}
+.h{margin:0;font:600 24px/32px Tomorrow,Sora,sans-serif}
+.s{font-size:14px;line-height:20px;color:#555}
+.m{font:400 13px/20px "JetBrains Mono",monospace;white-space:nowrap}
+.tag{display:inline-block;padding:2px 8px;border-radius:2px;font-size:14px;line-height:20px;white-space:nowrap}
+.g{background:#e6f4e8;color:#00791b}.p{background:#f3ebfd;color:#6c33b0}.a{background:#fff1d6;color:#7a4a00}.r{background:#fdecea;color:#a81c12}
+.f{width:100%;min-height:44px;padding:9px 12px;border:1px solid #767676;background:#fff;color:#000}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;width:100%}
+.t th,.t td{text-align:left;padding:12px 16px;font-size:14px;line-height:20px;font-weight:400;border-bottom:1px solid #d7d7d7}
+.t thead th{background:#f8f8f8;color:#555}
+.t tbody th{font-weight:600}
+.t tbody tr:last-child th,.t tbody tr:last-child td{border-bottom:0}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="text/plain" id="template">
+<div style="box-sizing: border-box; font-family: Sora, system-ui, sans-serif; font-size: 16px; line-height: 24px; color: #000000; min-height: 1160px; background: #f8f8f8">
+<div style="height: 4px; background: linear-gradient(60deg, #8c34e9, #1aa0c4 42%, #2dd047 80%)"></div>
+<div style="display: flex; flex-wrap: wrap; align-items: stretch">
+<div style="flex: 1 1 232px; box-sizing: border-box"><dc-import name="Sidebar" active="Invoices" hint-size="100%,420px"></dc-import></div>
+<main style="flex: 999 1 560px; min-width: 0; min-height: 1156px; box-sizing: border-box; background: #ffffff; border-left: 1px solid #d7d7d7; padding: 32px 40px 40px; display: flex; flex-direction: column; gap: 32px">
+<header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between"><div><a href="Invoices.dc.html" style="font-size: 14px; line-height: 20px">Factures</a><h1 class="h">Nouveau document</h1></div><div style="display: flex; flex-wrap: wrap; gap: 12px"></div></header>
+<section style="display: flex; flex-direction: column; gap: 12px"><div role="group" aria-label="Type de document" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(116px, 1fr))"><sc-for list="{{ types }}" as="y" hint-placeholder-count="3"><button onClick="{{ y.pick }}" aria-pressed="{{ y.on }}" style="min-height: 44px; padding: 4px 8px; font-size: 14px; line-height: 20px; border: 1px solid {{ y.edge }}; background: {{ y.bg }}; color: {{ y.ink }}; font-weight: {{ y.w }}">{{ y.n }}</button></sc-for></div>
+<p style="margin: 0">{{ about }}</p></section>
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+<div style="flex: 999 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+<sc-for list="{{ lines }}" as="l" hint-placeholder-count="3">
+<section style="border: 1px solid #d7d7d7; padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px"><div><div style="font-weight: 600">{{ l.n }}</div><span class="m" style="color: #555555">{{ l.ref }}</span></div><div style="text-align: right"><div style="font-weight: 600; white-space: nowrap">{{ l.total }}&nbsp;FCFA</div><button class="b3" onClick="{{ l.del }}" aria-label="{{ l.delLabel }}" style="padding: 0; min-height: 32px; font-size: 14px; font-weight: 400; color: #555555">Retirer</button></div></div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px 16px">
+<label style="flex: 1 1 90px; display: flex; flex-direction: column; gap: 4px"><span class="s">Quantité</span><input class="f" value="{{ l.q }}" onChange="{{ l.setQ }}"></label>
+<label style="flex: 2 1 130px; display: flex; flex-direction: column; gap: 4px"><span class="s">Prix unitaire</span><input class="f" value="{{ l.price }}" onChange="{{ l.setP }}" style="border-color: {{ l.edge }}"></label>
+<div style="flex: 2 1 200px; display: flex; flex-direction: column; gap: 4px"><span class="s">Remise</span><div style="display: flex"><input class="f" aria-label="Remise" value="{{ l.d }}" onChange="{{ l.setD }}" style="flex: 1; min-width: 0"><button class="b2" onClick="{{ l.unit }}" aria-label="Choisir entre pourcentage et FCFA" style="border-left: 0; width: 76px; padding: 9px 4px">{{ l.u }}</button></div></div>
+</div>
+<sc-if value="{{ l.changed }}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center"><span style="font-size: 14px; line-height: 20px">Prix normal&nbsp;: {{ l.normal }}. Modifié sur ce document seulement.</span><button class="b3" onClick="{{ l.back }}" style="padding: 0; min-height: 32px; font-size: 14px">Remettre le prix normal</button></div></sc-if>
+<sc-if value="{{ l.loss }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 8px 12px; background: #fdecea; color: #a81c12; font-size: 14px; line-height: 20px">{{ l.lossText }}</p></sc-if>
+</section>
+</sc-for>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end"><div style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 8px"><label for="addp" style="font-weight: 600">Ajouter un produit</label><select id="addp" class="f" value="" onChange="{{ addLine }}"><option value="">Nom, référence ou code-barres</option><sc-for list="{{ choices }}" as="c" hint-placeholder-count="5"><option value="{{ c.i }}">{{ c.t }}</option></sc-for></select></div><button class="b2" onClick="{{ scan }}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M7 8v8M10 8v8M13.500 8v8M17 8v8"/></svg>Scanner</button></div>
+</div>
+<aside style="flex: 1 1 320px; border: 1px solid #d7d7d7; padding: 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+<sc-if value="{{ open }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 8px"><label for="cu" style="font-weight: 600">Client</label><select id="cu" class="f" value="{{ cust }}" onChange="{{ setCust }}"><option>Moussa Diarra</option><option>Aminata Keïta</option><option>Awa Traoré</option></select><span style="font-size: 14px; line-height: 20px; color: {{ oweInk }}">{{ owes }}</span></div>
+<sc-if value="{{ later }}" hint-placeholder-val="{{ true }}"><div style="display: flex; flex-direction: column; gap: 8px"><label for="du" style="font-weight: 600">{{ dueLabel }}</label><select id="du" class="f"><option>15&nbsp;jours</option><option>7&nbsp;jours</option><option>30&nbsp;jours</option><option>Choisir une date</option></select></div></sc-if>
+<sc-if value="{{ now }}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 8px"><label for="pm" style="font-weight: 600">Mode de paiement</label><select id="pm" class="f"><option>Espèces</option><option>Orange Money</option><option>Virement</option></select></div></sc-if>
+<sc-if value="{{ place }}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 8px"><label for="pl" style="font-weight: 600">Livrer à</label><input id="pl" class="f" placeholder="Adresse"></div></sc-if>
+<div style="display: flex; flex-direction: column; gap: 8px"><label for="gd" style="font-weight: 600">Remise sur le total</label><div style="display: flex"><input id="gd" class="f" value="{{ gd }}" onChange="{{ setGd }}" style="flex: 1; min-width: 0"><button class="b2" onClick="{{ gUnit }}" aria-label="Choisir entre pourcentage et FCFA" style="border-left: 0; width: 76px; padding: 9px 4px">{{ gu }}</button></div></div>
+<div style="display: flex; flex-direction: column; gap: 8px; padding-top: 16px; border-top: 1px solid #000000">
+<div style="display: flex; justify-content: space-between"><span>Avant remise</span><span class="m">{{ gross }}</span></div>
+<div style="display: flex; justify-content: space-between"><span>Remises</span><span class="m">{{ disc }}</span></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-weight: 600">Total</span><span style="font: 600 24px/32px Tomorrow, Sora, sans-serif; white-space: nowrap">{{ total }}&nbsp;FCFA</span></div></div>
+<button class="b1" onClick="{{ issue }}" disabled="{{ empty }}" style="min-height: 56px">{{ cta }}</button>
+</sc-if>
+<sc-if value="{{ done }}" hint-placeholder-val="{{ false }}">
+<div style="background: #e6f4e8; color: #00791b; padding: 24px; display: flex; flex-direction: column; gap: 8px"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><path d="m5 12 5 5 9-10"/></svg><span style="font: 600 24px/32px Tomorrow, Sora, sans-serif">{{ total }}&nbsp;FCFA</span><span>{{ doneText }}</span></div>
+<button class="b1" onClick="{{ send }}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><path d="M4 4h16v12H10l-5 4v-4H4z"/></svg>{{ sendText }}</button><button class="b2" onClick="{{ edit }}">Créer un autre document</button>
+</sc-if>
+</aside></div>
+</main>
+</div>
+</div>
+</script>
+<script type="text/plain" id="logic">
+class Component extends DCLogic {
+state = { type: 'Facture', cust: 'Moussa Diarra', gd: 0, gu: '%', done: false, sent: false, lines: [{ i: 0, q: 10, p: 13800, d: 0, u: '%' }, { i: 1, q: 6, p: 6500, d: 5, u: '%' }, { i: 4, q: 5, p: 1000, d: 0, u: '%' }] };
+renderVals() {
+const f = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, '\u00a0'), num = (v) => Number(String(v).replace(/[^\d]/g, '')) || 0, s = this.state;
+const seg = (names, cur, pick) => names.map((n) => { const on = cur === n; return { n, on, edge: on ? '#00791b' : '#767676', bg: on ? '#e6f4e8' : '#ffffff', ink: on ? '#00791b' : '#000000', w: on ? 600 : 400, pick: () => pick(n) }; });
+const P = [['Riz 25 kg', 'RIZ-001', 14500, 12600], ['Huile 5 L', 'HUI-001', 6500, 5600], ['Sucre 1 kg', 'SUC-001', 650, 540], ['Lait en poudre 400 g', 'LAI-001', 2750, 2300], ['Thé vert 250 g', 'THE-001', 1000, 780], ['Savon 400 g', 'SAV-001', 500, 390], ['Piles AA \u00d74', 'PIL-001', 1500, 1100]];
+const T = { 'Facture': ['Le client paie plus tard. Le stock baisse tout de suite.', 'Créer la facture', 'Facture prête'], 'Payé comptant': ['Facture et reçu en un seul document. Le stock baisse tout de suite.', 'Encaisser', 'Facture et reçu prêts'], 'Devis': ['Une offre de prix. Le stock ne change pas.', 'Créer le devis', 'Devis prêt'], 'Proforma': ['Montre la facture avant qu’elle soit définitive. Le stock ne change pas.', 'Créer la proforma', 'Proforma prête'], 'Commande': ['Le client veut ces produits plus tard. Le stock ne change pas encore.', 'Enregistrer la commande', 'Commande enregistrée'], 'Bon de livraison': ['Accompagne la marchandise. À facturer ensuite.', 'Créer le bon de livraison', 'Bon de livraison prêt'], 'Bon de transport': ['Pour la marchandise en route, avec le véhicule et le trajet.', 'Créer le bon de transport', 'Bon de transport prêt'], 'Facture groupée': ['Une seule facture pour plusieurs livraisons.', 'Créer la facture groupée', 'Facture groupée prête'] };
+const C = { 'Moussa Diarra': [35500, 250000], 'Aminata Keïta': [42000, 40000], 'Awa Traoré': [0, 100000] }[s.cust];
+const cut = (sum, d, u) => Math.min(sum, u === '%' ? sum * Math.min(100, d) / 100 : d), up = (k, o) => this.setState({ lines: s.lines.map((l, j) => j === k ? { ...l, ...o } : l) });
+const add = (i) => { const k = s.lines.findIndex((l) => l.i === i); if (k >= 0) up(k, { q: s.lines[k].q + 1 }); else this.setState({ lines: [...s.lines, { i, q: 1, p: P[i][2], d: 0, u: '%' }] }); };
+const net = (l) => l.q * l.p - cut(l.q * l.p, l.d, l.u), gross = s.lines.reduce((t, l) => t + l.q * l.p, 0), sub = s.lines.reduce((t, l) => t + net(l), 0), total = Math.round(sub - cut(sub, s.gd, s.gu)), credit = s.type === 'Facture' || s.type === 'Facture groupée', over = credit && C[0] + total > C[1];
+return { types: seg(Object.keys(T), s.type, (type) => this.setState({ type, done: false, sent: false })), about: T[s.type][0], cta: T[s.type][1],
+lines: s.lines.map((l, k) => { const p = P[l.i], each = l.q ? net(l) / l.q : l.p; return { n: p[0], ref: p[1], q: l.q, price: f(l.p), d: l.d, u: l.u, total: f(net(l)), normal: f(p[2]), changed: l.p !== p[2], edge: l.p !== p[2] ? '#00791b' : '#767676', loss: each < p[3], lossText: 'Vous perdez de l’argent à ce prix. Prix d’achat : ' + f(p[3]) + ' l’unité.', delLabel: 'Retirer ' + p[0],
+setQ: (e) => up(k, { q: num(e.target.value) }), setP: (e) => up(k, { p: num(e.target.value) }), setD: (e) => up(k, { d: num(e.target.value) }), unit: () => up(k, { u: l.u === '%' ? 'FCFA' : '%', d: 0 }), back: () => up(k, { p: p[2] }), del: () => this.setState({ lines: s.lines.filter((x, j) => j !== k) }) }; }),
+choices: P.map((p, i) => ({ i: String(i), t: p[0] + ', ' + p[1] })), addLine: (e) => { if (e.target.value !== '') add(Number(e.target.value)); }, scan: () => add(2),
+cust: s.cust, setCust: (e) => this.setState({ cust: e.target.value }), owes: over ? 'Dépasse le plafond de ' + f(C[1]) + ' : doit déjà ' + f(C[0]) : C[0] ? 'Doit déjà ' + f(C[0]) + '. Plafond : ' + f(C[1]) : 'Ne doit rien', oweInk: over ? '#a81c12' : '#555555',
+later: ['Facture', 'Devis', 'Proforma', 'Facture groupée'].includes(s.type), now: s.type === 'Payé comptant', place: ['Bon de livraison', 'Bon de transport', 'Commande'].includes(s.type), dueLabel: credit ? 'Délai de paiement' : 'Valable',
+gd: s.gd, gu: s.gu, setGd: (e) => this.setState({ gd: num(e.target.value) }), gUnit: () => this.setState({ gu: s.gu === '%' ? 'FCFA' : '%', gd: 0 }), gross: f(gross), disc: (gross - total > 0 ? '\u2212' : '') + f(gross - total), total: f(total), empty: !s.lines.length,
+open: !s.done, done: s.done, issue: () => this.setState({ done: true }), doneText: T[s.type][2] + ' pour ' + s.cust, send: () => this.setState({ sent: true }), sendText: s.sent ? 'Envoyé' : 'Envoyer sur WhatsApp', edit: () => this.setState({ done: false, sent: false }) };
+}
+}
+</script>
+<script src="_sidebar.js"></script>
+<script src="_runtime.js"></script>
+<script>start()</script>
+</body>
+</html>

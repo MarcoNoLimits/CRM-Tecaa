@@ -25,17 +25,21 @@ const plain = (lines: Array<string | null | false>) =>
 
 export const TYPE_NAMES: Record<DocumentType, string> = {
   quote: 'Quote',
-  proforma: 'Proforma invoice',
+  proforma: 'Proforma',
+  order: 'Order',
   invoice: 'Invoice',
   delivery_note: 'Delivery note',
+  transport_note: 'Transport note',
   credit_note: 'Credit note',
 };
 
 const PREFIXES: Record<DocumentType, { en: string; fr: string }> = {
   quote: { en: 'QT', fr: 'DV' },
   proforma: { en: 'PF', fr: 'PF' },
+  order: { en: 'OR', fr: 'CO' },
   invoice: { en: 'INV', fr: 'FA' },
   delivery_note: { en: 'DN', fr: 'BL' },
+  transport_note: { en: 'TN', fr: 'BT' },
   credit_note: { en: 'CN', fr: 'AV' },
 };
 
@@ -59,7 +63,7 @@ export function documentText(doc: DocumentWithDetails, org: Org): string {
     format(new Date(doc.created_at), 'dd/MM/yyyy'),
     '',
     ...doc.document_items.map(
-      (item) => `${quantity(item.quantity)} x ${item.name}: ${money(item.quantity * item.unit_price)}`,
+      (item) => `${quantity(item.quantity)} x ${item.name}: ${money(item.total)}`,
     ),
     '',
     doc.discount > 0 && `${t('Discount')}: ${money(doc.discount)}`,

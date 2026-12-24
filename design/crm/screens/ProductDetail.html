@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sucre 1 kg</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;family=Sora:wght@400;600&amp;family=Tomorrow:ital,wght@0,600;0,700;1,800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#00791b}a:hover{color:#000}
+button,input,select{font-family:Sora,system-ui,sans-serif;font-size:16px;line-height:24px;border-radius:0;box-sizing:border-box}
+button{cursor:pointer}
+:focus-visible{outline:2px solid #00791b;outline-offset:2px}
+.b1,.b2,.b3{box-sizing:border-box;min-height:44px;padding:9px 20px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;white-space:nowrap}
+.b1{background:#00791b;color:#fff;border:1px solid #00791b}.b1:hover{background:#005f15;color:#fff}
+.b2{background:#fff;color:#000;border:1px solid #767676}.b2:hover{background:#ebebeb;color:#000}
+.b3{background:none;color:#00791b;border:1px solid transparent}.b3:hover{background:#e6f4e8;color:#00791b}
+.h{margin:0;font:600 24px/32px Tomorrow,Sora,sans-serif}
+.s{font-size:14px;line-height:20px;color:#555}
+.m{font:400 13px/20px "JetBrains Mono",monospace;white-space:nowrap}
+.tag{display:inline-block;padding:2px 8px;border-radius:2px;font-size:14px;line-height:20px;white-space:nowrap}
+.g{background:#e6f4e8;color:#00791b}.p{background:#f3ebfd;color:#6c33b0}.a{background:#fff1d6;color:#7a4a00}.r{background:#fdecea;color:#a81c12}
+.f{width:100%;min-height:44px;padding:9px 12px;border:1px solid #767676;background:#fff;color:#000}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;width:100%}
+.t th,.t td{text-align:left;padding:12px 16px;font-size:14px;line-height:20px;font-weight:400;border-bottom:1px solid #d7d7d7}
+.t thead th{background:#f8f8f8;color:#555}
+.t tbody th{font-weight:600}
+.t tbody tr:last-child th,.t tbody tr:last-child td{border-bottom:0}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="text/plain" id="template">
+<div style="box-sizing: border-box; font-family: Sora, system-ui, sans-serif; font-size: 16px; line-height: 24px; color: #000000; min-height: 880px; background: #f8f8f8">
+<div style="height: 4px; background: linear-gradient(60deg, #8c34e9, #1aa0c4 42%, #2dd047 80%)"></div>
+<div style="display: flex; flex-wrap: wrap; align-items: stretch">
+<div style="flex: 1 1 232px; box-sizing: border-box"><dc-import name="Sidebar" active="Products" hint-size="100%,420px"></dc-import></div>
+<main style="flex: 999 1 560px; min-width: 0; min-height: 876px; box-sizing: border-box; background: #ffffff; border-left: 1px solid #d7d7d7; padding: 32px 40px 40px; display: flex; flex-direction: column; gap: 32px">
+<header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between"><div><a href="Products.dc.html" style="font-size: 14px; line-height: 20px">Produits</a><h1 class="h">Sucre 1 kg</h1></div><div style="display: flex; flex-wrap: wrap; gap: 12px"><button class="b2">Modifier</button><button class="b2">Copier</button></div></header>
+<dl style="margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); border: 1px solid #d7d7d7">
+<div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 4px"><dt class="s">Référence</dt><dd style="margin: 0; font: 500 16px/24px JetBrains Mono, monospace">SUC-001</dd></div>
+<div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 4px"><dt class="s">Code-barres</dt><dd style="margin: 0; font: 500 16px/24px JetBrains Mono, monospace">6130012001180</dd></div>
+<div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 4px"><dt class="s">Prix de vente</dt><dd style="margin: 0; font: 600 16px/24px Sora, sans-serif">650&nbsp;FCFA</dd></div>
+<div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 4px"><dt class="s">Prix d’achat</dt><dd style="margin: 0; font: 600 16px/24px Sora, sans-serif">540&nbsp;FCFA</dd></div>
+<div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 4px"><dt class="s">Fournisseur</dt><dd style="margin: 0; display: flex; flex-direction: column; gap: 8px">
+<sc-if value="{{ supShow }}" hint-placeholder-val="{{ true }}"><span style="font-weight: 600; overflow-wrap: anywhere">{{ sup }}</span><button class="b3" onClick="{{ supEdit }}" aria-label="Changer de fournisseur" style="padding: 0; align-self: flex-start">Changer</button></sc-if>
+<sc-if value="{{ supOpen }}" hint-placeholder-val="{{ false }}"><select class="f" aria-label="Fournisseur" value="{{ supPick }}" onChange="{{ setSup }}"><option value="Grossiste Dabanani">Grossiste Dabanani</option><option value="{{ supOwn }}" hidden="{{ noOwn }}" disabled="{{ noOwn }}">{{ supOwn }}</option><option value="Aucun fournisseur">Aucun fournisseur</option><option value="new">Ajouter un fournisseur</option></select>
+<sc-if value="{{ supNew }}" hint-placeholder-val="{{ false }}"><input class="f" aria-label="Nom du nouveau fournisseur" placeholder="Nom du fournisseur" value="{{ supName }}" onChange="{{ setSupName }}"></sc-if>
+<button class="b2" onClick="{{ supSave }}">Enregistrer</button></sc-if>
+</dd></div>
+</dl>
+<div style="display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start">
+<section style="flex: 999 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 16px"><h2 class="h">Historique du stock</h2>
+<div style="overflow-x: auto; border: 1px solid #d7d7d7"><table class="t" style="min-width: 560px"><thead><tr><th scope="col" style="width: 40%">Opération</th><th scope="col" style="width: 24%">Date</th><th scope="col" style="width: 18%; text-align: right">Quantité</th><th scope="col" style="width: 18%; text-align: right">Reste</th></tr></thead><tbody>
+<sc-for list="{{ rows }}" as="r" hint-placeholder-count="4"><tr><th scope="row"><div>{{ r.a }}</div><div class="s" style="font-weight: 400">{{ r.b }}</div></th><td>{{ r.d }}</td><td style="text-align: right"><span class="m" style="color: {{ r.c }}">{{ r.q }}</span></td><td style="text-align: right"><span class="m">{{ r.l }}</span></td></tr></sc-for>
+</tbody></table></div></section>
+<aside style="flex: 1 1 300px; border: 1px solid #d7d7d7; padding: 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><div><div>En boutique</div><div style="font: 700 40px/48px Tomorrow, Sora, sans-serif">{{ left }}</div></div><span class="tag" style="background: {{ tb }}; color: {{ ti }}">{{ tag }}</span></div>
+<span class="s">Alerte à 10</span>
+<div role="group" aria-label="Mouvement de stock" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr))"><sc-for list="{{ ops }}" as="y" hint-placeholder-count="3"><button onClick="{{ y.pick }}" aria-pressed="{{ y.on }}" style="min-height: 44px; padding: 4px 8px; font-size: 14px; line-height: 20px; border: 1px solid {{ y.edge }}; background: {{ y.bg }}; color: {{ y.ink }}; font-weight: {{ y.w }}">{{ y.n }}</button></sc-for></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><label for="sq" style="font-weight: 600">{{ qLabel }}</label><input id="sq" class="f" value="{{ q }}" onChange="{{ setQ }}"></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><label for="sw" style="font-weight: 600">Motif</label><input id="sw" class="f" value="{{ why }}" onChange="{{ setWhy }}" placeholder="Par exemple&nbsp;: 2 sacs déchirés"></div>
+<button class="b1" onClick="{{ apply }}">Mettre à jour le stock</button>
+</aside></div>
+</main>
+</div>
+</div>
+</script>
+<script type="text/plain" id="logic">
+class Component extends DCLogic {
+state = { sup: 'Grossiste Dabanani', supOwn: '', supOpen: false, supPick: 'Grossiste Dabanani', supName: '', op: 'Ajouter', q: '', why: '', left: 6, log: [['Vente FAC-0142', 'Awa Traoré', '24 décembre', -4, 6], ['Vente FAC-0131', 'Client de passage', '23 décembre', -10, 10], ['Arrivage ACH-0018', 'Grossiste Dabanani', '22 décembre', 20, 20], ['Compté', '2 sacs déchirés', '22 décembre', -2, 0]] };
+renderVals() {
+const f = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, '\u00a0'), num = (v) => Number(String(v).replace(/[^\d]/g, '')) || 0, s = this.state;
+const seg = (names, cur, pick) => names.map((n) => { const on = cur === n; return { n, on, edge: on ? '#00791b' : '#767676', bg: on ? '#e6f4e8' : '#ffffff', ink: on ? '#00791b' : '#000000', w: on ? 600 : 400, pick: () => pick(n) }; });
+const n = num(s.q), low = s.left <= 10, d = s.op === 'Ajouter' ? n : s.op === 'Retirer' ? -Math.min(n, s.left) : n - s.left;
+return { sup: s.sup, supOwn: s.supOwn, noOwn: !s.supOwn, supShow: !s.supOpen, supOpen: s.supOpen, supPick: s.supPick, supNew: s.supPick === 'new', supName: s.supName,
+supEdit: () => this.setState({ supOpen: true, supPick: s.sup, supName: '' }), setSup: (e) => this.setState({ supPick: e.target.value }), setSupName: (e) => this.setState({ supName: e.target.value }),
+supSave: () => { const name = s.supName.trim(); if (s.supPick !== 'new') this.setState({ sup: s.supPick, supOpen: false }); else if (name) this.setState({ sup: name, supOwn: name === 'Grossiste Dabanani' || name === 'Aucun fournisseur' ? s.supOwn : name, supOpen: false }); },
+left: f(s.left), q: s.q, why: s.why, tag: s.left === 0 ? 'Épuisé' : low ? 'Stock bas' : 'En stock', tb: s.left === 0 ? '#fdecea' : low ? '#fff1d6' : '#e6f4e8', ti: s.left === 0 ? '#a81c12' : low ? '#7a4a00' : '#00791b',
+ops: seg(['Ajouter', 'Retirer', 'Compter'], s.op, (op) => this.setState({ op })), qLabel: s.op === 'Compter' ? 'Combien avez-vous compté\u00a0?' : 'Combien\u00a0?', setQ: (e) => this.setState({ q: e.target.value.replace(/[^\d]/g, '') }), setWhy: (e) => this.setState({ why: e.target.value }),
+rows: s.log.map(([a, b, dt, q, l]) => ({ a, b, d: dt, l, q: (q > 0 ? '+' : q < 0 ? '\u2212' : '') + Math.abs(q), c: q > 0 ? '#00791b' : '#000000' })),
+apply: () => { if (s.q === '') return; this.setState({ left: s.left + d, q: '', why: '', log: [[{ Ajouter: 'Ajouté', Retirer: 'Retiré', Compter: 'Compté' }[s.op], s.why || 'Sans motif', '24 décembre', d, s.left + d], ...s.log] }); } };
+}
+}
+</script>
+<script src="_sidebar.js"></script>
+<script src="_runtime.js"></script>
+<script>start()</script>
+</body>
+</html>

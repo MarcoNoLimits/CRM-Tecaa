@@ -1,43 +1,26 @@
 /** @type {import('tailwindcss').Config} */
+const color = (name) => `var(--color-${name})`;
+const names = [
+  'bg-primary', 'bg-panel', 'bg-surface', 'bg-surface-2', 'bg-hover', 'bg-active',
+  'text-primary', 'text-secondary', 'text-tertiary', 'text-quaternary',
+  'accent', 'accent-hover', 'accent-muted', 'accent-soft', 'on-accent',
+  'border-default', 'border-subtle', 'border-hover', 'border-strong',
+  'success', 'warning', 'warning-soft', 'error', 'error-soft',
+  'people', 'people-strong', 'people-soft', 'chart',
+];
+
+// The values are in src/app.css. They are CSS variables, so `bg-error/10` does nothing: use the -soft colours.
 export default {
-  content: [
-    './index.html',
-    './src/**/*.{js,ts,jsx,tsx}',
-  ],
+  content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
-      colors: {
-        'bg-primary': 'var(--color-bg-primary)',
-        'bg-panel': 'var(--color-bg-panel)',
-        'bg-surface': 'var(--color-bg-surface)',
-        'bg-surface-2': 'var(--color-bg-surface-2)',
-        'bg-hover': 'var(--color-bg-hover)',
-        'bg-active': 'var(--color-bg-active)',
-        'text-primary': 'var(--color-text-primary)',
-        'text-secondary': 'var(--color-text-secondary)',
-        'text-tertiary': 'var(--color-text-tertiary)',
-        'text-quaternary': 'var(--color-text-quaternary)',
-        'accent': 'var(--color-accent)',
-        'accent-hover': 'var(--color-accent-hover)',
-        'accent-muted': 'var(--color-accent-muted)',
-        'border-default': 'var(--color-border-default)',
-        'border-subtle': 'var(--color-border-subtle)',
-        'border-hover': 'var(--color-border-hover)',
-        'success': 'var(--color-success)',
-        'warning': 'var(--color-warning)',
-        'error': 'var(--color-error)',
-      },
-      borderRadius: {
-        'radius-sm': 'var(--radius-sm)',
-        'radius-md': 'var(--radius-md)',
-        'radius-lg': 'var(--radius-lg)',
-        'radius-xl': 'var(--radius-xl)',
-        'radius-full': 'var(--radius-full)',
-      },
-      fontWeight: {
-        510: '510',
-        590: '590',
-      },
+      colors: Object.fromEntries(names.map((name) => [name, color(name)])),
+      borderColor: { DEFAULT: color('border-default') },
+      borderRadius: Object.fromEntries(
+        ['sm', 'md', 'lg', 'xl', 'full'].map((size) => [`radius-${size}`, `var(--radius-${size})`]),
+      ),
+      backgroundImage: { flow: 'var(--flow)' },
+      fontFamily: { display: 'var(--font-display)', text: 'var(--font-text)', mono: 'var(--font-mono)' },
     },
   },
   plugins: [],

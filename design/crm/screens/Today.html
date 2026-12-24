@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aujourd’hui</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;family=Sora:wght@400;600&amp;family=Tomorrow:ital,wght@0,600;0,700;1,800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#00791b}a:hover{color:#000}
+button,input,select{font-family:Sora,system-ui,sans-serif;font-size:16px;line-height:24px;border-radius:0;box-sizing:border-box}
+button{cursor:pointer}
+:focus-visible{outline:2px solid #00791b;outline-offset:2px}
+.b1,.b2,.b3{box-sizing:border-box;min-height:44px;padding:9px 20px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;white-space:nowrap}
+.b1{background:#00791b;color:#fff;border:1px solid #00791b}.b1:hover{background:#005f15;color:#fff}
+.b2{background:#fff;color:#000;border:1px solid #767676}.b2:hover{background:#ebebeb;color:#000}
+.b3{background:none;color:#00791b;border:1px solid transparent}.b3:hover{background:#e6f4e8;color:#00791b}
+.h{margin:0;font:600 24px/32px Tomorrow,Sora,sans-serif}
+.s{font-size:14px;line-height:20px;color:#555}
+.m{font:400 13px/20px "JetBrains Mono",monospace;white-space:nowrap}
+.tag{display:inline-block;padding:2px 8px;border-radius:2px;font-size:14px;line-height:20px;white-space:nowrap}
+.g{background:#e6f4e8;color:#00791b}.p{background:#f3ebfd;color:#6c33b0}.a{background:#fff1d6;color:#7a4a00}.r{background:#fdecea;color:#a81c12}
+.f{width:100%;min-height:44px;padding:9px 12px;border:1px solid #767676;background:#fff;color:#000}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;width:100%}
+.t th,.t td{text-align:left;padding:12px 16px;font-size:14px;line-height:20px;font-weight:400;border-bottom:1px solid #d7d7d7}
+.t thead th{background:#f8f8f8;color:#555}
+.t tbody th{font-weight:600}
+.t tbody tr:last-child th,.t tbody tr:last-child td{border-bottom:0}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="text/plain" id="template">
+<div style="box-sizing: border-box; font-family: Sora, system-ui, sans-serif; font-size: 16px; line-height: 24px; color: #000000; min-height: 1430px; background: #f8f8f8">
+<div style="height: 4px; background: linear-gradient(60deg, #8c34e9, #1aa0c4 42%, #2dd047 80%)"></div>
+<div style="display: flex; flex-wrap: wrap; align-items: stretch">
+<div style="flex: 1 1 232px; box-sizing: border-box"><dc-import name="Sidebar" active="Today" hint-size="100%,510px"></dc-import></div>
+<main style="flex: 999 1 560px; min-width: 0; min-height: 1426px; box-sizing: border-box; background: #ffffff; border-left: 1px solid #d7d7d7; padding: 32px 40px 40px; display: flex; flex-direction: column; gap: 32px">
+<header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between">
+<div><h1 class="h">Aujourd’hui</h1><span class="s">Jeudi 24 décembre</span></div>
+<a class="b1" href="Sell.dc.html"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><path d="M12 5v14M5 12h14"/></svg>Nouvelle vente</a>
+</header>
+<section aria-label="Chiffres clés" style="display: flex; flex-wrap: wrap; border: 1px solid #d7d7d7">
+<div style="flex: 2 1 320px; box-sizing: border-box; padding: 24px; background: #00791b; color: #ffffff; display: flex; flex-direction: column; gap: 8px"><span>Vendu aujourd’hui</span><span style="font: 700 40px/48px Tomorrow, Sora, sans-serif">186&nbsp;400 FCFA</span><span style="font-size: 14px; line-height: 20px">14&nbsp;ventes</span></div>
+<div style="flex: 1 1 220px; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 8px"><span>À encaisser</span><span style="font: 600 24px/48px Tomorrow, Sora, sans-serif">92&nbsp;500&nbsp;FCFA</span><span class="s">3&nbsp;clients</span></div>
+<div style="flex: 1 1 220px; box-sizing: border-box; padding: 24px; border-left: 1px solid #d7d7d7; display: flex; flex-direction: column; gap: 8px"><span>À commander</span><span style="font: 600 24px/48px Tomorrow, Sora, sans-serif">3&nbsp;produits</span><span class="s">Dont 1 épuisé</span></div>
+</section>
+<section style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between"><h2 class="h">Activité de la boutique</h2>
+<div role="group" aria-label="Période" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex: 0 1 300px"><sc-for list="{{ periods }}" as="y" hint-placeholder-count="2"><button onClick="{{ y.pick }}" aria-pressed="{{ y.on }}" style="min-height: 44px; padding: 4px 8px; font-size: 14px; line-height: 20px; border: 1px solid {{ y.edge }}; background: {{ y.bg }}; color: {{ y.ink }}; font-weight: {{ y.w }}">{{ y.n }}</button></sc-for></div></div>
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: stretch">
+<div style="flex: 3 1 460px; min-width: 0; box-sizing: border-box; border: 1px solid #d7d7d7; padding: 24px; display: flex; flex-direction: column; gap: 24px">
+<div><h3 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 600">{{ salesTitle }}</h3><span class="s" aria-live="polite">{{ detail }}</span></div>
+<div style="display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-bottom: 1px solid #767676">
+<sc-for list="{{ bars }}" as="b" hint-placeholder-count="7"><button onClick="{{ b.pick }}" onMouseEnter="{{ b.pick }}" onFocus="{{ b.pick }}" aria-label="{{ b.label }}" style="height: 208px; padding: 0; border: 0; background: none; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px"><span style="font: 400 13px/20px 'JetBrains Mono', monospace; white-space: nowrap; color: {{ b.ink }}">{{ b.v }}</span><span style="display: block; width: 24px; height: {{ b.h }}; background: {{ b.fill }}"></span></button></sc-for>
+</div>
+<div aria-hidden="true" style="display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: -16px"><sc-for list="{{ bars }}" as="b" hint-placeholder-count="7"><span style="text-align: center; font-size: 14px; line-height: 20px; color: {{ b.ink }}; font-weight: {{ b.w }}">{{ b.n }}</span></sc-for></div>
+</div>
+<div style="flex: 2 1 300px; min-width: 0; box-sizing: border-box; border: 1px solid #d7d7d7; padding: 24px; display: flex; flex-direction: column; gap: 20px">
+<div><h3 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 600">Meilleures ventes, FCFA</h3><span class="s">{{ range }}</span></div>
+<sc-for list="{{ best }}" as="p" hint-placeholder-count="5"><div style="display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between; gap: 12px"><span style="font-size: 14px; line-height: 20px">{{ p.n }}</span><span class="m">{{ p.v }}</span></div><span style="display: block; height: 12px; width: {{ p.size }}; background: #00791b"></span></div></sc-for>
+</div>
+</div>
+</section>
+<div style="display: flex; flex-wrap: wrap; gap: 40px">
+<section style="flex: 3 1 440px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<h2 class="h">En attente de paiement</h2>
+<div>
+<sc-for list="{{ due }}" as="d" hint-placeholder-count="3">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 12px 0; border-top: 1px solid #d7d7d7">
+<span aria-hidden="true" style="flex: none; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; background: #f3ebfd; color: #6c33b0; font-size: 14px; font-weight: 600">{{ d.i }}</span>
+<div style="flex: 1 1 140px"><div style="font-weight: 600">{{ d.n }}</div><div style="font-size: 14px; line-height: 20px; color: {{ d.col }}">{{ d.when }}</div></div>
+<span class="m">{{ d.amt }}</span>
+<button class="b2" style="width: 148px" onClick="{{ d.send }}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><path d="M4 4h16v12H10l-5 4v-4H4z"/></svg>{{ d.btn }}</button>
+</div>
+</sc-for>
+</div>
+</section>
+<section style="flex: 2 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<h2 class="h">À commander</h2>
+<div><div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid #d7d7d7"><span style="font-weight: 600">Ampoule LED 9 W</span><span class="tag r">Épuisé</span></div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid #d7d7d7"><span style="font-weight: 600">Lait en poudre 400 g</span><span class="tag a">Reste 4</span></div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid #d7d7d7"><span style="font-weight: 600">Sucre 1 kg</span><span class="tag a">Reste 6</span></div>
+</div>
+</section>
+</div>
+<section style="display: flex; flex-direction: column; gap: 16px">
+<h2 class="h">Dernières ventes</h2>
+<div style="overflow-x: auto; border: 1px solid #d7d7d7"><table class="t" style="min-width: 620px"><thead><tr><th scope="col" style="width: 32%">Client</th><th scope="col" style="width: 18%">Facture</th><th scope="col" style="width: 14%">Heure</th><th scope="col" style="width: 18%">Statut</th><th scope="col" style="width: 18%; text-align: right">FCFA</th></tr></thead><tbody>
+<tr><th scope="row">Awa Traoré</th><td><span class="m">FAC-0142</span></td><td>11:42</td><td><span class="tag g">Payée</span></td><td style="text-align: right"><span class="m">30&nbsp;100</span></td></tr>
+<tr><th scope="row">Client de passage</th><td><span class="m">FAC-0141</span></td><td>11:20</td><td><span class="tag g">Payée</span></td><td style="text-align: right"><span class="m">6&nbsp;500</span></td></tr>
+<tr><th scope="row">Seydou Sangaré</th><td><span class="m">FAC-0140</span></td><td>10:55</td><td><span class="tag g">Payée</span></td><td style="text-align: right"><span class="m">29&nbsp;000</span></td></tr>
+<tr><th scope="row">Moussa Diarra</th><td><span class="m">FAC-0139</span></td><td>10:31</td><td><span class="tag a">À crédit</span></td><td style="text-align: right"><span class="m">35&nbsp;500</span></td></tr>
+<tr><th scope="row">Client de passage</th><td><span class="m">FAC-0138</span></td><td>09:48</td><td><span class="tag g">Payée</span></td><td style="text-align: right"><span class="m">2&nbsp;750</span></td></tr>
+</tbody></table></div>
+</section>
+</main>
+</div>
+</div>
+</script>
+<script type="text/plain" id="logic">
+class Component extends DCLogic {
+state = { sent: {}, per: '7 derniers jours', at: 6 };
+renderVals() {
+const s = this.state, week = s.per === '7 derniers jours', f = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, '\u00a0');
+const D = week ? [['Ven.', 'Vendredi 18 décembre', 231500, 19], ['Sam.', 'Samedi 19 décembre', 348200, 29], ['Dim.', 'Dimanche 20 décembre', 96300, 9], ['Lun.', 'Lundi 21 décembre', 268100, 22], ['Mar.', 'Mardi 22 décembre', 301500, 24], ['Mer.', 'Hier', 286000, 21], ['Auj.', 'Aujourd’hui, jusqu’ici', 186400, 14]] : [['1er au 6', 'Du 1er au 6 décembre', 640500, 50], ['7 au 13', 'Du 7 au 13 décembre', 948000, 74], ['14 au 20', 'Du 14 au 20 décembre', 1240000, 97], ['21 au 24', 'Du 21 décembre à aujourd’hui', 1042000, 81]];
+const B = week ? [['Riz 25 kg', 681500], ['Huile 5 L', 403000], ['Thé vert 250 g', 88000], ['Savon 400 g', 75000], ['Sucre 1 kg', 67600]] : [['Riz 25 kg', 1711000], ['Huile 5 L', 1040000], ['Thé vert 250 g', 230000], ['Savon 400 g', 195000], ['Sucre 1 kg', 175500]];
+const top = Math.max(...D.map((d) => d[2])), at = Math.min(s.at, D.length - 1);
+return { salesTitle: week ? 'Ventes par jour, FCFA' : 'Ventes par semaine, FCFA', range: week ? 'Du 18 au 24 décembre' : 'Du 1er au 24 décembre', detail: D[at][1] + '\u00a0: ' + f(D[at][2]) + '\u00a0FCFA, ' + D[at][3] + '\u00a0ventes',
+periods: ['7 derniers jours', 'Ce mois-ci'].map((n) => { const on = s.per === n; return { n, on, edge: on ? '#00791b' : '#767676', bg: on ? '#e6f4e8' : '#ffffff', ink: on ? '#00791b' : '#000000', w: on ? 600 : 400, pick: () => this.setState({ per: n, at: 6 }) }; }),
+bars: D.map((d, i) => ({ n: d[0], v: f(d[2]), h: Math.round(d[2] / top * 172) + 'px', fill: i === at ? '#00791b' : '#7dba89', ink: i === at ? '#000000' : '#555555', w: i === at ? 600 : 400, label: d[1] + ', ' + f(d[2]) + '\u00a0FCFA, ' + d[3] + '\u00a0ventes', pick: () => { if (s.at !== i) this.setState({ at: i }); } })),
+best: B.map((b) => ({ n: b[0], v: f(b[1]), size: (b[1] / B[0][1] * 100).toFixed(1) + '%' })),
+due: [['AK','Aminata Keïta','8\u00a0jours de retard','42 000','#a81c12'],['MD','Moussa Diarra','À payer demain','35 500','#7a4a00'],['IC','Ibrahim Coulibaly','À payer le 30 décembre','15 000','#555555']].map(([i,n,when,amt,col]) => ({ i, n, when, amt, col, btn: this.state.sent[n] ? 'Envoyé' : 'Relancer', send: () => this.setState({ sent: { ...this.state.sent, [n]: true } }) })) };
+}
+}
+</script>
+<script src="_sidebar.js"></script>
+<script src="_runtime.js"></script>
+<script>start()</script>
+</body>
+</html>

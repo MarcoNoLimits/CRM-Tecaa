@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
-import { cn } from '../../lib/utils';
 import { t } from '../../lib/i18n';
+import { Button } from './button';
 
 interface ConfirmButtonProps {
   label?: string;
@@ -22,8 +22,8 @@ export function ConfirmButton({ label = t('Delete'), confirmLabel = t('Click aga
   }, [armed]);
 
   return (
-    <button
-      type="button"
+    <Button
+      variant={armed ? 'danger' : 'secondary'}
       aria-label={armed ? confirmLabel : label || t('Delete')}
       disabled={disabled}
       onClick={(e) => {
@@ -31,16 +31,10 @@ export function ConfirmButton({ label = t('Delete'), confirmLabel = t('Click aga
         if (armed) onConfirm();
         setArmed(!armed);
       }}
-      className={cn(
-        'inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-[510] rounded-radius-md border transition-colors disabled:opacity-50',
-        armed
-          ? 'border-error text-error'
-          : 'border-border-default text-text-tertiary hover:text-error hover:border-border-hover',
-        className,
-      )}
+      className={className}
     >
-      <Trash2 size={14} aria-hidden />
+      <Trash2 size={20} strokeWidth={1.5} aria-hidden />
       {armed ? confirmLabel : label}
-    </button>
+    </Button>
   );
 }

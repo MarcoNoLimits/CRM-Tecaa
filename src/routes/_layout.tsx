@@ -1,26 +1,49 @@
+import { Suspense } from 'react';
 import { Outlet } from 'react-router-dom';
 import { Sidebar } from '../components/layout/Sidebar';
 import { Topbar } from '../components/layout/Topbar';
 import { GlobalShell } from '../components/layout/GlobalShell';
+import { Page, Skeleton } from '../components/ui';
 import { DemoBanner } from '../components/layout/DemoBanner';
 import { useAuth } from '../hooks/use-auth';
+import { t } from '../lib/i18n';
 
 export default function Layout() {
   // Initialize auth store subscription on layout mount
   useAuth();
 
   return (
-    <div className="flex h-screen bg-bg-primary">
-      <Sidebar />
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <DemoBanner />
-        <Topbar />
-        <main className="flex-1 overflow-auto pb-16 lg:pb-0">
-          <Outlet />
-        </main>
+    <div className="flex h-dvh flex-col bg-bg-primary print:block print:h-auto">
+      <a href="#content" className="sr-only focus:not-sr-only focus:absolute focus:z-[60] focus:bg-bg-surface focus:p-3">
+        {t('Skip to content')}
+      </a>
+      <div aria-hidden className="h-1 shrink-0 bg-flow print:hidden" />
+      <div className="flex min-h-0 flex-1 print:block">
+        <Sidebar />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <DemoBanner />
+          <Topbar />
+          <main id="content" tabIndex={-1} className="flex-1 overflow-auto pb-16 outline-none lg:pb-0">
+            <Suspense fallback={<PageLoading />}>
+              <Outlet />
+            </Suspense>
+          </main>
+        </div>
       </div>
       {/* Global command palette + all drawers + keyboard shortcuts */}
       <GlobalShell />
     </div>
+  );
+}
+
+function PageLoading() {
+  return (
+    <Page>
+      <p role="status" className="sr-only">
+        {t('Loading…')}
+      </p>
+      <Skeleton className="h-8 w-60" />
+      <Skeleton className="h-40 w-full" />
+    </Page>
   );
 }

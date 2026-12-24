@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guide de style TECAA CRM</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;family=Sora:wght@400;600&amp;family=Tomorrow:ital,wght@0,600;0,700;1,800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#00791b}a:hover{color:#000}
+.hex{font:400 13px/20px "JetBrains Mono",monospace;color:#555}
+.use{margin:0;font:400 14px/20px Sora,sans-serif;color:#555}
+.nm{font:600 16px/24px Sora,sans-serif}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="text/plain" id="template">
+<div style="box-sizing: border-box; background: #ffffff; color: #000000; font-family: Sora, system-ui, sans-serif">
+<div style="height: 6px; background: linear-gradient(60deg, #8c34e9, #1aa0c4 42%, #2dd047 80%)"></div>
+<div style="box-sizing: border-box; max-width: 1280px; margin: 0 auto; padding: 48px 40px 64px; display: flex; flex-direction: column; gap: 56px">
+
+<header style="display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-end; justify-content: space-between">
+<div style="display: flex; flex-direction: column; gap: 24px; max-width: 720px">
+<img src="../brand/tecaa-lockup-horizontal-black.svg" alt="TECAA" style="height: 40px; width: auto; align-self: flex-start">
+<h1 style="margin: 0; font-family: Tomorrow, Sora, sans-serif; font-size: 72px; line-height: 72px; font-weight: 800; font-style: italic">Vert, l’argent.<br>Violet, les gens.</h1>
+</div>
+<p style="margin: 0; max-width: 380px; font-size: 18px; line-height: 28px; color: #555555">La marque TECAA sur fond blanc, pour un écran que le commerçant regarde toute la journée. Une seule règle décide de chaque couleur.</p>
+</header>
+
+<section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 24px">
+<div style="background: #00791b; color: #ffffff; padding: 24px; min-height: 220px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 32px">
+<h2 style="margin: 0; font-family: Tomorrow, Sora, sans-serif; font-size: 40px; line-height: 48px; font-weight: 700">L’argent</h2>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 16px; line-height: 24px">Vendre, encaisser, payé, en stock. Chaque bouton principal est de ce vert.</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; line-height: 20px">accent #00791b</span></div>
+</div>
+<div style="background: #7d40c8; color: #ffffff; padding: 24px; min-height: 220px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 32px">
+<h2 style="margin: 0; font-family: Tomorrow, Sora, sans-serif; font-size: 40px; line-height: 48px; font-weight: 700">Les gens</h2>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 16px; line-height: 24px">Clients, prospects, conversations. Initiales et étiquettes des prospects, jamais un bouton.</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; line-height: 20px">purple-text #7d40c8</span></div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 24px">
+<h2 style="margin: 0; font-family: Tomorrow, Sora, sans-serif; font-size: 24px; line-height: 32px; font-weight: 600">Couleurs</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 32px 24px">
+<div style="display: flex; flex-direction: column; gap: 8px"><div style="height: 72px; background: #ffffff; border: 1px solid #d7d7d7"></div><span class="nm">void</span><span class="hex">#ffffff</span><p class="use">Page et cartes</p></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><div style="height: 72px; background: #f8f8f8; border: 1px solid #d7d7d7"></div><span class="nm">surface</span><span class="hex">#f8f8f8</span><p class="use">Menu, en-têtes de tableau</p></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><div style="height: 72px; background: #d7d7d7; border: 1px solid #d7d7d7"></div><span class="nm">line</span><span class="hex">#d7d7d7</span><p class="use">Séparations. Pas d’ombres</p></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><div style="height: 72px; background: #767676; border: 1px solid #767676"></div><span class="nm">line-strong</span><span class="hex">#767676</span><p class="use">Bords des champs et des boutons</p></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><div style="height: 72px; background: #555555; border: 1px solid #555555"></div><span class="nm">ink-muted</span><span class="hex">#555555</span><p class="use">Texte secondaire</p></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><div style="height: 72px; background: #000000; border: 1px solid #000000"></div><span class="nm">ink</span><span class="hex">#000000</span><p class="use">Texte et montants</p></div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 4px"><h2 style="margin: 0; font-family: Tomorrow, Sora, sans-serif; font-size: 24px; line-height: 32px; font-weight: 600">Couleurs de statut</h2><p class="use">Nouveau pour le CRM. Toujours un mot sur un fond pâle, pour que personne n’ait à deviner le sens d’une couleur.</p></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 24px">
+<div style="background: #e6f4e8; color: #00791b; padding: 24px; display: flex; flex-direction: column; gap: 4px"><span class="nm">Payé, en stock</span><span style="font: 400 13px/20px 'JetBrains Mono', monospace">#00791b sur #e6f4e8</span></div>
+<div style="background: #f3ebfd; color: #6c33b0; padding: 24px; display: flex; flex-direction: column; gap: 4px"><span class="nm">Nouveau prospect, envoyé</span><span style="font: 400 13px/20px 'JetBrains Mono', monospace">#6c33b0 sur #f3ebfd</span></div>
+<div style="background: #fff1d6; color: #7a4a00; padding: 24px; display: flex; flex-direction: column; gap: 4px"><span class="nm">Stock bas, bientôt à payer</span><span style="font: 400 13px/20px 'JetBrains Mono', monospace">#7a4a00 sur #fff1d6</span></div>
+<div style="background: #fdecea; color: #a81c12; padding: 24px; display: flex; flex-direction: column; gap: 4px"><span class="nm">Épuisé, en retard</span><span style="font: 400 13px/20px 'JetBrains Mono', monospace">#a81c12 sur #fdecea</span></div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 24px">
+<h2 style="margin: 0; font-family: Tomorrow, Sora, sans-serif; font-size: 24px; line-height: 32px; font-weight: 600">Typographie</h2>
+<div style="display: flex; flex-direction: column">
+<div style="display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; justify-content: space-between; padding: 16px 0; border-top: 1px solid #d7d7d7"><span style="font-family: Tomorrow, Sora, sans-serif; font-size: 40px; line-height: 48px; font-weight: 700">186&nbsp;400&nbsp;FCFA</span><span class="use">Tomorrow 700, 40/48. Le seul grand chiffre d’un écran</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; justify-content: space-between; padding: 16px 0; border-top: 1px solid #d7d7d7"><span style="font-family: Tomorrow, Sora, sans-serif; font-size: 24px; line-height: 32px; font-weight: 600">Produits</span><span class="use">Tomorrow 600, 24/32. Titres des écrans et des cartes</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; justify-content: space-between; padding: 16px 0; border-top: 1px solid #d7d7d7"><span style="font-size: 16px; line-height: 24px; font-weight: 600">Encaisser le client</span><span class="use">Sora 600, 16/24. Boutons et noms</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; justify-content: space-between; padding: 16px 0; border-top: 1px solid #d7d7d7"><span style="font-size: 14px; line-height: 20px">Awa Traoré a acheté 3 articles aujourd’hui</span><span class="use">Sora 400, 14/20. Tableaux et tout le reste</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; justify-content: space-between; padding: 16px 0; border-top: 1px solid #d7d7d7; border-bottom: 1px solid #d7d7d7"><span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; line-height: 20px">FAC-0142&nbsp;&nbsp;30 100</span><span class="use">JetBrains Mono 400, 13/20. Montants en colonnes, codes, codes-barres</span></div>
+</div>
+</section>
+
+<section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 40px 24px">
+<div style="display: flex; flex-direction: column; gap: 24px">
+<h2 style="margin: 0; font-family: Tomorrow, Sora, sans-serif; font-size: 24px; line-height: 32px; font-weight: 600">Espacements</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-end">
+<div style="display: flex; flex-direction: column; gap: 8px"><div style="width: 4px; height: 4px; background: #000000"></div><span class="hex">4</span></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><div style="width: 8px; height: 8px; background: #000000"></div><span class="hex">8</span></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><div style="width: 12px; height: 12px; background: #000000"></div><span class="hex">12</span></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><div style="width: 16px; height: 16px; background: #000000"></div><span class="hex">16</span></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><div style="width: 24px; height: 24px; background: #000000"></div><span class="hex">24</span></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><div style="width: 32px; height: 32px; background: #000000"></div><span class="hex">32</span></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><div style="width: 40px; height: 40px; background: #000000"></div><span class="hex">40</span></div>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 24px">
+<h2 style="margin: 0; font-family: Tomorrow, Sora, sans-serif; font-size: 24px; line-height: 32px; font-weight: 600">Formes</h2>
+<p style="margin: 0; font-size: 16px; line-height: 24px">Coins carrés et traits de 1&nbsp;px, comme le logo. Les étiquettes ont des coins de 2&nbsp;px. Tout ce qu’on touche fait au moins 44&nbsp;px de haut, pour marcher sur un téléphone au comptoir.</p>
+</div>
+</section>
+
+</div>
+</div>
+</script>
+<script type="text/plain" id="logic">
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+<script src="_sidebar.js"></script>
+<script src="_runtime.js"></script>
+<script>start()</script>
+</body>
+</html>

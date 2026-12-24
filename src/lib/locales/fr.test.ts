@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { fr } from './fr';
+import { areas, fr } from './fr';
 
 const sources = import.meta.glob('../../**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const migrations = import.meta.glob('../../../supabase/migrations/*.sql', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 
 describe('French texts', () => {
   it('covers every text passed to t()', () => {
@@ -14,6 +15,28 @@ describe('French texts', () => {
       }
     }
     expect([...missing]).toEqual([]);
+  });
+
+  it('covers every refusal of the SQL functions', () => {
+    const refusals = Object.values(migrations).flatMap((sql) => [...sql.matchAll(/RAISE EXCEPTION '((?:[^']|'')*)'/g)].map((match) => match[1].replace(/''/g, "'")));
+    expect(refusals.length).toBeGreaterThan(20);
+    expect([...new Set(refusals)].filter((text) => !(text in fr))).toEqual([]);
+  });
+
+  it('translates a text the same way in every area', () => {
+    const seen = new Map<string, string>();
+    for (const texts of Object.values(areas)) {
+      for (const [english, french] of Object.entries(texts)) {
+        expect(french, english).toBe(seen.get(english) ?? french);
+        seen.set(english, french);
+      }
+    }
+  });
+
+  it('is typeset in French', () => {
+    // ’ and never ', and a space that does not break before : ; ? ! % and »
+    const wrong = Object.values(fr).filter((text) => /'| [:;?!%»]|« /.test(text));
+    expect(wrong).toEqual([]);
   });
 
   it('keeps the placeholders of the English text', () => {

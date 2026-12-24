@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ajouter un produit</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;family=Sora:wght@400;600&amp;family=Tomorrow:ital,wght@0,600;0,700;1,800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#00791b}a:hover{color:#000}
+button,input,select{font-family:Sora,system-ui,sans-serif;font-size:16px;line-height:24px;border-radius:0;box-sizing:border-box}
+button{cursor:pointer}
+:focus-visible{outline:2px solid #00791b;outline-offset:2px}
+.b1,.b2,.b3{box-sizing:border-box;min-height:44px;padding:9px 20px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;white-space:nowrap}
+.b1{background:#00791b;color:#fff;border:1px solid #00791b}.b1:hover{background:#005f15;color:#fff}
+.b2{background:#fff;color:#000;border:1px solid #767676}.b2:hover{background:#ebebeb;color:#000}
+.b3{background:none;color:#00791b;border:1px solid transparent}.b3:hover{background:#e6f4e8;color:#00791b}
+.h{margin:0;font:600 24px/32px Tomorrow,Sora,sans-serif}
+.s{font-size:14px;line-height:20px;color:#555}
+.m{font:400 13px/20px "JetBrains Mono",monospace;white-space:nowrap}
+.tag{display:inline-block;padding:2px 8px;border-radius:2px;font-size:14px;line-height:20px;white-space:nowrap}
+.g{background:#e6f4e8;color:#00791b}.p{background:#f3ebfd;color:#6c33b0}.a{background:#fff1d6;color:#7a4a00}.r{background:#fdecea;color:#a81c12}
+.f{width:100%;min-height:44px;padding:9px 12px;border:1px solid #767676;background:#fff;color:#000}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;width:100%}
+.t th,.t td{text-align:left;padding:12px 16px;font-size:14px;line-height:20px;font-weight:400;border-bottom:1px solid #d7d7d7}
+.t thead th{background:#f8f8f8;color:#555}
+.t tbody th{font-weight:600}
+.t tbody tr:last-child th,.t tbody tr:last-child td{border-bottom:0}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="text/plain" id="template">
+<div style="box-sizing: border-box; font-family: Sora, system-ui, sans-serif; font-size: 16px; line-height: 24px; color: #000000; min-height: 1340px; background: #f8f8f8">
+<div style="height: 4px; background: linear-gradient(60deg, #8c34e9, #1aa0c4 42%, #2dd047 80%)"></div>
+<div style="display: flex; flex-wrap: wrap; align-items: stretch">
+<div style="flex: 1 1 232px; box-sizing: border-box"><dc-import name="Sidebar" active="Products" hint-size="100%,510px"></dc-import></div>
+<main style="flex: 999 1 560px; min-width: 0; min-height: 1336px; box-sizing: border-box; background: #ffffff; border-left: 1px solid #d7d7d7; padding: 32px 40px 40px; display: flex; flex-direction: column; gap: 32px">
+<header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between"><div><a href="Products.dc.html" style="font-size: 14px; line-height: 20px">Produits</a><h1 class="h">Ajouter un produit</h1></div><div style="display: flex; flex-wrap: wrap; gap: 12px"></div></header>
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+<div style="flex: 999 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+<section style="border: 1px solid #d7d7d7; padding: 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px"><h2 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 600">Le produit</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 24px"><div data-picture-slot style="width: 120px; height: 120px; flex: none; background: #f8f8f8; border: 1px solid #d7d7d7; display: flex; align-items: center; justify-content: center; color: #555555; font-size: 14px">Photo</div>
+<div style="flex: 1 1 280px; display: flex; flex-direction: column; gap: 20px"><div style="flex: none; min-width: 0; display: flex; flex-direction: column; gap: 8px"><label for="n" style="font-weight: 600">Nom</label><input id="n" class="f" value="{{ name }}" onChange="{{ setName }}"></div><div style="display: flex; flex-direction: column; gap: 8px"><label for="cat" style="font-weight: 600">Type</label><select id="cat" class="f"><option>Alimentation</option><option>Maison</option><option>Ajouter un type</option></select></div></div></div>
+</section>
+<section style="border: 1px solid #d7d7d7; padding: 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px"><h2 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 600">Comment le reconnaître</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 24px"><div style="flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 8px"><label for="ref" style="font-weight: 600">Référence</label><input id="ref" class="f" value="{{ ref }}" onChange="{{ setRef }}"><span class="s">{{ refNote }}</span></div>
+<div style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 8px"><label for="bar" style="font-weight: 600">Code-barres</label><div style="display: flex; gap: 8px"><input id="bar" class="f" value="{{ bar }}" onChange="{{ setBar }}" placeholder="Facultatif" style="flex: 1; min-width: 0"><button class="b2" onClick="{{ scan }}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M7 8v8M10 8v8M13.500 8v8M17 8v8"/></svg>Scanner</button></div><span class="s">Laissez vide si le produit n’en a pas</span></div></div>
+<label style="display: flex; gap: 12px; align-items: center; min-height: 44px"><input type="checkbox" checked="{{ serial }}" onChange="{{ setSerial }}" style="width: 20px; height: 20px; margin: 0; accent-color: #00791b"><span>Chaque pièce a son numéro de série (téléphones, ordinateurs)</span></label>
+<sc-if value="{{ serial }}" hint-placeholder-val="{{ false }}"><p class="s" style="margin: 0">Vous scannerez un numéro de série par pièce à l’arrivage et à la vente.</p></sc-if>
+</section>
+<section style="border: 1px solid #d7d7d7; padding: 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px"><h2 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 600">Prix, FCFA</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 24px"><div style="flex: 1 1 160px; min-width: 0; display: flex; flex-direction: column; gap: 8px"><label for="cost" style="font-weight: 600">Prix d’achat</label><input id="cost" class="f" value="{{ cost }}" onChange="{{ setCost }}"></div><div style="flex: 1 1 160px; min-width: 0; display: flex; flex-direction: column; gap: 8px"><label for="price" style="font-weight: 600">Prix de vente</label><input id="price" class="f" value="{{ price }}" onChange="{{ setPrice }}"></div><sc-if value="{{ taxed }}" hint-placeholder-val="{{ true }}"><div style="flex: 1 1 160px; min-width: 0; display: flex; flex-direction: column; gap: 8px"><label for="tax" style="font-weight: 600">TVA, %</label><input id="tax" class="f" value="{{ tax }}" onChange="{{ setTax }}"></div></sc-if></div>
+<label style="display: flex; gap: 12px; align-items: center; min-height: 44px"><input type="checkbox" checked="{{ taxed }}" onChange="{{ setTaxed }}" style="width: 20px; height: 20px; margin: 0; accent-color: #00791b"><span>Ajouter la TVA au prix de vente</span></label>
+<p style="margin: 0; padding: 12px 16px; background: {{ gainBg }}; color: {{ gainInk }}">{{ gain }}</p>
+</section>
+<section style="border: 1px solid #d7d7d7; padding: 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px"><h2 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 600">Stock</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 24px"><div style="flex: 1 1 160px; min-width: 0; display: flex; flex-direction: column; gap: 8px"><label for="qty" style="font-weight: 600">En boutique</label><input id="qty" class="f" value="{{ qty }}" onChange="{{ setQty }}"></div><div style="flex: 1 1 160px; min-width: 0; display: flex; flex-direction: column; gap: 8px"><label for="min" style="font-weight: 600">M’alerter à</label><input id="min" class="f" value="{{ min }}" onChange="{{ setMin }}"></div><div style="flex: 1 1 200px; display: flex; flex-direction: column; gap: 8px"><label for="sup" style="font-weight: 600">Fournisseur</label><select id="sup" class="f"><option>Aucun fournisseur</option><option>Grossiste Dabanani</option><option>Ajouter un fournisseur</option></select></div></div>
+</section>
+<div><button class="b3" onClick="{{ toggle }}" aria-expanded="{{ more }}" style="padding-left: 0">{{ moreText }}</button>
+<sc-if value="{{ more }}" hint-placeholder-val="{{ false }}"><section style="border: 1px solid #d7d7d7; padding: 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; margin-top: 12px"><div style="display: flex; flex-wrap: wrap; gap: 24px">
+<div style="flex: 1 1 200px; display: flex; flex-direction: column; gap: 8px"><label for="br" style="font-weight: 600">Marque</label><input id="br" class="f"></div>
+<div style="flex: 1 1 200px; display: flex; flex-direction: column; gap: 8px"><label for="un" style="font-weight: 600">Vendu par</label><select id="un" class="f"><option>Pièce</option><option>Kilo</option><option>Litre</option><option>Carton</option></select></div>
+</div><div style="display: flex; flex-direction: column; gap: 8px"><label for="de" style="font-weight: 600">Description sur les factures</label><input id="de" class="f"></div></section></sc-if></div>
+</div>
+<aside style="flex: 1 1 280px; border: 1px solid #d7d7d7; padding: 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; background: #f8f8f8">
+<h2 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 600">Dans votre boutique</h2>
+<div style="min-height: 128px; box-sizing: border-box; padding: 16px; border: 1px solid #d7d7d7; background: #ffffff; display: flex; flex-direction: column; justify-content: space-between; gap: 12px"><div><div style="font-weight: 600">{{ shown }}</div><span class="m" style="color: #555555">{{ ref }}</span></div><div style="display: flex; justify-content: space-between; gap: 8px"><span class="m">{{ pays }}</span><span style="font-size: 14px; line-height: 20px">Reste&nbsp;{{ qty }}</span></div></div>
+<sc-if value="{{ saved }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 12px 16px; background: #e6f4e8; color: #00791b">{{ savedText }}</p></sc-if>
+<button class="b1" onClick="{{ save }}" disabled="{{ noName }}" style="min-height: 56px">Enregistrer le produit</button>
+<button class="b2" onClick="{{ another }}">Enregistrer et ajouter un autre</button>
+</aside>
+</div>
+</main>
+</div>
+</div>
+</script>
+<script type="text/plain" id="logic">
+class Component extends DCLogic {
+state = { name: 'Riz basmati 5 kg', ref: 'RIZ-002', own: false, bar: '', cost: 4200, price: 5000, qty: 24, min: 6, taxed: true, tax: 18, serial: false, more: false, saved: '' };
+renderVals() {
+const f = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, '\u00a0'), num = (v) => Number(String(v).replace(/[^\d]/g, '')) || 0, s = this.state;
+const auto = (n) => { const k = n.normalize('NFD').replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || 'NOU'; return k + (k === 'RIZ' ? '-002' : '-001'); }, set = (o) => this.setState({ saved: '', ...o }), g = s.price - s.cost, pays = s.price + (s.taxed ? Math.round(s.price * s.tax / 100) : 0);
+return { name: s.name, ref: s.ref, bar: s.bar, cost: f(s.cost), price: f(s.price), qty: f(s.qty), min: f(s.min), taxed: s.taxed, tax: s.tax, pays: f(pays), serial: s.serial, more: s.more, noName: !s.name.trim(), shown: s.name || 'Nom du produit',
+setName: (e) => set({ name: e.target.value, ref: s.own ? s.ref : auto(e.target.value) }), setRef: (e) => set({ ref: e.target.value.toUpperCase(), own: true }), setBar: (e) => set({ bar: e.target.value }), scan: () => set({ bar: '6130012010014' }),
+setCost: (e) => set({ cost: num(e.target.value) }), setPrice: (e) => set({ price: num(e.target.value) }), setTax: (e) => set({ tax: num(e.target.value) }), setTaxed: () => set({ taxed: !s.taxed }), setQty: (e) => set({ qty: num(e.target.value) }), setMin: (e) => set({ min: num(e.target.value) }),
+setSerial: () => set({ serial: !s.serial }), toggle: () => this.setState({ more: !s.more }), moreText: s.more ? 'Masquer les détails' : 'Ajouter marque, unité ou description',
+refNote: s.own ? 'Votre propre code' : 'Créée pour vous. Vous pouvez la changer', gain: (s.taxed ? 'Le client paie ' + f(pays) + '\u00a0FCFA avec la TVA. ' : '') + (g >= 0 ? 'Vous gagnez ' + f(g) + '\u00a0FCFA par pièce' : 'Vous perdez ' + f(-g) + '\u00a0FCFA par pièce'), gainBg: g >= 0 ? '#e6f4e8' : '#fdecea', gainInk: g >= 0 ? '#00791b' : '#a81c12',
+saved: !!s.saved, savedText: s.saved + ' est dans vos produits', save: () => this.setState({ saved: s.name }), another: () => this.setState({ saved: s.name || '', name: '', ref: 'NOU-001', own: false, bar: '', cost: 0, price: 0, qty: 0, min: 0, serial: false }) };
+}
+}
+</script>
+<script src="_sidebar.js"></script>
+<script src="_runtime.js"></script>
+<script>start()</script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Factures et documents</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;family=Sora:wght@400;600&amp;family=Tomorrow:ital,wght@0,600;0,700;1,800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#00791b}a:hover{color:#000}
+button,input,select{font-family:Sora,system-ui,sans-serif;font-size:16px;line-height:24px;border-radius:0;box-sizing:border-box}
+button{cursor:pointer}
+:focus-visible{outline:2px solid #00791b;outline-offset:2px}
+.b1,.b2,.b3{box-sizing:border-box;min-height:44px;padding:9px 20px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;white-space:nowrap}
+.b1{background:#00791b;color:#fff;border:1px solid #00791b}.b1:hover{background:#005f15;color:#fff}
+.b2{background:#fff;color:#000;border:1px solid #767676}.b2:hover{background:#ebebeb;color:#000}
+.b3{background:none;color:#00791b;border:1px solid transparent}.b3:hover{background:#e6f4e8;color:#00791b}
+.h{margin:0;font:600 24px/32px Tomorrow,Sora,sans-serif}
+.s{font-size:14px;line-height:20px;color:#555}
+.m{font:400 13px/20px "JetBrains Mono",monospace;white-space:nowrap}
+.tag{display:inline-block;padding:2px 8px;border-radius:2px;font-size:14px;line-height:20px;white-space:nowrap}
+.g{background:#e6f4e8;color:#00791b}.p{background:#f3ebfd;color:#6c33b0}.a{background:#fff1d6;color:#7a4a00}.r{background:#fdecea;color:#a81c12}
+.f{width:100%;min-height:44px;padding:9px 12px;border:1px solid #767676;background:#fff;color:#000}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;width:100%}
+.t th,.t td{text-align:left;padding:12px 16px;font-size:14px;line-height:20px;font-weight:400;border-bottom:1px solid #d7d7d7}
+.t thead th{background:#f8f8f8;color:#555}
+.t tbody th{font-weight:600}
+.t tbody tr:last-child th,.t tbody tr:last-child td{border-bottom:0}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="text/plain" id="template">
+<div style="box-sizing: border-box; font-family: Sora, system-ui, sans-serif; font-size: 16px; line-height: 24px; color: #000000; min-height: 1080px; background: #f8f8f8">
+<div style="height: 4px; background: linear-gradient(60deg, #8c34e9, #1aa0c4 42%, #2dd047 80%)"></div>
+<div style="display: flex; flex-wrap: wrap; align-items: stretch">
+<div style="flex: 1 1 232px; box-sizing: border-box"><dc-import name="Sidebar" active="Invoices" hint-size="100%,420px"></dc-import></div>
+<main style="flex: 999 1 560px; min-width: 0; min-height: 1076px; box-sizing: border-box; background: #ffffff; border-left: 1px solid #d7d7d7; padding: 32px 40px 40px; display: flex; flex-direction: column; gap: 32px">
+<header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between"><div><h1 class="h">Factures</h1></div><div style="display: flex; flex-wrap: wrap; gap: 12px"><a class="b1" href="InvoiceNew.dc.html"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><path d="M12 5v14M5 12h14"/></svg>Nouveau document</a></div></header>
+<section aria-label="Chiffres clés" style="display: flex; flex-wrap: wrap; border: 1px solid #d7d7d7"><div style="flex: 1 1 200px; box-sizing: border-box; padding: 20px 24px; border-left: 0; display: flex; flex-direction: column; gap: 4px"><span>À encaisser</span><span style="font: 600 24px/32px Tomorrow, Sora, sans-serif; color: #000000">92&nbsp;500&nbsp;FCFA</span><span class="s">3&nbsp;factures</span></div><div style="flex: 1 1 200px; box-sizing: border-box; padding: 20px 24px; border-left: 1px solid #d7d7d7; display: flex; flex-direction: column; gap: 4px"><span>Pas encore dû</span><span style="font: 600 24px/32px Tomorrow, Sora, sans-serif; color: #000000">50&nbsp;500&nbsp;FCFA</span><span class="s">2&nbsp;factures</span></div><div style="flex: 1 1 200px; box-sizing: border-box; padding: 20px 24px; border-left: 1px solid #d7d7d7; display: flex; flex-direction: column; gap: 4px"><span>En retard</span><span style="font: 600 24px/32px Tomorrow, Sora, sans-serif; color: #a81c12">42&nbsp;000&nbsp;FCFA</span><span class="s">1&nbsp;facture</span></div></section>
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end"><div style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 8px"><label for="iq" style="font-weight: 600">Chercher un document</label><input id="iq" class="f" type="search" placeholder="Numéro ou client" value="{{ q }}" onChange="{{ find }}"></div>
+<div style="flex: 2 1 460px"><div role="group" aria-label="Afficher" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr))"><sc-for list="{{ tabs }}" as="y" hint-placeholder-count="3"><button onClick="{{ y.pick }}" aria-pressed="{{ y.on }}" style="min-height: 44px; padding: 4px 8px; font-size: 14px; line-height: 20px; border: 1px solid {{ y.edge }}; background: {{ y.bg }}; color: {{ y.ink }}; font-weight: {{ y.w }}">{{ y.n }}</button></sc-for></div></div></div>
+<div style="overflow-x: auto; border: 1px solid #d7d7d7"><table class="t" style="min-width: 860px"><thead><tr><th scope="col" style="width: 21%">Document</th><th scope="col" style="width: 21%">Client</th><th scope="col" style="width: 11%">Date</th><th scope="col" style="width: 17%">Statut</th><th scope="col" style="width: 12%; text-align: right">FCFA</th><th scope="col" style="width: 18%">À faire</th></tr></thead><tbody>
+<sc-for list="{{ rows }}" as="r" hint-placeholder-count="9"><tr><th scope="row"><a href="InvoiceDetail.dc.html" class="m" style="color: #000000">{{ r.no }}</a><div class="s" style="font-weight: 400">{{ r.kind }}</div></th><td>{{ r.who }}</td><td>{{ r.date }}</td><td><span class="tag" style="background: {{ r.b }}; color: {{ r.i }}">{{ r.st }}</span></td><td style="text-align: right"><span class="m">{{ r.amt }}</span></td><td><sc-if value="{{ r.has }}" hint-placeholder-val="{{ true }}"><button class="b2" onClick="{{ r.go }}" style="width: 100%; padding: 9px 8px; font-size: 14px">{{ r.act }}</button></sc-if></td></tr></sc-for>
+</tbody></table></div>
+<sc-if value="{{ none }}" hint-placeholder-val="{{ false }}"><p style="margin: 0">Aucun résultat. Essayez un autre numéro ou un autre nom.</p></sc-if>
+</main>
+</div>
+</div>
+</script>
+<script type="text/plain" id="logic">
+class Component extends DCLogic {
+state = { tab: 'Tout', q: '', did: {} };
+renderVals() {
+const seg = (names, cur, pick) => names.map((n) => { const on = cur === n; return { n, on, edge: on ? '#00791b' : '#767676', bg: on ? '#e6f4e8' : '#ffffff', ink: on ? '#00791b' : '#000000', w: on ? 600 : 400, pick: () => pick(n) }; });
+const s = this.state, G = ['#e6f4e8', '#00791b'], PU = ['#f3ebfd', '#6c33b0'], A = ['#fff1d6', '#7a4a00'], R = ['#fdecea', '#a81c12'];
+const D = [['FAC-0142', 'Payée comptant', 'Awa Traoré', '24 déc.', 'Payée', G, '30 100', '', '', 'Payées'], ['FAC-0139', 'Facture', 'Moussa Diarra', '24 déc.', 'À payer demain', A, '35 500', 'Relancer', 'Relance envoyée', 'À encaisser'], ['DEV-0021', 'Devis', 'Oumar Touré', '24 déc.', 'Envoyé', PU, '217 500', 'Facturer', 'Facturé', 'Devis'], ['BL-0012', 'Bon de livraison', 'Hôtel du Fleuve', '23 déc.', 'À facturer', A, '64 000', 'Facturer', 'Facturé', 'Livraisons'], ['AV-0007', 'Avoir sur FAC-0133', 'Seydou Sangaré', '23 déc.', 'Remboursé', G, '\u22126 500', '', '', 'Avoirs'], ['PRO-0004', 'Proforma', 'École Les Rôniers', '22 déc.', 'Envoyé', PU, '85 000', 'Facturer', 'Facturé', 'Devis'], ['FAC-0125', 'Facture', 'Ibrahim Coulibaly', '15 déc.', 'À payer le 30 déc.', A, '15 000', 'Relancer', 'Relance envoyée', 'À encaisser'], ['FAC-0118', 'Facture', 'Aminata Keïta', '1er déc.', '8 jours de retard', R, '42 000', 'Relancer', 'Relance envoyée', 'À encaisser']];
+const rows = D.filter((d) => (s.tab === 'Tout' || d[9] === s.tab) && (d[0] + ' ' + d[2]).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes(s.q.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase())).map((d) => ({ no: d[0], kind: d[1], who: d[2], date: d[3], st: d[4], b: d[5][0], i: d[5][1], amt: d[6].replace(/ /g, '\u00a0'), has: !!d[7], act: s.did[d[0]] ? d[8] : d[7], go: () => this.setState({ did: { ...s.did, [d[0]]: true } }) }));
+return { rows, none: !rows.length, q: s.q, find: (e) => this.setState({ q: e.target.value }), tabs: seg(['Tout', 'À encaisser', 'Payées', 'Devis', 'Livraisons', 'Avoirs'], s.tab, (tab) => this.setState({ tab })) };
+}
+}
+</script>
+<script src="_sidebar.js"></script>
+<script src="_runtime.js"></script>
+<script>start()</script>
+</body>
+</html>

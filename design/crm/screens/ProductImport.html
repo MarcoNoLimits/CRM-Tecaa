@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ajouter plusieurs produits</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;family=Sora:wght@400;600&amp;family=Tomorrow:ital,wght@0,600;0,700;1,800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#00791b}a:hover{color:#000}
+button,input,select{font-family:Sora,system-ui,sans-serif;font-size:16px;line-height:24px;border-radius:0;box-sizing:border-box}
+button{cursor:pointer}
+:focus-visible{outline:2px solid #00791b;outline-offset:2px}
+.b1,.b2,.b3{box-sizing:border-box;min-height:44px;padding:9px 20px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;white-space:nowrap}
+.b1{background:#00791b;color:#fff;border:1px solid #00791b}.b1:hover{background:#005f15;color:#fff}
+.b2{background:#fff;color:#000;border:1px solid #767676}.b2:hover{background:#ebebeb;color:#000}
+.b3{background:none;color:#00791b;border:1px solid transparent}.b3:hover{background:#e6f4e8;color:#00791b}
+.h{margin:0;font:600 24px/32px Tomorrow,Sora,sans-serif}
+.s{font-size:14px;line-height:20px;color:#555}
+.m{font:400 13px/20px "JetBrains Mono",monospace;white-space:nowrap}
+.tag{display:inline-block;padding:2px 8px;border-radius:2px;font-size:14px;line-height:20px;white-space:nowrap}
+.g{background:#e6f4e8;color:#00791b}.p{background:#f3ebfd;color:#6c33b0}.a{background:#fff1d6;color:#7a4a00}.r{background:#fdecea;color:#a81c12}
+.f{width:100%;min-height:44px;padding:9px 12px;border:1px solid #767676;background:#fff;color:#000}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;width:100%}
+.t th,.t td{text-align:left;padding:12px 16px;font-size:14px;line-height:20px;font-weight:400;border-bottom:1px solid #d7d7d7}
+.t thead th{background:#f8f8f8;color:#555}
+.t tbody th{font-weight:600}
+.t tbody tr:last-child th,.t tbody tr:last-child td{border-bottom:0}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="text/plain" id="template">
+<div style="box-sizing: border-box; font-family: Sora, system-ui, sans-serif; font-size: 16px; line-height: 24px; color: #000000; min-height: 780px; background: #f8f8f8">
+<div style="height: 4px; background: linear-gradient(60deg, #8c34e9, #1aa0c4 42%, #2dd047 80%)"></div>
+<div style="display: flex; flex-wrap: wrap; align-items: stretch">
+<div style="flex: 1 1 232px; box-sizing: border-box"><dc-import name="Sidebar" active="Products" hint-size="100%,510px"></dc-import></div>
+<main style="flex: 999 1 560px; min-width: 0; min-height: 776px; box-sizing: border-box; background: #ffffff; border-left: 1px solid #d7d7d7; padding: 32px 40px 40px; display: flex; flex-direction: column; gap: 32px">
+<header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between"><div><a href="Products.dc.html" style="font-size: 14px; line-height: 20px">Produits</a><h1 class="h">Ajouter plusieurs produits</h1><span class="s">{{ sub }}</span></div><div style="display: flex; flex-wrap: wrap; gap: 12px"></div></header>
+<sc-if value="{{ isStart }}" hint-placeholder-val="{{ true }}">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 24px">
+<section onDragOver="{{ over }}" onDragLeave="{{ leave }}" onDrop="{{ drop }}" style="border: 2px dashed {{ dropEdge }}; background: {{ dropBg }}; padding: 32px 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; color: #000000">
+<span style="color: #00791b"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5"/></svg></span><div><h2 class="h">Un fichier</h2><p style="margin: 4px 0 0">Excel ou CSV. Déposez-le ici, ou choisissez-le.</p></div>
+<label for="file" class="b1" style="margin-top: auto; cursor: pointer">Choisir un fichier</label><input id="file" type="file" accept=".xlsx,.csv,.txt,.tsv" onChange="{{ choose }}" style="position: absolute; width: 1px; height: 1px; opacity: 0">
+</section>
+<section style="border: 1px solid #d7d7d7; padding: 32px 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<div><h2 class="h">Copier-coller</h2><p style="margin: 4px 0 0">Copiez les lignes dans Excel ou Google Sheets, collez-les ici.</p></div>
+<textarea class="f" aria-label="Lignes copiées" value="{{ text }}" onChange="{{ setText }}" placeholder="Collez ici" style="height: 96px; resize: vertical; font: 400 13px/20px 'JetBrains Mono', monospace; box-sizing: border-box; border-radius: 0"></textarea>
+<button class="b2" onClick="{{ paste }}" style="margin-top: auto">Lire les lignes</button>
+</section>
+<section style="border: 1px solid #d7d7d7; padding: 32px 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<div><h2 class="h">Remplir un tableau</h2><p style="margin: 4px 0 0">Pas de liste&nbsp;? Tapez ou scannez vos produits, une ligne chacun.</p></div>
+<button class="b2" onClick="{{ blank }}" style="margin-top: auto">Ouvrir le tableau</button>
+</section>
+</div>
+<sc-if value="{{ err }}" hint-placeholder-val="{{ false }}"><p role="alert" style="margin: 0; padding: 16px; background: #fdecea; color: #a81c12">{{ err }}</p></sc-if>
+<section style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between"><div><h2 class="h">À quoi ressemble une bonne liste</h2><span class="s">Seuls le nom et le prix de vente sont obligatoires. L’ordre des colonnes n’a pas d’importance.</span></div><button class="b2" onClick="{{ sample }}">Essayer avec un exemple</button></div>
+<div style="overflow-x: auto; border: 1px solid #d7d7d7"><table class="t" style="min-width: 720px"><thead><tr><th scope="col" style="width: 26%">Nom</th><th scope="col" style="width: 14%">Référence</th><th scope="col" style="width: 20%">Code-barres</th><th scope="col" style="width: 14%; text-align: right">Prix d’achat</th><th scope="col" style="width: 14%; text-align: right">Prix de vente</th><th scope="col" style="width: 12%; text-align: right">Quantité</th></tr></thead><tbody>
+<tr><th scope="row">Spaghetti 500 g</th><td><span class="m">SPA-001</span></td><td><span class="m">6130012011035</span></td><td style="text-align: right"><span class="m">350</span></td><td style="text-align: right"><span class="m">500</span></td><td style="text-align: right"><span class="m">60</span></td></tr>
+<tr><th scope="row">Eau minérale 1,5 L</th><td class="s">Créée pour vous</td><td><span class="m">6130012011066</span></td><td style="text-align: right"><span class="m">250</span></td><td style="text-align: right"><span class="m">350</span></td><td style="text-align: right"><span class="m">96</span></td></tr>
+</tbody></table></div></section>
+</sc-if>
+<sc-if value="{{ isCheck }}" hint-placeholder-val="{{ false }}">
+<section aria-label="Résumé" style="display: flex; flex-wrap: wrap; border: 1px solid #d7d7d7">
+<div style="flex: 1 1 200px; box-sizing: border-box; padding: 20px 24px"><div>Nouveaux</div><div style="font: 600 24px/32px Tomorrow, Sora, sans-serif; color: #00791b">{{ nNew }}</div></div>
+<div style="flex: 1 1 200px; box-sizing: border-box; padding: 20px 24px; border-left: 1px solid #d7d7d7"><div>Déjà dans vos produits</div><div style="font: 600 24px/32px Tomorrow, Sora, sans-serif">{{ nOld }}</div></div>
+<div style="flex: 1 1 200px; box-sizing: border-box; padding: 20px 24px; border-left: 1px solid #d7d7d7"><div>À corriger</div><div style="font: 600 24px/32px Tomorrow, Sora, sans-serif; color: {{ badInk }}">{{ nBad }}</div></div>
+</section>
+<sc-if value="{{ hasCols }}" hint-placeholder-val="{{ true }}">
+<section style="background: #f8f8f8; border: 1px solid #d7d7d7; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px"><div><h2 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 600">Vos colonnes</h2><span class="s">{{ colNote }}</span></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); gap: 16px"><sc-for list="{{ cols }}" as="c" hint-placeholder-count="6"><label style="display: flex; flex-direction: column; gap: 4px; min-width: 0"><span style="font-size: 14px; line-height: 20px">{{ c.n }}</span><select class="f" value="{{ c.v }}" onChange="{{ c.set }}" style="font-size: 14px; padding: 9px 8px; border-color: {{ c.edge }}"><option value="">Aucune</option><sc-for list="{{ heads }}" as="o" hint-placeholder-count="6"><option value="{{ o.i }}">{{ o.t }}</option></sc-for></select></label></sc-for></div></section></sc-if>
+<div style="display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: flex-end; justify-content: space-between">
+<div style="flex: 0 1 460px"><div role="group" aria-label="Lignes à montrer" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr))"><sc-for list="{{ tabs }}" as="y" hint-placeholder-count="3"><button onClick="{{ y.pick }}" aria-pressed="{{ y.on }}" style="min-height: 44px; padding: 4px 8px; font-size: 14px; line-height: 20px; border: 1px solid {{ y.edge }}; background: {{ y.bg }}; color: {{ y.ink }}; font-weight: {{ y.w }}">{{ y.n }}</button></sc-for></div></div>
+<sc-if value="{{ showOld }}" hint-placeholder-val="{{ true }}"><div style="flex: 0 1 460px; display: flex; flex-direction: column; gap: 8px"><span style="font-size: 14px; line-height: 20px">Pour les produits que vous avez déjà</span><div role="group" aria-label="Produits déjà présents" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr))"><sc-for list="{{ olds }}" as="y" hint-placeholder-count="3"><button onClick="{{ y.pick }}" aria-pressed="{{ y.on }}" style="min-height: 44px; padding: 4px 8px; font-size: 14px; line-height: 20px; border: 1px solid {{ y.edge }}; background: {{ y.bg }}; color: {{ y.ink }}; font-weight: {{ y.w }}">{{ y.n }}</button></sc-for></div></div></sc-if></div>
+<div style="overflow-x: auto; border: 1px solid #d7d7d7"><table class="t" style="min-width: 960px"><thead><tr><th scope="col" style="width: 22%">Nom</th><th scope="col" style="width: 11%">Référence</th><th scope="col" style="width: 16%">Code-barres</th><th scope="col" style="width: 10%; text-align: right">Achat</th><th scope="col" style="width: 10%; text-align: right">Vente</th><th scope="col" style="width: 8%; text-align: right">Quantité</th><th scope="col" style="width: 15%">État</th><th scope="col" style="width: 8%"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden">Retirer</span></th></tr></thead><tbody>
+<sc-for list="{{ rows }}" as="r" hint-placeholder-count="10"><tr><td style="padding: 8px 6px"><input class="f" aria-label="{{ r.nL }}" value="{{ r.n }}" onChange="{{ r.nS }}" style="padding: 9px 8px; font-size: 14px; text-align: left; border-color: {{ r.nE }}"></td><td style="padding: 8px 6px"><input class="f" aria-label="{{ r.refL }}" value="{{ r.ref }}" onChange="{{ r.refS }}" style="padding: 9px 8px; font-size: 14px; text-align: left; border-color: {{ r.refE }}"></td><td style="padding: 8px 6px"><input class="f" aria-label="{{ r.barL }}" value="{{ r.bar }}" onChange="{{ r.barS }}" style="padding: 9px 8px; font-size: 14px; text-align: left; border-color: {{ r.barE }}"></td><td style="padding: 8px 6px"><input class="f" aria-label="{{ r.cL }}" value="{{ r.c }}" onChange="{{ r.cS }}" style="padding: 9px 8px; font-size: 14px; text-align: right; border-color: {{ r.cE }}"></td><td style="padding: 8px 6px"><input class="f" aria-label="{{ r.pL }}" value="{{ r.p }}" onChange="{{ r.pS }}" style="padding: 9px 8px; font-size: 14px; text-align: right; border-color: {{ r.pE }}"></td><td style="padding: 8px 6px"><input class="f" aria-label="{{ r.qL }}" value="{{ r.q }}" onChange="{{ r.qS }}" style="padding: 9px 8px; font-size: 14px; text-align: right; border-color: {{ r.qE }}"></td><td style="padding: 8px 6px 8px 12px"><span style="display: inline-block; padding: 2px 8px; border-radius: 2px; background: {{ r.tb }}; color: {{ r.ti }}">{{ r.st }}</span></td><td style="padding: 8px 6px"><button class="b3" onClick="{{ r.del }}" aria-label="{{ r.delL }}" style="padding: 0 4px; font-size: 14px; font-weight: 400; color: #555555">Retirer</button></td></tr></sc-for>
+</tbody></table></div>
+<sc-if value="{{ more }}" hint-placeholder-val="{{ false }}"><p class="s" style="margin: 0">{{ more }}</p></sc-if>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between"><div style="display: flex; flex-wrap: wrap; gap: 12px"><button class="b2" onClick="{{ addRow }}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><path d="M12 5v14M5 12h14"/></svg>Ajouter une ligne</button><button class="b3" onClick="{{ restart }}">Changer de liste</button></div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center"><span class="s">{{ skipNote }}</span><button class="b1" onClick="{{ save }}" disabled="{{ cannot }}" style="min-height: 56px; min-width: 260px">{{ cta }}</button></div></div>
+</sc-if>
+<sc-if value="{{ isDone }}" hint-placeholder-val="{{ false }}">
+<div style="max-width: 560px; display: flex; flex-direction: column; gap: 16px"><div style="background: #e6f4e8; color: #00791b; padding: 24px; display: flex; flex-direction: column; gap: 8px"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><path d="m5 12 5 5 9-10"/></svg><span style="font: 600 24px/32px Tomorrow, Sora, sans-serif">{{ doneTitle }}</span><span>{{ doneText }}</span></div>
+<a class="b1" href="Products.dc.html">Voir mes produits</a><button class="b2" onClick="{{ undo }}">Annuler l’import</button><button class="b3" onClick="{{ restart }}">Ajouter une autre liste</button></div>
+</sc-if>
+</main>
+</div>
+</div>
+</script>
+<script type="text/plain" id="logic">
+class Component extends DCLogic {
+constructor(p) { super(p); this.state = this.empty(); }
+empty() { return { step: 'start', heads: [], raw: [], map: {}, rows: [], tab: 'Tout', old: 'Mettre à jour le prix', text: '', err: '', over: false, file: '' }; }
+sampleState() {
+const T = [['Désignation', 'Réf', 'Code barre', 'PA', 'PV', 'Qté'], ['Riz 25 kg', 'RIZ-001', '6130012004518', '12600', '14800', '10'], ['Tomate concentrée 400 g', '', '6130012011028', '450', '600', '48'], ['Spaghetti 500 g', '', '6130012011035', '350', '500', '60'], ['Café soluble 50 g', 'CAF-050', '6130012011042', '900', '1 200', '24'], ['Mayonnaise 500 ml', '', '6130012011059', '1300', '', '12'], ['Eau minérale 1,5 L', '', '6130012011066', '250', '350', '96'], ['Sucre 1 kg', '', '6130012001180', '540', '675', '20'], ['Sardines 125 g', '', '6130012011073', '400', '550', '72'], ['Biscuits 100 g', '', '6,13001E+12', '120', '150', '100'], ['Dentifrice 75 ml', '', '', '500', '450', '30'], ['Couches taille 4', '', '6130012011097', '4800', '6000', '15']];
+return this.load(T, 'produits-boutique.xlsx');
+}
+key(v) { return String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+num(v) { let t = String(v == null ? '' : v).replace(/fcfa|cfa|xof|kz/gi, '').replace(/[\s\u00a0\u202f]/g, ''); if (t === '') return null; if (/^\d{1,3}([.,]\d{3})+$/.test(t)) t = t.replace(/[.,]/g, ''); t = t.replace(',', '.'); return /^\d+(\.\d+)?$/.test(t) ? Math.round(Number(t)) : NaN; }
+load(table, file) {
+const clean = table.map((r) => r.map((c) => String(c == null ? '' : c).trim())).filter((r) => r.some((c) => c));
+if (!clean.length) return { ...this.empty(), err: 'Cette liste est vide. Vérifiez le fichier, puis réessayez.' };
+const W = { n: ['nom', 'designation', 'produit', 'article', 'libelle', 'nom du produit', 'name', 'product', 'nome', 'descricao'], ref: ['reference', 'ref', 'code', 'code article', 'code produit', 'sku', 'referencia'], bar: ['code barres', 'code barre', 'codebarre', 'codebarres', 'ean', 'ean13', 'gtin', 'barcode', 'codigo de barras'], c: ['prix d achat', 'prix achat', 'pa', 'achat', 'cout', 'cost', 'preco de custo', 'preco fornecedor'], p: ['prix de vente', 'prix vente', 'pv', 'vente', 'prix', 'prix unitaire', 'price', 'pvp', 'preco'], q: ['quantite', 'qte', 'stock', 'qty', 'quantity', 'qtd', 'nombre'] };
+const first = clean[0].map((c) => this.key(c)), known = Object.keys(W).some((k) => first.some((h) => W[k].includes(h))), width = Math.max(...clean.map((r) => r.length));
+const heads = known ? Array.from({ length: width }, (_, i) => clean[0][i] || 'Colonne ' + (i + 1)) : Array.from({ length: width }, (_, i) => 'Colonne ' + (i + 1)), raw = known ? clean.slice(1) : clean, map = {}, used = {};
+Object.keys(W).forEach((k) => { map[k] = ''; if (known) for (const w of W[k]) { const i = first.findIndex((h, j) => h === w && !used[j]); if (i >= 0) { map[k] = String(i); used[i] = true; break; } } });
+if (!known) map.n = '0';
+if (!raw.length) return { ...this.empty(), err: 'Le fichier contient des titres, mais aucun produit.' };
+return { ...this.empty(), step: 'check', heads, raw, map, file, rows: this.rowsFrom(raw, map) };
+}
+rowsFrom(raw, map) { return raw.map((r, id) => { const g = (k) => map[k] === '' ? '' : r[Number(map[k])] || ''; return { id, n: g('n'), ref: g('ref').toUpperCase(), bar: g('bar'), c: g('c'), p: g('p'), q: g('q') }; }); }
+parseText(t) {
+t = t.replace(/^\ufeff/, ''); const line = t.split(/\r?\n/)[0] || '', sep = ['\t', ';', ','].map((s) => [s, line.split(s).length]).sort((a, b) => b[1] - a[1])[0][0], out = [[]]; let cell = '', q = false;
+for (let i = 0; i < t.length; i++) { const ch = t[i]; if (q) { if (ch === '"') { if (t[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; } else if (ch === '"' && cell === '') q = true; else if (ch === sep) { out[out.length - 1].push(cell); cell = ''; } else if (ch === '\n') { out[out.length - 1].push(cell); cell = ''; out.push([]); } else if (ch !== '\r') cell += ch; }
+out[out.length - 1].push(cell); return out;
+}
+async unzip(buf, want) {
+const d = new DataView(buf), u = new Uint8Array(buf); let e = u.length - 22; while (e >= 0 && d.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) throw new Error('zip');
+let at = d.getUint32(e + 16, true); const n = d.getUint16(e + 10, true), files = {};
+for (let i = 0; i < n; i++) { const m = d.getUint16(at + 10, true), size = d.getUint32(at + 20, true), nl = d.getUint16(at + 28, true), xl = d.getUint16(at + 30, true), cl = d.getUint16(at + 32, true), off = d.getUint32(at + 42, true), name = new TextDecoder().decode(u.subarray(at + 46, at + 46 + nl)); at += 46 + nl + xl + cl;
+if (!want(name)) continue; const s = off + 30 + d.getUint16(off + 26, true) + d.getUint16(off + 28, true), part = u.slice(s, s + size); files[name] = m === 0 ? new TextDecoder().decode(part) : await new Response(new Blob([part]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text(); }
+return files;
+}
+async excel(buf) {
+const F = await this.unzip(buf, (n) => n === 'xl/sharedStrings.xml' || /^xl\/worksheets\/sheet\d+\.xml$/.test(n)), un = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (m, c) => String.fromCodePoint(Number(c))).replace(/&amp;/g, '&'), txt = (x) => [...x.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map((m) => un(m[1])).join('');
+const S = [...(F['xl/sharedStrings.xml'] || '').matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)].map((m) => txt(m[1])), sheet = Object.keys(F).filter((k) => k.includes('sheet') && k.includes('worksheets')).sort((a, b) => a.length - b.length || a.localeCompare(b))[0], out = [];
+for (const r of (F[sheet] || '').matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) { const row = []; for (const c of r[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) { const ref = (c[1].match(/\br="([A-Z]+)/) || [])[1]; let i = row.length; if (ref) { i = 0; for (const ch of ref) i = i * 26 + ch.charCodeAt(0) - 64; i--; } while (row.length < i) row.push(''); const v = ((c[2] || '').match(/<v>([\s\S]*?)<\/v>/) || [])[1]; row[i] = /t="s"/.test(c[1]) ? S[Number(v)] || '' : /t="inlineStr"/.test(c[1]) ? txt(c[2] || '') : v == null ? '' : /^-?\d/.test(v) && /e/i.test(v) ? String(Number(v)) : un(v); } out.push(row); }
+return out;
+}
+async read(file) {
+if (!file) return;
+try { const buf = await file.arrayBuffer(); let table;
+if (/\.xlsx$/i.test(file.name)) table = await this.excel(buf);
+else if (/\.xls$/i.test(file.name)) { this.setState({ err: 'Ce fichier Excel est d’un ancien format. Dans Excel, enregistrez-le en .xlsx, puis réessayez.' }); return; }
+else { let t; try { t = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (x) { t = new TextDecoder('windows-1252').decode(buf); } table = this.parseText(t); }
+this.setState(this.load(table, file.name));
+} catch (x) { this.setState({ err: 'Impossible de lire ce fichier. Essayez de copier les lignes et de les coller.' }); }
+}
+judge() {
+const X = [['Riz 25 kg', 'RIZ-001', '6130012004518'], ['Huile 5 L', 'HUI-001', '6130012007731'], ['Sucre 1 kg', 'SUC-001', '6130012001180'], ['Lait en poudre 400 g', 'LAI-001', '6130012003362'], ['Thé vert 250 g', 'THE-001', '6130012009025'], ['Savon 400 g', 'SAV-001', '6130012005546'], ['Ampoule LED 9 W', 'AMP-001', '6130012008813'], ['Piles AA ×4', 'PIL-001', '6130012006604']], seen = {}, taken = new Set([...X.map((x) => x[1]), ...this.state.rows.map((r) => r.ref).filter(Boolean)]);
+return this.state.rows.map((r) => { const c = this.num(r.c), p = this.num(r.p), q = this.num(r.q), keys = [r.bar && 'b' + r.bar, r.ref && 'r' + r.ref, r.n && 'n' + this.key(r.n)].filter(Boolean), o = { r, bad: '', field: '', c, p, q }, blank = !r.n && !r.ref && !r.bar && !r.c && !r.p && !r.q;
+if (blank) return { ...o, blank: true, auto: '' };
+const old = X.find((x) => (r.bar && x[2] === r.bar) || (r.ref && x[1] === r.ref) || this.key(x[0]) === this.key(r.n));
+if (!r.n) { o.bad = 'Nom manquant'; o.field = 'n'; } else if (p === null || p === 0) { o.bad = 'Prix manquant'; o.field = 'p'; } else if (Number.isNaN(p)) { o.bad = 'Prix illisible'; o.field = 'p'; } else if (Number.isNaN(c)) { o.bad = 'Prix illisible'; o.field = 'c'; } else if (Number.isNaN(q)) { o.bad = 'Quantité illisible'; o.field = 'q'; } else if (r.bar && !/^[0-9A-Za-z-]+$/.test(r.bar)) { o.bad = 'Code illisible'; o.field = 'bar'; } else if (keys.some((k) => seen[k])) { o.bad = 'En double'; o.field = 'n'; }
+keys.forEach((k) => { seen[k] = true; }); o.old = !o.bad && !!old; o.loss = !o.bad && c !== null && p < c;
+o.auto = ''; if (!r.ref && r.n) { if (old) o.auto = old[1]; else { const b = this.key(r.n).replace(/[^a-z]/g, '').slice(0, 3).toUpperCase() || 'PRO'; let i = 1; while (taken.has(b + '-' + String(i).padStart(3, '0'))) i++; o.auto = b + '-' + String(i).padStart(3, '0'); taken.add(o.auto); } }
+return o; });
+}
+renderVals() {
+const s = this.state, J = s.step === 'check' || s.step === 'done' ? this.judge() : [], bad = J.filter((j) => j.bad), old = J.filter((j) => j.old), fresh = J.filter((j) => !j.bad && !j.old && !j.blank), upd = s.old === 'Mettre à jour le prix' ? old.length : 0;
+const seg = (L, cur, pick) => L.map(([n, t]) => { const on = cur === n; return { n: t, on, edge: on ? '#00791b' : '#767676', bg: on ? '#e6f4e8' : '#ffffff', ink: on ? '#00791b' : '#000000', w: on ? 600 : 400, pick: () => pick(n) }; }), pl = (n, a, b) => n + '\u00a0' + (n > 1 ? b : a);
+const edit = (id, k) => (e) => { const v = k === 'ref' ? e.target.value.toUpperCase() : e.target.value; this.setState({ rows: this.state.rows.map((r) => r.id === id ? { ...r, [k]: v } : r) }); };
+const list = s.tab === 'fix' ? bad : s.tab === 'old' ? old : J, L = { n: 'Nom', ref: 'Référence', bar: 'Code-barres', c: 'Prix d’achat', p: 'Prix de vente', q: 'Quantité' }, missing = Object.keys(L).filter((k) => s.map[k] === '');
+const rows = list.slice(0, 50).map((j) => { const o = { st: j.blank ? 'Vide' : j.bad || (j.old ? 'Déjà présent' : j.loss ? 'Vente à perte' : 'Nouveau'), tb: j.blank ? '#ebebeb' : j.bad ? '#fdecea' : j.old ? '#ebebeb' : j.loss ? '#fff1d6' : '#e6f4e8', ti: j.blank ? '#555555' : j.bad ? '#a81c12' : j.old ? '#000000' : j.loss ? '#7a4a00' : '#00791b', del: () => this.setState({ rows: this.state.rows.filter((r) => r.id !== j.r.id) }), delL: 'Retirer ' + (j.r.n || 'cette ligne') };
+Object.keys(L).forEach((k) => { o[k] = k === 'ref' ? j.r.ref || j.auto : j.r[k]; o[k + 'S'] = edit(j.r.id, k); o[k + 'L'] = L[k] + ', ' + (j.r.n || 'ligne sans nom'); o[k + 'E'] = j.field === k ? '#a81c12' : '#d7d7d7'; }); return o; });
+const total = fresh.length + upd;
+return { isStart: s.step === 'start', isCheck: s.step === 'check', isDone: s.step === 'done', sub: s.step === 'check' ? (s.file ? s.file + ', ' + pl(J.length, 'ligne', 'lignes') + '. ' : '') + 'Rien n’est enregistré avant votre accord.' : s.step === 'done' ? '' : 'Depuis un fichier, un copier-coller ou un tableau vide',
+err: s.err, text: s.text, dropEdge: s.over ? '#00791b' : '#767676', dropBg: s.over ? '#e6f4e8' : '#f8f8f8',
+over: (e) => { e.preventDefault(); if (!s.over) this.setState({ over: true }); }, leave: () => this.setState({ over: false }), drop: (e) => { e.preventDefault(); this.setState({ over: false }); this.read(e.dataTransfer.files[0]); }, choose: (e) => this.read(e.target.files[0]),
+setText: (e) => this.setState({ text: e.target.value }), paste: () => this.setState(s.text.trim() ? this.load(this.parseText(s.text), 'Lignes collées') : { err: 'Collez d’abord vos lignes dans la case.' }), sample: () => this.setState(this.sampleState()),
+blank: () => this.setState({ ...this.empty(), step: 'check', rows: [0, 1, 2, 3, 4].map((id) => ({ id, n: '', ref: '', bar: '', c: '', p: '', q: '' })) }), restart: () => this.setState(this.empty()), addRow: () => this.setState({ tab: 'Tout', rows: [...s.rows, { id: Math.max(-1, ...s.rows.map((r) => r.id)) + 1, n: '', ref: '', bar: '', c: '', p: '', q: '' }] }),
+nNew: fresh.length, nOld: old.length, nBad: bad.length, badInk: bad.length ? '#a81c12' : '#000000', hasCols: s.heads.length > 0, heads: s.heads.map((t, i) => ({ t, i: String(i) })), colNote: missing.length ? 'Pas trouvé\u00a0: ' + missing.map((k) => L[k].toLowerCase()).join(', ') + '. Choisissez la colonne si elle existe.' : 'Toutes les colonnes ont été reconnues. Changez-les si besoin.',
+cols: Object.keys(L).map((k) => ({ n: L[k], v: s.map[k] || '', edge: (k === 'n' || k === 'p') && s.map[k] === '' ? '#a81c12' : '#767676', set: (e) => { const map = { ...s.map, [k]: e.target.value }; this.setState({ map, rows: this.rowsFrom(s.raw, map) }); } })),
+tabs: seg([['Tout', 'Tout (' + J.length + ')'], ['fix', 'À corriger (' + bad.length + ')'], ['old', 'Déjà là (' + old.length + ')']], s.tab, (tab) => this.setState({ tab })), showOld: old.length > 0, olds: seg([['Mettre à jour le prix', 'Mettre à jour le prix'], ['Ne rien changer', 'Ne rien changer']], s.old, (o) => this.setState({ old: o })),
+rows, more: list.length > 50 ? '50 premières lignes sur ' + list.length + '.' : '', skipNote: bad.length ? pl(bad.length, 'ligne à corriger ne sera pas ajoutée', 'lignes à corriger ne seront pas ajoutées') : '', cannot: total === 0,
+cta: fresh.length ? 'Ajouter ' + pl(fresh.length, 'produit', 'produits') : upd ? 'Mettre à jour ' + pl(upd, 'prix', 'prix') : 'Ajouter les produits', save: () => this.setState({ step: 'done' }), undo: () => this.setState({ step: 'check' }),
+doneTitle: pl(fresh.length, 'produit ajouté', 'produits ajoutés'), doneText: [upd ? pl(upd, 'prix mis à jour', 'prix mis à jour') : '', bad.length ? pl(bad.length, 'ligne laissée de côté', 'lignes laissées de côté') : ''].filter(Boolean).join(', ') || 'Ils sont prêts à être vendus.' };
+}
+
+}
+</script>
+<script src="_sidebar.js"></script>
+<script src="_runtime.js"></script>
+<script>start()</script>
+</body>
+</html>

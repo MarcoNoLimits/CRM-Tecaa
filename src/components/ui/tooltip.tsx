@@ -38,18 +38,13 @@ export function TooltipContent({
         sideOffset={sideOffset}
         className={cn(
           'z-[200] max-w-xs px-2.5 py-1.5',
-          'bg-bg-surface-2 border border-border-default rounded-radius-md shadow-md',
-          'text-xs text-text-primary',
-          'data-[state=delayed-open]:animate-in data-[state=closed]:animate-out',
-          'data-[state=closed]:fade-out-0 data-[state=delayed-open]:fade-in-0',
-          'data-[state=closed]:zoom-out-95 data-[state=delayed-open]:zoom-in-95',
-          'data-[side=bottom]:slide-in-from-top-1 data-[side=top]:slide-in-from-bottom-1',
-          'data-[side=left]:slide-in-from-right-1 data-[side=right]:slide-in-from-left-1',
+          'border border-border-strong bg-bg-surface',
+          'type-small',
           className,
         )}
       >
         {children}
-        <RadixTooltip.Arrow className="fill-bg-surface-2" />
+        <RadixTooltip.Arrow className="fill-border-strong" />
       </RadixTooltip.Content>
     </RadixTooltip.Portal>
   );

@@ -2,22 +2,32 @@ import type {
   Activity,
   Company,
   Contact,
+  DayClosing,
   Deal,
+  Delivery,
+  DeliveryItem,
   DocumentItem,
   Org,
   Payment,
   PaymentMethod,
   PipelineStage,
   Product,
+  ProductImport,
+  ProductImportRow,
   Profile,
+  Reminder,
+  Serial,
   ShopDocument,
   StockMovement,
+  Supplier,
   Task,
 } from '../../types/schema';
 import { t } from '../i18n';
+import { type Clock, checkProduct, localDay, NEW_PRODUCT, runShopFunction } from './shop';
 
 // Fictional sample data. Names are invented, domains use the reserved .example
-// ending and phone numbers are not dialable.
+// ending and phone numbers are not dialable. Sales, deliveries and payments go through
+// the same functions as a real shop's, so stock, debts and cash always add up.
 
 export interface DemoData {
   profiles: Profile[];
@@ -28,145 +38,178 @@ export interface DemoData {
   activities: Activity[];
   tasks: Task[];
   orgs: Org[];
+  suppliers: Supplier[];
   products: Product[];
+  serials: Serial[];
   documents: ShopDocument[];
   document_items: DocumentItem[];
   payments: Payment[];
+  reminders: Reminder[];
   stock_movements: StockMovement[];
+  deliveries: Delivery[];
+  delivery_items: DeliveryItem[];
+  product_imports: ProductImport[];
+  product_import_rows: ProductImportRow[];
+  day_closings: DayClosing[];
 }
 
 export const DEMO_USER_ID = 'demo-profile-1';
 
 const DAY = 24 * 60 * 60 * 1000;
 
-const TEAM = ['Awa Diarra', 'Nadia Traoré', 'Paulo Domingos', 'Inês Cardoso'];
+/** From this contact on, people may buy for themselves; the first 24 of them may pay later. */
+const FIRST_PRIVATE = 48;
+
+const TEAM = ['Awa Diarra', 'Nadia Traoré', 'Seydou Sangaré', 'Fanta Koné'];
 
 const COMPANIES: Array<[name: string, industry: string, size: string]> = [
-  ['Baía Azul Hotels', 'Other', '51-200'],
-  ['Kianda Logistics', 'Logistics', '201-1000'],
-  ['Djoliba Foods', 'Manufacturing', '51-200'],
-  ['Sahel Solar Works', 'Technology', '11-50'],
-  ['Clínica Boa Esperança', 'Healthcare', '51-200'],
-  ['Mussulo Resorts Group', 'Other', '201-1000'],
-  ['Niger Bend Textiles', 'Manufacturing', '201-1000'],
-  ['Palanca Digital', 'SaaS', '11-50'],
-  ['Banco Horizonte Sul', 'Finance', '1001-5000'],
-  ['Kora Media House', 'Media', '11-50'],
-  ['Welwitschia Pharma', 'Healthcare', '201-1000'],
-  ['Atlântico Fisheries', 'Manufacturing', '51-200'],
-  ['Bamako Motors', 'Retail', '51-200'],
-  ['Zambeze Construction', 'Real Estate', '201-1000'],
-  ['Imbondeiro Academy', 'Education', '51-200'],
-  ['Tuareg Trails Travel', 'Other', '1-10'],
-  ['Luanda Bay Realty', 'Real Estate', '11-50'],
-  ['Cuanza Water Systems', 'Technology', '51-200'],
+  ['Restaurant Badala', 'Other', '11-50'],
+  ['Hôtel Djoliba', 'Other', '51-200'],
+  ['Kora Logistique', 'Logistics', '51-200'],
+  ['Alimentation du Fleuve', 'Retail', '1-10'],
+  ['Sahel Solaire', 'Technology', '11-50'],
+  ['Clinique Bon Espoir', 'Healthcare', '51-200'],
+  ['Textiles du Niger', 'Manufacturing', '201-1000'],
+  ['Médina Numérique', 'SaaS', '11-50'],
+  ['Banque Horizon', 'Finance', '1001-5000'],
+  ['Kora Média', 'Media', '11-50'],
+  ['Pharmacie Baobab', 'Healthcare', '1-10'],
+  ['Pêcheries de Mopti', 'Manufacturing', '51-200'],
+  ['Bamako Motos', 'Retail', '11-50'],
+  ['Bâtir Mali', 'Real Estate', '201-1000'],
+  ['École Les Étoiles', 'Education', '51-200'],
+  ['Voyages Touareg', 'Other', '1-10'],
+  ['Immobilière ACI', 'Real Estate', '11-50'],
+  ['Eaux du Mandé', 'Technology', '51-200'],
   ['Sikasso Agro', 'Manufacturing', '51-200'],
-  ['Marimba Studios', 'Media', '1-10'],
-  ['Ondjiva Freight', 'Logistics', '51-200'],
-  ['Savane Insurance', 'Finance', '201-1000'],
-  ['Kilamba Fitness', 'Healthcare', '11-50'],
-  ['Porto Novo Shipping', 'Logistics', '1001-5000'],
-  ['Griot Publishing', 'Media', '11-50'],
-  ['Namibe Marble', 'Manufacturing', '51-200'],
-  ['Mandé Consulting', 'Consulting', '11-50'],
-  ['Vista Mar Dental', 'Healthcare', '1-10'],
-  ['Harmattan Energy', 'Technology', '201-1000'],
-  ['Mercado Fresco', 'Retail', '201-1000'],
-  ['Talatona Tech Park', 'Real Estate', '51-200'],
-  ['Baobab Learning', 'Education', '11-50'],
-  ['Ségou Ceramics', 'Retail', '1-10'],
-  ['Cabinda Offshore Services', 'Consulting', '1001-5000'],
-  ['Okavango Safaris', 'Other', '11-50'],
-  ['Ébano Furniture', 'Retail', '11-50'],
-  ['Teranga Telecom', 'Technology', '5000+'],
-  ['Benguela Rail Freight', 'Logistics', '1001-5000'],
-  ['Moringa Wellness', 'Healthcare', '1-10'],
-  ['Kissama Eco Lodge', 'Other', '11-50'],
-  ['Lobito Port Tools', 'Manufacturing', '51-200'],
-  ['Azalaï Payments', 'Finance', '51-200'],
-  ['Nzinga Fashion', 'Retail', '11-50'],
-  ['Huíla Dairy', 'Manufacturing', '201-1000'],
-  ['Prisma Óptica', 'Healthcare', '11-50'],
-  ['Djenné Architects', 'Consulting', '11-50'],
-  ['Semba Events', 'Media', '1-10'],
-  ['Kalandula Hydro', 'Technology', '51-200'],
+  ['Studio Balafon', 'Media', '1-10'],
+  ['Transports Kayes', 'Logistics', '51-200'],
+  ['Assurances Savane', 'Finance', '201-1000'],
+  ['Salle de sport Énergie', 'Healthcare', '1-10'],
+  ['Fret Dakar Bamako', 'Logistics', '201-1000'],
+  ['Éditions Griot', 'Media', '11-50'],
+  ['Marbres de Koulikoro', 'Manufacturing', '51-200'],
+  ['Mandé Conseil', 'Consulting', '11-50'],
+  ['Cabinet dentaire Sourire', 'Healthcare', '1-10'],
+  ['Énergie Harmattan', 'Technology', '51-200'],
+  ['Marché Frais', 'Retail', '11-50'],
+  ['Parc Artisanal', 'Real Estate', '51-200'],
+  ['Crèche Les Baobabs', 'Education', '11-50'],
+  ['Poteries de Ségou', 'Retail', '1-10'],
+  ['Maquis Chez Tanti', 'Other', '1-10'],
+  ['Campement Dogon', 'Other', '11-50'],
+  ['Meubles Ébène', 'Retail', '11-50'],
+  ['Teranga Télécom', 'Technology', '1001-5000'],
+  ['Fret du Sahel', 'Logistics', '51-200'],
+  ['Moringa Bien-être', 'Healthcare', '1-10'],
+  ['Boulangerie Moderne', 'Retail', '11-50'],
+  ['Outillage du Port', 'Manufacturing', '51-200'],
+  ['Azalaï Paiements', 'Finance', '51-200'],
+  ['Couture Nyeleni', 'Retail', '1-10'],
+  ['Laiterie de Kati', 'Manufacturing', '51-200'],
+  ['Optique Claire', 'Healthcare', '1-10'],
+  ['Architectes de Djenné', 'Consulting', '11-50'],
+  ['Fêtes et Cérémonies', 'Media', '1-10'],
+  ['Hydro Sélingué', 'Technology', '51-200'],
 ];
 
 const FIRST = [
-  'Aminata', 'Carlos', 'Fatoumata', 'João', 'Mariana', 'Ibrahim', 'Teresa', 'Moussa', 'Beatriz', 'Oumar',
-  'Helena', 'Sékou', 'Cláudia', 'Adama', 'Miguel', 'Kadiatou', 'Rui', 'Awa', 'Sofia', 'Boubacar',
-  'Luísa', 'Cheick', 'Ana', 'Modibo', 'Isabel', 'Salif', 'Domingas', 'Yacouba', 'Vera', 'Bakary',
-  'Joana', 'Hamidou', 'Paula', 'Lassina', 'Edson', 'Rokia', 'Nelson', 'Mariam', 'Tiago', 'Assétou',
+  'Aminata', 'Moussa', 'Fatoumata', 'Ibrahim', 'Mariam', 'Seydou', 'Awa', 'Oumar', 'Kadiatou', 'Adama',
+  'Rokia', 'Boubacar', 'Assétou', 'Cheick', 'Fanta', 'Modibo', 'Djénéba', 'Salif', 'Oumou', 'Yacouba',
+  'Safiatou', 'Bakary', 'Nana', 'Hamidou', 'Bintou', 'Lassina', 'Salimata', 'Sékou', 'Ramata', 'Mamadou',
+  'Hawa', 'Drissa', 'Coumba', 'Amadou', 'Ténin', 'Souleymane', 'Maïmouna', 'Abdoulaye', 'Korotoumou', 'Issa',
 ];
 const LAST = [
-  'Diallo', 'Fernandes', 'Keïta', 'dos Santos', 'Coulibaly', 'Neto', 'Touré', 'Silva', 'Sidibé', 'Lopes',
-  'Konaté', 'Manuel', 'Diarra', 'Pereira', 'Sangaré', 'António', 'Cissé', 'Gomes', 'Maïga', 'Baptista',
-  'Dembélé', 'Teixeira', 'Kouyaté', 'Francisco', 'Sissoko', 'Mendes', 'Camara', 'Almeida',
+  'Diallo', 'Keïta', 'Coulibaly', 'Touré', 'Sidibé', 'Konaté', 'Diarra', 'Sangaré', 'Cissé', 'Maïga',
+  'Dembélé', 'Kouyaté', 'Sissoko', 'Camara', 'Traoré', 'Koné', 'Ba', 'Doumbia', 'Fofana', 'Sacko',
+  'Samaké', 'Togola', 'Ouattara', 'Bagayoko', 'Haïdara', 'Sow', 'Niaré', 'Dicko',
 ];
 
-/** What leads are asking for, with a price range in FCFA. */
-const REQUESTS: Array<[title: string, min: number, max: number]> = [
-  ['Office furniture', 450_000, 4_500_000],
-  ['Laptops', 900_000, 9_000_000],
-  ['Air conditioners', 600_000, 5_000_000],
-  ['Solar kit', 1_200_000, 12_000_000],
-  ['School supplies', 150_000, 2_500_000],
-  ['Generator', 800_000, 7_500_000],
-  ['Kitchen equipment', 500_000, 6_000_000],
-  ['Staff uniforms', 200_000, 1_800_000],
-  ['Cleaning supplies, monthly', 90_000, 700_000],
-  ['Water and drinks, monthly', 60_000, 500_000],
-];
+interface SampleProduct {
+  name: string;
+  category: string;
+  price: number;
+  cost: number;
+  /** How often it sells. 0 is never sold at random. */
+  weight?: number;
+  unit?: string;
+  /** Ends the month with only this many left. */
+  left?: number;
+  serials?: boolean;
+}
 
 /** What the demo shop sells, in FCFA. */
-const PRODUCTS: Array<[name: string, category: string, price: number, cost: number]> = [
-  ['Rice 5 kg', 'Groceries', 3500, 2900],
-  ['Rice 25 kg', 'Groceries', 15000, 13000],
-  ['Sugar 1 kg', 'Groceries', 700, 560],
-  ['Cooking oil 1 L', 'Groceries', 1300, 1050],
-  ['Cooking oil 5 L', 'Groceries', 6000, 5000],
-  ['Powdered milk 400 g', 'Groceries', 2500, 2050],
-  ['Tomato paste 400 g', 'Groceries', 600, 430],
-  ['Spaghetti 500 g', 'Groceries', 450, 330],
-  ['Flour 1 kg', 'Groceries', 600, 470],
-  ['Green tea 250 g', 'Groceries', 900, 680],
-  ['Instant coffee 50 g', 'Groceries', 1200, 900],
-  ['Sardines', 'Groceries', 500, 360],
-  ['Mineral water 1.5 L', 'Drinks', 500, 320],
-  ['Mineral water, pack of 6', 'Drinks', 2700, 1900],
-  ['Orange juice 1 L', 'Drinks', 1000, 740],
-  ['Ginger juice 50 cl', 'Drinks', 500, 280],
-  ['Hibiscus juice 50 cl', 'Drinks', 500, 260],
-  ['Cola can 33 cl', 'Drinks', 400, 290],
-  ['Washing powder 1 kg', 'Home', 1500, 1150],
-  ['Bar soap', 'Home', 350, 230],
-  ['Bleach 1 L', 'Home', 800, 560],
-  ['Toilet paper, pack of 4', 'Home', 1000, 720],
-  ['Plastic bucket 15 L', 'Home', 1750, 1200],
-  ['Broom', 'Home', 1000, 600],
-  ['Toothpaste', 'Care', 750, 520],
-  ['Shampoo 400 ml', 'Care', 1800, 1300],
-  ['Body lotion 500 ml', 'Care', 2500, 1800],
-  ['Baby diapers, pack of 30', 'Care', 5500, 4500],
-  ['LED bulb 9 W', 'Electrical', 1000, 600],
-  ['Extension lead, 4 sockets', 'Electrical', 3500, 2300],
-  ['Phone charger USB-C', 'Electrical', 3000, 1700],
-  ['Earphones', 'Electrical', 2500, 1300],
-  ['Table fan', 'Electrical', 18500, 14000],
-  ['Rechargeable lamp', 'Electrical', 7500, 5200],
-  ['Exercise book 96 pages', 'School', 300, 180],
-  ['Ballpoint pens, pack of 10', 'School', 1000, 600],
-  ['School bag', 'School', 9000, 6000],
-  ['Calculator', 'School', 3500, 2200],
+const PRODUCTS: SampleProduct[] = [
+  { name: 'Rice 25 kg', category: 'Food', price: 14500, cost: 12600, weight: 9, unit: 'bag' },
+  { name: 'Basmati rice 5 kg', category: 'Food', price: 5900, cost: 4900, weight: 3, unit: 'bag' },
+  { name: 'Cooking oil 5 L', category: 'Food', price: 6500, cost: 5400, weight: 7, unit: 'can' },
+  { name: 'Cooking oil 1 L', category: 'Food', price: 1400, cost: 1150, weight: 4, unit: 'bottle' },
+  { name: 'Sugar 1 kg', category: 'Food', price: 650, cost: 540, weight: 6, left: 6 },
+  { name: 'Milk powder 400 g', category: 'Food', price: 2750, cost: 2250, weight: 5, left: 4 },
+  { name: 'Green tea 250 g', category: 'Food', price: 1100, cost: 820, weight: 6 },
+  { name: 'Tomato paste 400 g', category: 'Food', price: 600, cost: 430, weight: 4 },
+  { name: 'Spaghetti 500 g', category: 'Food', price: 450, cost: 330, weight: 4 },
+  { name: 'Flour 1 kg', category: 'Food', price: 600, cost: 470, weight: 3 },
+  { name: 'Instant coffee 50 g', category: 'Food', price: 1200, cost: 900, weight: 3 },
+  { name: 'Sardines', category: 'Food', price: 500, cost: 360, weight: 4 },
+  { name: 'Mineral water 1.5 L', category: 'Drinks', price: 500, cost: 320, weight: 4 },
+  { name: 'Mineral water, pack of 6', category: 'Drinks', price: 2700, cost: 1900, weight: 3 },
+  { name: 'Orange juice 1 L', category: 'Drinks', price: 1000, cost: 740, weight: 2 },
+  { name: 'Ginger juice 50 cl', category: 'Drinks', price: 500, cost: 280, weight: 2 },
+  { name: 'Hibiscus juice 50 cl', category: 'Drinks', price: 500, cost: 260, weight: 2 },
+  { name: 'Laundry soap 400 g', category: 'Home', price: 500, cost: 360, weight: 6 },
+  { name: 'Washing powder 1 kg', category: 'Home', price: 1500, cost: 1150, weight: 3 },
+  { name: 'Bleach 1 L', category: 'Home', price: 800, cost: 560, weight: 2 },
+  { name: 'Toilet paper, pack of 4', category: 'Home', price: 1000, cost: 720, weight: 2 },
+  { name: 'Plastic bucket 15 L', category: 'Home', price: 1750, cost: 1200 },
+  { name: 'Broom', category: 'Home', price: 1000, cost: 600 },
+  { name: 'LED bulb 9 W', category: 'Home', price: 1000, cost: 600, weight: 3, left: 0 },
+  { name: 'AA batteries ×4', category: 'Home', price: 750, cost: 480, weight: 3 },
+  { name: 'Toothpaste', category: 'Care', price: 750, cost: 520, weight: 2 },
+  { name: 'Shampoo 400 ml', category: 'Care', price: 1800, cost: 1300 },
+  { name: 'Body lotion 500 ml', category: 'Care', price: 2500, cost: 1800 },
+  { name: 'Baby diapers, pack of 30', category: 'Care', price: 5500, cost: 4500, weight: 2, left: 2 },
+  { name: 'Extension lead, 4 sockets', category: 'Electrical', price: 3500, cost: 2300 },
+  { name: 'Phone charger USB-C', category: 'Electrical', price: 3000, cost: 1700 },
+  { name: 'Earphones', category: 'Electrical', price: 2500, cost: 1300 },
+  { name: 'Table fan', category: 'Electrical', price: 18500, cost: 14000 },
+  { name: 'Rechargeable lamp', category: 'Electrical', price: 7500, cost: 5200 },
+  { name: '4G phone 64 GB', category: 'Electrical', price: 68000, cost: 55000, weight: 0, serials: true },
+  { name: '14-inch laptop', category: 'Electrical', price: 245000, cost: 205000, weight: 0, serials: true },
+  { name: 'Exercise book 96 pages', category: 'School', price: 300, cost: 180, weight: 3 },
+  { name: 'Ballpoint pens, pack of 10', category: 'School', price: 1000, cost: 600, weight: 2 },
+  { name: 'School bag', category: 'School', price: 9000, cost: 6000 },
+  { name: 'Calculator', category: 'School', price: 3500, cost: 2200 },
 ];
 
-const STAGES: Array<[name: string, color: string, probability: number, weight: number]> = [
-  ['New', '#7170ff', 10, 26],
-  ['Interested', '#5e6ad2', 25, 24],
-  ['Quote sent', '#828fff', 50, 22],
-  ['Negotiation', '#f59e0b', 75, 14],
-  ['Won', '#27a644', 100, 24],
-  ['Lost', '#62666d', 0, 12],
+const SUPPLIERS: Array<[name: string, categories: string[]]> = [
+  ['Grossiste du Marché Rose', ['Food']],
+  ['Boissons du Mali', ['Drinks']],
+  ['Dépôt Hamdallaye', ['Home', 'Care']],
+  ['Électro Import', ['Electrical']],
+  ['Papeterie Centrale', ['School']],
+];
+
+/** What leads ask for: products by number in the list above, and how many. */
+const REQUESTS: Array<[product: number, quantities: number[]]> = [
+  [0, [5, 10, 20]],
+  [2, [10, 20, 30]],
+  [6, [50, 100]],
+  [13, [20, 40]],
+  [17, [100, 200]],
+  [29, [10, 20]],
+  [32, [4, 6, 10]],
+  [33, [10, 15]],
+  [36, [200, 400]],
+  [38, [15, 30]],
+];
+
+const STAGES: Array<[name: string, color: string, probability: number, count: number, outcome: PipelineStage['outcome']]> = [
+  ['New', '#7d40c8', 10, 26, 'open'],
+  ['Talking', '#7d40c8', 30, 24, 'open'],
+  ['Quote sent', '#7d40c8', 60, 24, 'open'],
+  ['Won', '#00791b', 100, 24, 'won'],
+  ['Lost', '#767676', 0, 12, 'lost'],
 ];
 
 const SUBJECTS: Record<Activity['type'], Array<[subject: string, description: string]>> = {
@@ -238,7 +281,7 @@ function createRandom(seed: number) {
 const slug = (text: string) =>
   text
     .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\p{M}/gu, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '');
 
@@ -264,6 +307,8 @@ export function createDemoData(now = Date.now()): DemoData {
   }));
   const owner = () => pick(profiles).id;
 
+  const phone = () => `+000 ${int(10, 99)} ${int(10, 99)} ${int(10, 99)} ${int(10, 99)}`;
+
   const companies: Company[] = COMPANIES.map(([name, industry, size], i) => {
     const created = past(20, 380);
     const domain = `${slug(name)}.example`;
@@ -275,6 +320,10 @@ export function createDemoData(now = Date.now()): DemoData {
       size,
       website: `https://${domain}`,
       owner_id: owner(),
+      phone: phone(),
+      payment_days: i % 3 === 0 ? 30 : null,
+      credit_limit: i % 3 === 0 ? 1_000_000 : null,
+      usual_discount: i % 6 === 0 ? 5 : 0,
       created_at: created,
       updated_at: created,
     };
@@ -283,7 +332,9 @@ export function createDemoData(now = Date.now()): DemoData {
   const contacts: Contact[] = [];
   const usedNames = new Set<string>();
   for (let i = 0; i < 240; i++) {
-    const company = i < companies.length ? companies[i] : pick(companies);
+    // The first ones buy for a company; most of the others buy for themselves.
+    const company = i < companies.length ? companies[i] : random() < 0.25 ? pick(companies) : null;
+    const pays = i >= FIRST_PRIVATE && i < FIRST_PRIVATE + 24;
     let first = pick(FIRST);
     let last = pick(LAST);
     while (usedNames.has(`${first} ${last}`)) {
@@ -297,38 +348,44 @@ export function createDemoData(now = Date.now()): DemoData {
       id: `demo-contact-${i + 1}`,
       first_name: first,
       last_name: last,
-      email: `${slug(first)}.${slug(last)}@${company.domain}`,
-      phone: `+000 ${int(100, 999)} ${int(100, 999)} ${int(100, 999)}`,
-      company_id: company.id,
-      status: roll < 0.52 ? 'active' : roll < 0.84 ? 'lead' : roll < 0.95 ? 'inactive' : 'archived',
+      email: `${slug(first)}.${slug(last)}@${company?.domain ?? 'courriel.example'}`,
+      phone: phone(),
+      company_id: company?.id ?? null,
+      status: pays || roll < 0.6 ? 'active' : roll < 0.86 ? 'lead' : roll < 0.96 ? 'inactive' : 'archived',
       owner_id: owner(),
+      payment_days: pays ? pick([7, 15, 30]) : null,
+      credit_limit: pays ? pick([100_000, 150_000, 200_000]) : null,
+      usual_discount: pays && i % 4 === 0 ? 5 : 0,
       created_at: created,
       updated_at: created,
     });
   }
 
-  const pipeline_stages: PipelineStage[] = STAGES.map(([name, color, probability], i) => ({
+  const pipeline_stages: PipelineStage[] = STAGES.map(([name, color, probability, , outcome], i) => ({
     id: `demo-stage-${i + 1}`,
     name: t(name),
     color,
     position: i,
     probability,
+    outcome,
     created_at: at(-400),
     updated_at: at(-400),
   }));
 
   const deals: Deal[] = [];
-  STAGES.forEach(([name, , , count], stageIndex) => {
+  const requests = new Map<string, [product: number, quantity: number]>();
+  STAGES.forEach(([, , , count, status], stageIndex) => {
     for (let i = 0; i < count; i++) {
       const contact = pick(contacts);
-      const [request, min, max] = pick(REQUESTS);
-      const status: Deal['status'] = name === 'Won' ? 'won' : name === 'Lost' ? 'lost' : 'open';
+      const [product, quantities] = pick(REQUESTS);
+      const quantity = pick(quantities);
       const created = status === 'open' ? past(1, 75) : past(40, 300);
-      const companyName = companies.find((c) => c.id === contact.company_id)?.name ?? '';
+      const id = `demo-deal-${deals.length + 1}`;
+      requests.set(id, [product, quantity]);
       deals.push({
-        id: `demo-deal-${deals.length + 1}`,
-        title: t('{request} for {company}', { request: t(request), company: companyName }),
-        value: Math.round(int(min, max) / 5000) * 5000,
+        id,
+        title: `${t(PRODUCTS[product].name)} × ${quantity}`,
+        value: PRODUCTS[product].price * quantity,
         stage_id: pipeline_stages[stageIndex].id,
         contact_id: contact.id,
         company_id: contact.company_id,
@@ -399,140 +456,244 @@ export function createDemoData(now = Date.now()): DemoData {
   const orgs: Org[] = [
     {
       id: 'demo-org',
-      name: 'Boutique Djigui',
+      name: 'Djigui Commerce',
       currency: 'XOF',
-      phone: null,
-      address: 'Bamako',
+      phone: '+000 20 00 00 00',
+      address: 'Hamdallaye ACI, Bamako',
       tax_id: null,
       tax_rate: 18,
       receipt_note: null,
     },
   ];
-  const products: Product[] = PRODUCTS.map(([name, category, price, cost], i) => ({
-    id: `demo-product-${i + 1}`,
-    name: t(name),
-    category: t(category),
-    // 200-299 is the range shops use for their own labels, so no real product has these codes.
-    barcode: `20000000${String(i + 1).padStart(5, '0')}`,
-    price,
-    cost,
-    stock: i % 9 === 4 ? int(0, 4) : int(12, 90),
-    low_stock: 5,
+  const suppliers: Supplier[] = SUPPLIERS.map(([name], i) => ({
+    id: `demo-supplier-${i + 1}`,
+    name,
+    phone: phone(),
     created_at: at(-200),
-    updated_at: at(-200),
   }));
-
-  const documents: ShopDocument[] = [];
-  const document_items: DocumentItem[] = [];
-  const payments: Payment[] = [];
-  const numbers = new Map<string, number>();
-  const methods: PaymentMethod[] = ['cash', 'cash', 'cash', 'orange_money', 'orange_money', 'wave', 'moov_money', 'card'];
-
-  const issue = (
-    type: ShopDocument['type'],
-    when: number,
-    contact: Contact | null,
-    lines: Array<[name: string, quantity: number, price: number, product?: Product]>,
-    options: Partial<Pick<ShopDocument, 'paid' | 'status' | 'source_id' | 'deal_id' | 'due_date' | 'notes'>> = {},
-  ): ShopDocument => {
-    const created = new Date(when);
-    const key = `${type}${created.getFullYear()}`;
-    numbers.set(key, (numbers.get(key) ?? 0) + 1);
-    const total = lines.reduce((sum, [, quantity, price]) => sum + quantity * price, 0);
-    const company = contact && companies.find((c) => c.id === contact.company_id);
-    const paid = options.paid ?? (type === 'invoice' ? total : 0);
-    const status = options.status ?? 'issued';
-    const doc: ShopDocument = {
-      id: `demo-document-${documents.length + 1}`,
-      type,
-      year: created.getFullYear(),
-      number: numbers.get(key)!,
-      source_id: options.source_id ?? null,
-      deal_id: options.deal_id ?? null,
-      contact_id: contact?.id ?? null,
-      company_id: company?.id ?? null,
-      customer_name: contact ? [company?.name, `${contact.first_name} ${contact.last_name}`].filter(Boolean).join(', ') : null,
-      due_date: options.due_date ?? null,
-      notes: options.notes ?? null,
-      discount: 0,
-      tax_rate: 18,
-      total,
-      paid,
-      owed: type === 'invoice' && status === 'issued' ? total - paid : 0,
-      status,
-      created_at: created.toISOString(),
-    };
-    documents.push(doc);
-    lines.forEach(([name, quantity, unit_price, product], index) =>
-      document_items.push({
-        id: `demo-item-${document_items.length + 1}`,
-        document_id: doc.id,
-        position: index + 1,
-        product_id: product?.id ?? null,
-        name,
-        quantity,
-        unit_price,
-        unit_cost: product?.cost ?? Math.round(unit_price * 0.78),
+  const data: DemoData = {
+    profiles, companies, contacts, pipeline_stages, deals, activities, tasks, orgs, suppliers,
+    products: [], serials: [], documents: [], document_items: [], payments: [], reminders: [], stock_movements: [],
+    deliveries: [], delivery_items: [], product_imports: [], product_import_rows: [], day_closings: [],
+  };
+  PRODUCTS.forEach((sample, i) => {
+    data.products.push(
+      checkProduct(data, {
+        ...NEW_PRODUCT,
+        id: `demo-product-${i + 1}`,
+        name: t(sample.name),
+        category: t(sample.category),
+        // 200-299 is the range shops use for their own labels, so no real product has these codes.
+        barcode: `20000000${String(i + 1).padStart(5, '0')}`,
+        price: sample.price,
+        cost: sample.cost,
+        low_stock: sample.serials ? 1 : sample.left === 6 ? 10 : 5,
+        unit: sample.unit ? t(sample.unit) : null,
+        supplier_id: suppliers[SUPPLIERS.findIndex(([, categories]) => categories.includes(sample.category))].id,
+        has_serials: Boolean(sample.serials),
+        created_at: at(-200),
+        updated_at: at(-200),
       }),
     );
-    if (paid > 0) {
-      payments.push({
-        id: `demo-payment-${payments.length + 1}`,
-        document_id: doc.id,
-        method: contact?.company_id && total > 200_000 ? 'transfer' : pick(methods),
-        amount: paid,
-        created_at: doc.created_at,
+  });
+
+  let ids = 0;
+  const clock: Clock = { now: new Date(now), id: () => `demo-${++ids}` };
+  const run = (when: number, name: string, args: Record<string, unknown>) => {
+    clock.now = new Date(when);
+    return runShopFunction(data, name, args, clock);
+  };
+  const product = (index: number) => data.products[index];
+  const line = (index: number, quantity: number, extra: object = {}) => ({
+    product_id: product(index).id,
+    name: product(index).name,
+    quantity,
+    unit_price: product(index).price,
+    ...extra,
+  });
+  const deliver = (when: number, wanted: Array<[index: number, quantity: number, serials?: string[]]>, paid = true) => {
+    for (const supplier of suppliers) {
+      const items = wanted.filter(([index]) => product(index).supplier_id === supplier.id);
+      if (items.length === 0) continue;
+      run(when, 'receive_delivery', {
+        p_supplier: supplier.id,
+        p_supplier_invoice: String(int(1000, 9999)),
+        p_paid: paid,
+        p_items: items.map(([index, quantity, serials]) => ({ product_id: product(index).id, quantity, unit_cost: product(index).cost, serials })),
       });
     }
-    return doc;
   };
+  const customer = (contact: Contact) => ({ p_contact: contact.id, p_company: contact.company_id });
+  const serial = (index: number, n: number) => `${index === 34 ? 'TEL' : 'ORD'}-26-${String(n).padStart(4, '0')}`;
 
-  const day = (time: number) => new Date(time).toISOString().slice(0, 10);
-  const orders = deals.filter((deal) => deal.status !== 'lost');
+  const methods: PaymentMethod[] = ['cash', 'cash', 'cash', 'cash', 'orange_money', 'orange_money', 'wave', 'moov_money', 'card'];
+  const often = PRODUCTS.flatMap(({ weight = 1 }, index) => Array<number>(weight).fill(index));
+  const quoted = deals.filter((deal) => deal.stage_id === pipeline_stages[2].id);
+  const won = deals.filter((deal) => deal.status === 'won');
+  const private_ = contacts.slice(FIRST_PRIVATE, FIRST_PRIVATE + 24).filter((contact) => !contact.company_id);
+  /** Sales paid later: days ago, days to pay, and how many days after the sale it was paid (never: still owed). */
+  const CREDIT: Array<[back: number, days: number, paidAfter?: number]> = [
+    [28, 15], [26, 7, 6], [24, 30], [23, 15], [21, 15, 12], [18, 7, 9], [14, 15], [10, 7], [8, 7, 4], [5, 15], [3, 30], [2, 7],
+  ];
   const start = new Date(now);
   start.setHours(0, 0, 0, 0);
+  const midnight = (back: number) => {
+    const date = new Date(start);
+    date.setDate(date.getDate() - back);
+    return date.getTime();
+  };
+  const HOUR = 60 * 60 * 1000;
+  const later: Array<{ back: number; action: (when: number) => void }> = [];
+
   for (let back = 30; back >= 0; back--) {
-    const opening = start.getTime() - back * DAY + 8 * 60 * 60 * 1000;
-    const closing = Math.min(now, opening + 11 * 60 * 60 * 1000);
+    const opening = midnight(back) + 8 * HOUR;
+    const closing = back > 0 ? opening + 11 * HOUR : Math.min(now, opening + 11 * HOUR);
     // Before opening time today, the morning's sales are placed just after midnight.
-    const from = closing > opening ? opening : start.getTime() - back * DAY;
+    const from = closing > opening ? opening : midnight(back);
     const span = Math.max(60_000, (back === 0 ? now : closing) - from);
-    const sales = back === 0 ? 9 : int(9, 17);
-    for (let i = 0; i < sales; i++) {
-      const when = from + Math.floor((span * (i + 1)) / (sales + 1));
-      const lines = new Map<Product, number>();
-      for (let n = int(1, 4); n > 0; n--) lines.set(pick(products), int(1, 3));
-      const items = [...lines].map(([p, quantity]): [string, number, number, Product] => [p.name, quantity, p.price, p]);
-      const total = items.reduce((sum, [, quantity, price]) => sum + quantity * price, 0);
-      const credit = random() < 0.06;
-      issue('invoice', when, credit || random() < 0.15 ? pick(contacts) : null, items, credit ? { paid: Math.floor(total / 1000) * 500 } : {});
+
+    if (back === 30) {
+      deliver(from - 2 * HOUR, PRODUCTS.flatMap(({ serials, left }, i) => (serials ? [] : [[i, left === undefined ? int(40, 90) : 50] as [number, number]])));
+    } else if (back > 0) {
+      const low = PRODUCTS.flatMap(({ serials, left }, i) =>
+        serials || left !== undefined || product(i).stock >= 20 ? [] : [[i, int(4, 9) * 10] as [number, number]],
+      );
+      deliver(from - 30 * 60_000, low, back % 7 !== 3);
     }
-    // Bigger orders: a quote, sometimes invoiced and delivered.
-    const deal = orders[(30 - back) % orders.length];
-    const contact = contacts.find((c) => c.id === deal.contact_id) ?? null;
-    if (contact && back > 0) {
-      const lines: Array<[string, number, number]> = [
-        [deal.title.split(` ${t('for')} `)[0], 1, (deal.value ?? 0) - 50_000],
-        [t('Delivery and installation'), 1, 50_000],
-      ];
-      const won = deal.status === 'won' || back % 3 === 0;
-      const when = closing - 30 * 60_000;
-      const quote = issue(back % 4 === 0 ? 'proforma' : 'quote', when, contact, lines, {
-        deal_id: deal.id,
-        due_date: day(when + 15 * DAY),
-        status: won ? 'invoiced' : 'issued',
+    if (back === 20) deliver(from - 20 * 60_000, [34, 35].map((i) => [i, 5, [1, 2, 3, 4, 5].map((n) => serial(i, n))]));
+    for (const { action } of later.filter((item) => item.back === back)) action(from + 60_000);
+
+    const sales = back === 0 ? 9 : new Date(opening).getDay() === 0 ? 6 : int(10, 17);
+    for (let i = 0; i < sales; i++) {
+      const when = from + Math.floor((span * (i + 1)) / (sales + 2));
+      const wanted = new Map<number, number>();
+      for (let n = int(1, 4); n > 0; n--) {
+        const index = pick(often);
+        // Products that must end the month low are left alone on the last days.
+        const free = product(index).stock - (PRODUCTS[index].left ?? 0);
+        const quantity = Math.min(product(index).price > 5000 ? int(1, 2) : int(1, 4), free);
+        if (quantity > 0 && (back > 1 || PRODUCTS[index].left === undefined)) wanted.set(index, quantity);
+      }
+      if (wanted.size === 0) wanted.set(0, 1);
+      const items = [...wanted].map(([index, quantity]) => line(index, quantity));
+      const total = items.reduce((sum, item) => sum + item.quantity * item.unit_price, 0);
+      run(when, 'create_document', {
+        p_type: 'invoice',
+        p_items: items,
+        p_paid: total,
+        p_method: pick(methods),
+        ...(random() < 0.3 ? customer(pick(contacts)) : {}),
       });
-      if (won) {
-        const invoice = issue('invoice', when + 10 * 60_000, contact, lines, {
-          source_id: quote.id,
-          deal_id: deal.id,
-          due_date: day(when + 30 * DAY),
-          paid: back % 2 ? undefined : Math.round(quote.total / 2),
-        });
-        if (back % 5 === 0) issue('delivery_note', when + 20 * 60_000, contact, lines, { source_id: invoice.id });
+    }
+
+    for (const [n, [, days, paidAfter]] of CREDIT.entries()) {
+      if (CREDIT[n][0] !== back) continue;
+      const person = private_[n % private_.length];
+      const items = [line(0, int(1, 2)), line(2, 1), ...(n % 2 ? [line(6, 3)] : [])];
+      const total = items.reduce((sum, item) => sum + item.quantity * item.unit_price, 0);
+      const paid = n % 4 === 0 ? 10_000 : 0;
+      const id = run(from + span * 0.4, 'create_document', {
+        p_type: 'invoice',
+        p_items: items,
+        p_paid: paid,
+        p_method: paid ? 'cash' : null,
+        p_due_date: localDay(new Date(midnight(back - days) + 12 * HOUR)),
+        ...customer(person),
+      });
+      if (paidAfter !== undefined) {
+        later.push({ back: back - paidAfter, action: (when) => run(when, 'add_payment', { p_document: id, p_method: 'orange_money', p_amount: total - paid }) });
+      } else if (back > days) {
+        later.push({ back: Math.max(1, back - days - 1), action: (when) => run(when, 'log_reminder', { p_documents: [id] }) });
       }
     }
-  }
 
-  return { profiles, companies, contacts, pipeline_stages, deals, activities, tasks, orgs, products, documents, document_items, payments, stock_movements: [] };
+    // Bigger orders from leads: a quote, then for the ones that were won an invoice and a delivery.
+    if (back > 0) {
+      const sold = back % 2 === 0;
+      const deal = (sold ? won : quoted)[Math.floor(back / 2) % quoted.length];
+      const contact = contacts.find((c) => c.id === deal.contact_id) as Contact;
+      const [index, quantity] = requests.get(deal.id) as [number, number];
+      const order = { p_items: [line(index, quantity)], p_deal: deal.id, p_discount: quantity >= 20 ? 5 : 0, p_discount_unit: 'percent', ...customer(contact) };
+      const when = from + span * 0.7;
+      const quote = run(when, 'create_document', {
+        ...order,
+        p_type: back % 5 === 0 ? 'proforma' : 'quote',
+        p_due_date: localDay(new Date(when + 15 * DAY)),
+      });
+      if (sold) {
+        deliver(when + 5 * 60_000, [[index, quantity]]);
+        const total = data.documents[data.documents.length - 1].total;
+        const credit = back % 10 === 4;
+        const invoice = run(when + 10 * 60_000, 'create_document', {
+          ...order,
+          p_type: 'invoice',
+          p_source: quote,
+          p_due_date: localDay(new Date(when + 30 * DAY)),
+          p_paid: credit ? Math.floor(total / 2000) * 1000 : total,
+          p_method: 'transfer',
+        });
+        if (back % 6 === 0) {
+          run(when + 20 * 60_000, 'create_document', {
+            ...order,
+            p_type: back % 12 === 0 ? 'transport_note' : 'delivery_note',
+            p_source: invoice,
+            p_deliver_to: 'Badalabougou, Bamako',
+            ...(back % 12 === 0 ? { p_vehicle: 'BA 0000 MD', p_route: 'Hamdallaye, Badalabougou' } : {}),
+          });
+        }
+      }
+    }
+
+    // Delivered three times to the same restaurant, to charge on one invoice.
+    if ([6, 4, 2].includes(back)) {
+      run(from + span * 0.5, 'create_document', {
+        p_type: 'delivery_note',
+        p_items: [line(0, 2), line(2, 3)],
+        p_deliver_to: 'Badalabougou, Bamako',
+        ...customer(contacts[0]),
+      });
+    }
+    if ([7, 3, 1].includes(back)) {
+      run(from + span * 0.6, 'create_document', { p_type: 'order', p_items: [line(13, 10), line(0, 4)], p_deliver_to: 'Kalaban Coura, Bamako', ...customer(contacts[back]) });
+    }
+    if (back === 12 || back === 4) {
+      const index = back === 12 ? 34 : 35;
+      run(from + span * 0.3, 'create_document', {
+        p_type: 'invoice',
+        p_items: [line(index, 1, { serials: [serial(index, 1)] })],
+        p_paid: product(index).price,
+        p_method: 'orange_money',
+        ...customer(contacts[back + 10]),
+      });
+    }
+    if (back === 9 || back === 1) {
+      const last = data.documents.filter((doc) => doc.type === 'invoice' && doc.status === 'issued' && doc.owed === 0 && !doc.source_id).pop();
+      run(from + span * 0.85, 'cancel_invoice', { p_document: last?.id, p_reason: t('The customer changed their mind') });
+    }
+    if (back === 11) run(from + span * 0.2, 'adjust_stock', { p_product: product(9).id, p_change: -2, p_reason: 'removal', p_note: t('Bags torn') });
+    if (back === 8) run(from + span * 0.2, 'count_stock', { p_product: product(0).id, p_counted: product(0).stock - 1, p_note: t('Monthly count') });
+
+    if (back === 1) {
+      // Whatever is above the planned quantity leaves in one last sale; anything below arrives.
+      const extra: ReturnType<typeof line>[] = [];
+      PRODUCTS.forEach(({ left }, i) => {
+        if (left === undefined) return;
+        if (product(i).stock > left) extra.push(line(i, product(i).stock - left));
+        else if (product(i).stock < left) run(from + span * 0.88, 'adjust_stock', { p_product: product(i).id, p_change: left - product(i).stock, p_reason: 'restock' });
+      });
+      if (extra.length > 0) {
+        run(from + span * 0.9, 'create_document', { p_type: 'invoice', p_items: extra, p_paid: extra.reduce((sum, item) => sum + item.quantity * item.unit_price, 0), p_method: 'orange_money' });
+      }
+    }
+
+    if (back > 0) {
+      const p_day = localDay(new Date(opening));
+      const { cash_sales, last_counted } = run(closing, 'cash_day', { p_day }) as { cash_sales: number; last_counted: number | null };
+      const p_opening = last_counted ?? 25_000;
+      const p_taken_out = Math.max(0, Math.floor((p_opening + cash_sales - 25_000) / 5000) * 5000);
+      const wrong = back % 9 === 2 ? -500 : back % 11 === 5 ? 250 : 0;
+      run(closing, 'close_day', { p_day, p_opening, p_taken_out, p_counted: p_opening + cash_sales - p_taken_out + wrong });
+    }
+  }
+  return data;
 }

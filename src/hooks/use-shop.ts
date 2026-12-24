@@ -1,21 +1,44 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import type {
+  CashDay,
+  DayClosing,
+  Debts,
+  DeliveryWithItems,
+  DiscountUnit,
   DocumentType,
   DocumentWithDetails,
   Org,
   PaymentMethod,
   Product,
   ProductInput,
+  Serial,
+  ShopDocument,
+  ShopReport,
   ShopSummary,
-  StockMovement,
+  StockMovementWithLinks,
+  Supplier,
 } from '../types/schema';
 
 // Every mutation refreshes all queries (see main.tsx), so stock, debts and totals
 // on other screens follow an invoice without extra work here.
 
-const DOCUMENT_COLUMNS = '*, contacts(id, phone, email), document_items(*), payments(*)';
+const DOCUMENT_COLUMNS =
+  '*, contacts(id, phone, email), companies(id, phone), document_items(*), payments(*), reminders(*)';
+/** Everything but the photo, which is only loaded with one product. */
+const PRODUCT_COLUMNS =
+  'id, name, reference, category, barcode, price, cost, stock, low_stock, brand, unit, description, supplier_id, has_serials, created_at, updated_at';
 const PAGE = 1000;
+
+export const timezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+async function callShop<T = unknown>(name: string, args: object): Promise<T> {
+  const { data, error } = await supabase.rpc(name, args);
+  if (error) throw error;
+  return data as T;
+}
+
+// ── The shop ────────────────────────────────────────────────────────────────
 
 export function useOrg(enabled = true) {
   return useQuery({
@@ -38,6 +61,9 @@ export function useUpdateOrg() {
   });
 }
 
+// ── Products ────────────────────────────────────────────────────────────────
+
+/** Every product, by name. `photo` is always null here: useProduct() has it. */
 export function useProducts() {
   return useQuery({
     queryKey: ['products'],
@@ -47,32 +73,46 @@ export function useProducts() {
       for (let from = 0; ; from += PAGE) {
         const { data, error } = await supabase
           .from('products')
-          .select('*')
+          .select(PRODUCT_COLUMNS)
           .order('name', { ascending: true })
           .order('id', { ascending: true })
           .range(from, from + PAGE - 1);
         if (error) throw error;
-        all.push(...(data as unknown as Product[]));
+        all.push(...(data as unknown as Product[]).map((product) => ({ ...product, photo: null })));
         if (data.length < PAGE) return all;
       }
     },
   });
 }
 
+export function useProduct(id: string | null | undefined) {
+  return useQuery({
+    queryKey: ['products', id],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('products').select('*').eq('id', id!).single();
+      if (error) throw error;
+      return data as unknown as Product;
+    },
+    enabled: Boolean(id),
+  });
+}
+
+/** Creates or changes a product and returns its id. `stock` is only used for a new product. */
 export function useSaveProduct() {
   return useMutation({
-    mutationFn: async ({ id, stock, ...values }: ProductInput & { id?: string; stock?: number }) => {
+    mutationFn: async ({ id, stock, ...values }: ProductInput & { id?: string; stock?: number }): Promise<string> => {
       if (id) {
         const { error } = await supabase
           .from('products')
           .update({ ...values, updated_at: new Date().toISOString() })
           .eq('id', id);
         if (error) throw error;
-        return;
+        return id;
       }
       const { data, error } = await supabase.from('products').insert(values).select('id').single();
       if (error) throw error;
       if (stock) await callShop('adjust_stock', { p_product: data.id, p_change: stock, p_reason: 'restock' });
+      return data.id as string;
     },
   });
 }
@@ -86,46 +126,173 @@ export function useDeleteProduct() {
   });
 }
 
-export function useStockMovements(productId: string | null) {
+/** Serial numbers of a product still in the shop. */
+export function useSerials(productId: string | null | undefined) {
   return useQuery({
-    queryKey: ['stock_movements', productId],
+    queryKey: ['serials', productId],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('stock_movements')
+        .from('serials')
         .select('*')
         .eq('product_id', productId!)
-        .order('created_at', { ascending: false })
-        .limit(20);
+        .is('document_id', null)
+        .order('serial', { ascending: true });
       if (error) throw error;
-      return data as unknown as StockMovement[];
+      return data as unknown as Serial[];
     },
     enabled: Boolean(productId),
   });
 }
 
+export interface ImportRow {
+  /** Set when the shop already has this product: only its prices change. */
+  product_id?: string | null;
+  name: string;
+  reference?: string | null;
+  barcode?: string | null;
+  category?: string | null;
+  cost?: number | null;
+  price: number;
+  quantity?: number | null;
+}
+
+/** Saves all rows or none. The id returned undoes the import. */
+export const useImportProducts = () =>
+  useMutation({
+    mutationFn: (args: { p_rows: ImportRow[]; p_update_prices: boolean }) =>
+      callShop<{ id: string; added: number; updated: number }>('import_products', args),
+  });
+
+export const useUndoImport = () =>
+  useMutation({ mutationFn: (importId: string) => callShop('undo_import', { p_import: importId }) });
+
+// ── Stock ───────────────────────────────────────────────────────────────────
+
+export function useStockMovements(productId: string | null | undefined, limit = 20) {
+  return useQuery({
+    queryKey: ['stock_movements', productId, limit],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('stock_movements')
+        .select('*, documents(id, type, year, number, customer_name), deliveries(id, year, number, supplier_name)')
+        .eq('product_id', productId!)
+        .order('created_at', { ascending: false })
+        .limit(limit);
+      if (error) throw error;
+      return data as unknown as StockMovementWithLinks[];
+    },
+    enabled: Boolean(productId),
+  });
+}
+
+/** `removal` takes a negative p_change and refuses to go below zero. */
+export const useAdjustStock = () =>
+  useMutation({
+    mutationFn: (args: {
+      p_product: string;
+      p_change: number;
+      p_reason: 'restock' | 'removal' | 'correction';
+      p_note?: string | null;
+    }) => callShop('adjust_stock', args),
+  });
+
+/** "This is what I counted." */
+export const useCountStock = () =>
+  useMutation({
+    mutationFn: (args: { p_product: string; p_counted: number; p_note?: string | null }) => callShop('count_stock', args),
+  });
+
+export function useSuppliers() {
+  return useQuery({
+    queryKey: ['suppliers'],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('suppliers').select('*').order('name', { ascending: true });
+      if (error) throw error;
+      return data as unknown as Supplier[];
+    },
+  });
+}
+
+export function useSaveSupplier() {
+  return useMutation({
+    mutationFn: async ({ id, ...values }: { id?: string; name: string; phone?: string | null }): Promise<Supplier> => {
+      const query = id ? supabase.from('suppliers').update(values).eq('id', id) : supabase.from('suppliers').insert(values);
+      const { data, error } = await query.select('*').single();
+      if (error) throw error;
+      return data as unknown as Supplier;
+    },
+  });
+}
+
+export function useDeliveries(limit = 20) {
+  return useQuery({
+    queryKey: ['deliveries', limit],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('deliveries')
+        .select('*, delivery_items(*)')
+        .order('created_at', { ascending: false })
+        .limit(limit);
+      if (error) throw error;
+      return data as unknown as DeliveryWithItems[];
+    },
+  });
+}
+
+export interface NewDelivery {
+  /** Made in the browser with crypto.randomUUID() when the form opens, so a retry never adds the stock twice. */
+  p_id: string;
+  p_items: Array<{ product_id: string; quantity: number; unit_cost: number; unit_price: number; serials?: string[] }>;
+  p_supplier?: string | null;
+  p_supplier_invoice?: string | null;
+  p_paid: boolean;
+}
+
+/** Adds the stock and updates buying and selling prices together. Returns the delivery's id. */
+export const useReceiveDelivery = () =>
+  useMutation({ mutationFn: (delivery: NewDelivery) => callShop<string>('receive_delivery', delivery) });
+
+export const usePayDelivery = () =>
+  useMutation({ mutationFn: (deliveryId: string) => callShop('pay_delivery', { p_delivery: deliveryId }) });
+
+// ── Documents ───────────────────────────────────────────────────────────────
+
 interface DocumentFilters {
   type?: DocumentType;
+  types?: DocumentType[];
+  status?: ShopDocument['status'];
   unpaid?: boolean;
+  paid?: boolean;
   contactId?: string;
   companyId?: string;
   dealId?: string;
+  /** Part of a customer's name, or a document's number. */
+  search?: string;
   limit?: number;
 }
 
-export function useDocuments({ type, unpaid, contactId, companyId, dealId, limit = 100 }: DocumentFilters) {
+export function useDocuments({ limit = 100, ...filters }: DocumentFilters) {
   return useQuery({
-    queryKey: ['documents', { type, unpaid, contactId, companyId, dealId, limit }],
+    queryKey: ['documents', { ...filters, limit }],
     queryFn: async () => {
       let query = supabase
         .from('documents')
         .select(DOCUMENT_COLUMNS)
         .order('created_at', { ascending: false })
         .limit(limit);
-      if (type) query = query.eq('type', type);
-      if (unpaid) query = query.gt('owed', 0);
-      if (contactId) query = query.eq('contact_id', contactId);
-      if (companyId) query = query.eq('company_id', companyId);
-      if (dealId) query = query.eq('deal_id', dealId);
+      if (filters.type) query = query.eq('type', filters.type);
+      if (filters.types) query = query.in('type', filters.types);
+      if (filters.status) query = query.eq('status', filters.status);
+      if (filters.unpaid) query = query.gt('owed', 0);
+      if (filters.paid) query = query.eq('type', 'invoice').eq('status', 'issued').eq('owed', 0);
+      if (filters.contactId) query = query.eq('contact_id', filters.contactId);
+      if (filters.companyId) query = query.eq('company_id', filters.companyId);
+      if (filters.dealId) query = query.eq('deal_id', filters.dealId);
+      const search = filters.search?.replace(/[%,()"\\]/g, ' ').trim();
+      if (search) {
+        const number = Number(/(\d{1,9})$/.exec(search)?.[1]);
+        query = query.or(`customer_name.ilike.%${search}%${number ? `,number.eq.${number}` : ''}`);
+      }
       const { data, error } = await query;
       if (error) throw error;
       return (data as unknown as DocumentWithDetails[]).map(sortItems);
@@ -149,40 +316,63 @@ export function useDocument(id: string | null | undefined) {
   return useQuery({ queryKey: ['documents', id], queryFn: () => fetchDocument(id!), enabled: Boolean(id) });
 }
 
-export function useShopSummary(days: number) {
+/** The documents this one was made from, and those made from it or charged by it. */
+export function useLinkedDocuments(doc: Pick<ShopDocument, 'id' | 'source_id' | 'invoice_id'> | null | undefined) {
   return useQuery({
-    queryKey: ['shop_summary', days],
-    queryFn: async () =>
-      (await callShop('shop_summary', {
-        p_days: days,
-        p_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      })) as ShopSummary,
+    queryKey: ['documents', 'linked', doc?.id, doc?.source_id, doc?.invoice_id],
+    queryFn: async () => {
+      const before = [doc!.source_id, doc!.invoice_id].filter(Boolean).map((id) => `id.eq.${id}`);
+      const { data, error } = await supabase
+        .from('documents')
+        .select('*')
+        .or([...before, `source_id.eq.${doc!.id}`, `invoice_id.eq.${doc!.id}`].join(','))
+        .order('created_at', { ascending: true });
+      if (error) throw error;
+      return data as unknown as ShopDocument[];
+    },
+    enabled: Boolean(doc),
   });
 }
 
+export interface NewDocumentItem {
+  product_id: string | null;
+  name: string;
+  quantity: number;
+  /** The price used on this document; the product's own price is kept beside it. */
+  unit_price: number;
+  discount?: number;
+  discount_unit?: DiscountUnit;
+  serials?: string[];
+}
+
 export interface NewDocument {
+  /** Made in the browser with crypto.randomUUID() when the form opens, so sending the same sale twice records it once. */
+  p_id: string;
   p_type: Exclude<DocumentType, 'credit_note'>;
-  p_items: Array<{ product_id: string | null; name: string; quantity: number; unit_price: number }>;
+  p_items: NewDocumentItem[];
   p_contact?: string | null;
   p_company?: string | null;
+  /** On the total, after the discounts on lines. */
   p_discount?: number;
+  p_discount_unit?: DiscountUnit;
   p_paid?: number;
   p_method?: PaymentMethod | null;
+  /** Left out, an invoice uses the customer's own payment delay. */
   p_due_date?: string | null;
   p_notes?: string | null;
   p_source?: string | null;
+  /** Several delivery notes of one customer, charged on one invoice. */
+  p_sources?: string[] | null;
   p_deal?: string | null;
+  p_deliver_to?: string | null;
+  p_vehicle?: string | null;
+  p_route?: string | null;
 }
 
-async function callShop(name: string, args: object): Promise<unknown> {
-  const { data, error } = await supabase.rpc(name, args);
-  if (error) throw error;
-  return data;
-}
-
+/** The one door for every sale and document. */
 export const useCreateDocument = () =>
   useMutation({
-    mutationFn: async (doc: NewDocument) => fetchDocument((await callShop('create_document', doc)) as string),
+    mutationFn: async (doc: NewDocument) => fetchDocument(await callShop<string>('create_document', doc)),
   });
 
 export const useAddPayment = () =>
@@ -198,11 +388,46 @@ export const useChangePaymentMethod = () =>
 /** Issues a credit note for the whole invoice and returns the credit note's id. */
 export const useCancelInvoice = () =>
   useMutation({
-    mutationFn: (args: { p_document: string; p_reason: string }) => callShop('cancel_invoice', args) as Promise<string>,
+    mutationFn: (args: { p_document: string; p_reason: string }) => callShop<string>('cancel_invoice', args),
   });
 
-export const useAdjustStock = () =>
+/** Remembers that a reminder was sent for these unpaid invoices. */
+export const useLogReminder = () =>
+  useMutation({ mutationFn: (documentIds: string[]) => callShop('log_reminder', { p_documents: documentIds }) });
+
+// ── Totals ──────────────────────────────────────────────────────────────────
+
+export function useShopSummary(days: number) {
+  return useQuery({
+    queryKey: ['shop_summary', days],
+    queryFn: () => callShop<ShopSummary>('shop_summary', { p_days: days, p_timezone: timezone() }),
+  });
+}
+
+/** Sales between two days ('2026-12-24'), both included. */
+export function useShopReport(from: string, to: string) {
+  return useQuery({
+    queryKey: ['shop_report', from, to],
+    queryFn: () => callShop<ShopReport>('shop_report', { p_from: from, p_to: to, p_timezone: timezone() }),
+    placeholderData: (previous) => previous,
+  });
+}
+
+/** Who owes what, most urgent first. */
+export function useDebts(today: string) {
+  return useQuery({ queryKey: ['debts', today], queryFn: () => callShop<Debts>('debts', { p_today: today }) });
+}
+
+/** The day's cash so far, the last count, and the closing if it was done. */
+export function useCashDay(day: string) {
+  return useQuery({
+    queryKey: ['cash_day', day],
+    queryFn: () => callShop<CashDay>('cash_day', { p_day: day, p_timezone: timezone() }),
+  });
+}
+
+export const useCloseDay = () =>
   useMutation({
-    mutationFn: (args: { p_product: string; p_change: number; p_reason: 'restock' | 'correction' }) =>
-      callShop('adjust_stock', args),
+    mutationFn: (args: { p_day: string; p_opening: number; p_taken_out: number; p_counted: number }) =>
+      callShop<DayClosing>('close_day', { ...args, p_timezone: timezone() }),
   });

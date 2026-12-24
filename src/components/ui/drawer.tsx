@@ -16,9 +16,7 @@ const DrawerOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      'fixed inset-0 z-50 bg-black/60 backdrop-blur-sm',
-      'data-[state=open]:animate-in data-[state=closed]:animate-out',
-      'data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
+      'fixed inset-0 z-50 bg-black/40',
       className,
     )}
     {...props}
@@ -35,19 +33,14 @@ const DrawerContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        'fixed right-0 top-0 z-50 h-full w-[480px] max-w-full',
-        'bg-bg-panel border-l border-border-default',
-        'flex flex-col shadow-2xl',
-        'data-[state=open]:animate-in data-[state=closed]:animate-out',
-        'data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right',
-        'duration-300',
+        'fixed right-0 top-0 z-50 flex h-full w-[480px] max-w-full flex-col border-l bg-bg-surface',
         className,
       )}
       {...props}
     >
       {children}
-      <DialogPrimitive.Close className="absolute right-4 top-4 rounded-radius-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-bg-surface-2">
-        <X size={18} className="text-text-tertiary" />
+      <DialogPrimitive.Close className="absolute right-2 top-2 flex size-11 items-center justify-center hover:bg-bg-surface-2">
+        <X size={20} strokeWidth={1.5} aria-hidden />
         <span className="sr-only">{t('Close')}</span>
       </DialogPrimitive.Close>
     </DialogPrimitive.Content>
@@ -59,7 +52,7 @@ function DrawerHeader({ className, ...props }: React.HTMLAttributes<HTMLDivEleme
   return (
     <div
       className={cn(
-        'flex flex-col gap-1.5 px-6 py-5 border-b border-border-default',
+        'flex flex-col gap-1 border-b px-6 py-5 pr-14',
         className,
       )}
       {...props}
@@ -80,7 +73,7 @@ function DrawerFooter({ className, ...props }: React.HTMLAttributes<HTMLDivEleme
   return (
     <div
       className={cn(
-        'flex justify-end gap-3 px-6 py-4 border-t border-border-default',
+        'flex flex-wrap justify-end gap-3 border-t px-6 py-4',
         className,
       )}
       {...props}
@@ -94,7 +87,7 @@ const DrawerTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn('text-base font-[590] text-text-primary', className)}
+    className={cn('type-title', className)}
     {...props}
   />
 ));
@@ -106,7 +99,7 @@ const DrawerDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Description
     ref={ref}
-    className={cn('text-sm text-text-tertiary', className)}
+    className={cn('type-small text-text-tertiary', className)}
     {...props}
   />
 ));

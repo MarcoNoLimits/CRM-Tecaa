@@ -1,7 +1,8 @@
 import type { Session, User } from '@supabase/supabase-js';
 import { createDemoData, DEMO_USER_ID, type DemoData } from './data';
-import { runShopFunction } from './shop';
+import { checkProduct, NEW_PRODUCT, runShopFunction } from './shop';
 import { DEMO_DATA_KEY, exitDemo } from './mode';
+import type { Product } from '../../types/schema';
 
 // An in-memory stand-in for the parts of supabase-js the app uses. It supports the
 // same chained calls, joins and foreign-key behaviour as the real `crm` schema.
@@ -15,20 +16,25 @@ const RELATIONS: Partial<Record<Table, Partial<Record<Table, string>>>> = {
   deals: { contacts: 'contact_id', companies: 'company_id', pipeline_stages: 'stage_id' },
   activities: { contacts: 'contact_id', companies: 'company_id', deals: 'deal_id' },
   tasks: { profiles: 'assignee_id' },
-  documents: { contacts: 'contact_id' },
+  documents: { contacts: 'contact_id', companies: 'company_id' },
+  stock_movements: { documents: 'document_id', deliveries: 'delivery_id' },
+  serials: { documents: 'document_id' },
 };
 
-/** Lists attached to a row: documents come with their lines and payments. */
+/** Lists attached to a row: documents come with their lines, payments and reminders. */
 const CHILDREN: Partial<Record<Table, Partial<Record<Table, string>>>> = {
-  documents: { document_items: 'document_id', payments: 'document_id' },
+  documents: { document_items: 'document_id', payments: 'document_id', reminders: 'document_id' },
+  deliveries: { delivery_items: 'delivery_id' },
 };
 
 const DEFAULTS: Partial<Record<Table, Record<string, unknown>>> = {
-  contacts: { status: 'active' },
+  contacts: { status: 'active', payment_days: null, credit_limit: null, usual_discount: 0 },
+  companies: { phone: null, payment_days: null, credit_limit: null, usual_discount: 0 },
   deals: { status: 'open' },
   tasks: { status: 'todo', priority: 'medium' },
-  pipeline_stages: { probability: 0 },
-  products: { stock: 0 },
+  pipeline_stages: { probability: 0, outcome: 'open' },
+  products: NEW_PRODUCT,
+  suppliers: { phone: null },
 };
 
 /** What happens to linked rows when a row is deleted, mirroring the SQL schema. */
@@ -55,6 +61,13 @@ const ON_DELETE: Partial<Record<Table, Array<[table: Table, column: string, acti
   products: [
     ['document_items', 'product_id', 'null'],
     ['stock_movements', 'product_id', 'cascade'],
+    ['serials', 'product_id', 'cascade'],
+    ['delivery_items', 'product_id', 'null'],
+    ['product_import_rows', 'product_id', 'cascade'],
+  ],
+  suppliers: [
+    ['products', 'supplier_id', 'null'],
+    ['deliveries', 'supplier_id', 'null'],
   ],
 };
 
@@ -69,7 +82,10 @@ function load(): DemoData {
 }
 
 let store: DemoData | null = null;
-const db = () => (store ??= load());
+const db = () => {
+  store ??= load();
+  return store;
+};
 const rows = (table: Table) => db()[table] as unknown as Row[];
 
 function save() {
@@ -141,6 +157,26 @@ class DemoQuery implements PromiseLike<Result> {
     this.filters.push((row) => values.includes(row[column]));
     return this;
   }
+  neq(column: string, value: unknown) {
+    this.filters.push((row) => row[column] !== value);
+    return this;
+  }
+  is(column: string, value: null) {
+    this.filters.push((row) => (row[column] ?? null) === value);
+    return this;
+  }
+  not(column: string, _operator: 'is', value: null) {
+    this.filters.push((row) => (row[column] ?? null) !== value);
+    return this;
+  }
+  gte(column: string, value: string) {
+    this.filters.push((row) => row[column] != null && String(row[column]) >= value);
+    return this;
+  }
+  lt(column: string, value: string) {
+    this.filters.push((row) => row[column] != null && String(row[column]) < value);
+    return this;
+  }
   gt(column: string, value: number) {
     this.filters.push((row) => Number(row[column]) > value);
     return this;
@@ -158,10 +194,14 @@ class DemoQuery implements PromiseLike<Result> {
     this.filters.push((row) => matchesLike(row[column], pattern));
     return this;
   }
-  /** Supports the `column.ilike.%text%,…` form used by search. */
+  /** Supports the `column.ilike.%text%,column.eq.value` form used by search. */
   or(expression: string) {
-    const parts = expression.split(',').map((part) => part.split('.ilike.'));
-    this.filters.push((row) => parts.some(([column, pattern = '']) => matchesLike(row[column], pattern)));
+    const parts = expression.split(',').map((part) => /^(\w+)\.(ilike|eq)\.(.*)$/.exec(part) ?? []);
+    this.filters.push((row) =>
+      parts.some(([, column, operator, value]) =>
+        operator === 'eq' ? String(row[column]) === value : matchesLike(row[column], value ?? ''),
+      ),
+    );
     return this;
   }
   order(column: string, options?: { ascending?: boolean }) {
@@ -173,11 +213,15 @@ class DemoQuery implements PromiseLike<Result> {
     return this;
   }
 
+  // biome-ignore lint/suspicious/noThenProperty: a query is awaited directly, as in supabase-js
   then<A = Result, B = never>(
     onFulfilled?: ((value: Result) => A | PromiseLike<A>) | null,
     onRejected?: ((reason: unknown) => B | PromiseLike<B>) | null,
   ): PromiseLike<A | B> {
-    return Promise.resolve().then(() => this.run()).then(onFulfilled, onRejected);
+    return Promise.resolve()
+      .then(() => this.run())
+      .catch((error: Error): Result => ({ data: null, error }))
+      .then(onFulfilled, onRejected);
   }
 
   private run(): Result {
@@ -186,14 +230,17 @@ class DemoQuery implements PromiseLike<Result> {
     let result: Row[];
 
     if (this.action === 'insert') {
-      result = this.payload.map((values) => ({
-        created_at: now,
-        updated_at: now,
-        ...DEFAULTS[this.table],
-        ...values,
-        id: crypto.randomUUID(),
-      }));
-      setRows(this.table, [...rows(this.table), ...result]);
+      result = this.payload.map((values) => {
+        const row = this.check({
+          created_at: now,
+          updated_at: now,
+          ...DEFAULTS[this.table],
+          ...values,
+          id: crypto.randomUUID(),
+        });
+        setRows(this.table, [...rows(this.table), row]);
+        return row;
+      });
       save();
     } else if (this.action === 'update') {
       result = [];
@@ -201,7 +248,7 @@ class DemoQuery implements PromiseLike<Result> {
         this.table,
         rows(this.table).map((row) => {
           if (!matches(row)) return row;
-          const next = { ...row, ...this.payload[0], updated_at: now };
+          const next = this.check({ ...row, ...this.payload[0], updated_at: now });
           result.push(next);
           return next;
         }),
@@ -230,6 +277,15 @@ class DemoQuery implements PromiseLike<Result> {
     const joined = result.map((row) => this.join(row));
     if (!this.one) return { data: joined, error: null };
     return joined[0] ? { data: joined[0], error: null } : { data: null, error: new Error('Not found') };
+  }
+
+  /** What triggers and unique indexes do in the database. */
+  private check(row: Row): Row {
+    if (this.table === 'products') return checkProduct(db(), row as unknown as Product) as unknown as Row;
+    if (this.table === 'suppliers' && rows('suppliers').some((other) => other.name === row.name && other.id !== row.id)) {
+      throw new Error('This supplier already exists');
+    }
+    return row;
   }
 
   private join(row: Row) {

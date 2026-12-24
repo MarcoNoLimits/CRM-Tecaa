@@ -1,74 +1,37 @@
-import { useLocation } from 'react-router-dom';
-import { Search, LogOut } from 'lucide-react';
-import { Button } from '../ui';
-import { cn } from '../../lib/utils';
+import { LogOut, Search } from 'lucide-react';
 import { useAuth } from '../../hooks/use-auth';
-import { useUIStore } from '../../stores/ui-store';
 import { t } from '../../lib/i18n';
-
-const PAGE_NAMES: Record<string, string> = {
-  till: 'Till',
-  documents: 'Documents',
-  products: 'Products',
-  contacts: 'Customers',
-  companies: 'Companies',
-  pipeline: 'Leads',
-  activities: 'Activities',
-  tasks: 'Tasks',
-  settings: 'Settings',
-};
+import { useUIStore } from '../../stores/ui-store';
+import { PersonBadge } from '../ui/person-badge';
 
 export function Topbar() {
-  const location = useLocation();
   const { user, signOut } = useAuth();
-
   const { setCommandPaletteOpen } = useUIStore();
-
-  const getBreadcrumb = () => {
-    const path = location.pathname.split('/').filter(Boolean);
-    return t(PAGE_NAMES[path[0]] ?? 'Dashboard');
-  };
-
-  const userInitial = (user?.user_metadata?.full_name?.[0] || user?.email?.[0] || 'U').toUpperCase();
+  const name = (user?.user_metadata?.full_name as string | undefined) || user?.email || '';
 
   return (
-    <header className="h-16 bg-bg-panel border-b border-border-default flex items-center justify-between px-6">
-      <div className="flex items-center gap-6 flex-1">
-        <div className="text-text-secondary text-sm font-[510]">
-          {getBreadcrumb()}
-        </div>
-
-        <div className="hidden md:flex flex-1 max-w-xs">
-          <button
-            type="button"
-            onClick={() => setCommandPaletteOpen(true)}
-            className={cn(
-              'w-full flex items-center justify-between pl-3 pr-2 py-1.5 bg-bg-primary text-text-quaternary',
-              'border border-border-default rounded-radius-md hover:border-border-hover transition-colors',
-              'text-sm text-left cursor-pointer',
-            )}
-          >
-            <div className="flex items-center gap-2">
-              <Search size={14} className="text-text-tertiary" />
-              <span>{t('Search CRM…')}</span>
-            </div>
-            <kbd className="inline-flex items-center px-1.5 py-0.5 rounded border border-border-subtle bg-bg-surface text-[10px] font-mono text-text-quaternary">
-              ⌘K
-            </kbd>
-          </button>
-        </div>
-      </div>
-
-      <div className="flex items-center gap-4">
-        <div
-          className="w-8 h-8 rounded-radius-full bg-accent flex items-center justify-center title-text"
-          title={user?.email ?? undefined}
+    <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b px-4 sm:px-10 print:hidden">
+      <button
+        type="button"
+        onClick={() => setCommandPaletteOpen(true)}
+        className="-ml-3 flex min-h-11 min-w-0 items-center gap-2 px-3 text-sm text-text-tertiary hover:bg-bg-hover"
+      >
+        <Search size={20} strokeWidth={1.5} className="shrink-0" aria-hidden />
+        <span className="truncate">{t('Search')}</span>
+        <kbd className="type-mono hidden lg:inline">Ctrl K</kbd>
+      </button>
+      <div className="flex min-w-0 items-center gap-2">
+        <PersonBadge name={name || 'T'} className="size-8 text-xs" />
+        <span className="type-small hidden max-w-48 truncate sm:block">{name}</span>
+        <button
+          type="button"
+          onClick={() => signOut()}
+          aria-label={t('Sign out')}
+          title={t('Sign out')}
+          className="flex size-11 shrink-0 items-center justify-center hover:bg-bg-hover"
         >
-          <span className="text-xs font-[590] text-bg-primary">{userInitial}</span>
-        </div>
-        <Button variant="ghost" size="sm" onClick={() => signOut()} title={t('Sign out')}>
-          <LogOut size={16} />
-        </Button>
+          <LogOut size={20} strokeWidth={1.5} aria-hidden />
+        </button>
       </div>
     </header>
   );

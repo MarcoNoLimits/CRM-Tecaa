@@ -1,31 +1,25 @@
 import { currencySymbol } from '../../lib/format';
+import { NumberInput } from '../ui/amount-unit-input';
 import { cn } from '../../lib/utils';
 
 interface AmountInputProps {
   id?: string;
+  /** Only when there is no visible <Field> label. */
   label?: string;
+  /** Digits as typed, without spaces: '12500'. */
   value: string;
   onChange: (value: string) => void;
   className?: string;
+  'aria-invalid'?: boolean;
+  'aria-describedby'?: string;
 }
 
 /** Number field with the shop's currency beside it. */
-export function AmountInput({ id, label, value, onChange, className }: AmountInputProps) {
+export function AmountInput({ label, className, ...props }: AmountInputProps) {
   return (
     <div className="relative">
-      <input
-        id={id}
-        aria-label={label}
-        inputMode="decimal"
-        value={value}
-        onChange={(e) => onChange(e.target.value.replace(',', '.').replace(/[^\d.]/g, ''))}
-        className={cn(
-          'w-full pl-3 pr-16 py-2 bg-bg-surface border border-border-default rounded-radius-md text-sm text-text-primary tabular-nums',
-          'focus:outline-none focus:ring-2 focus:ring-accent',
-          className,
-        )}
-      />
-      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-text-tertiary pointer-events-none">
+      <NumberInput aria-label={label} className={cn('pr-16', className)} {...props} />
+      <span aria-hidden className="type-small pointer-events-none absolute right-3 top-3 text-text-tertiary">
         {currencySymbol()}
       </span>
     </div>

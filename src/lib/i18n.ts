@@ -9,9 +9,9 @@ function initialLanguage(): Language {
     const saved = localStorage.getItem(KEY);
     if (saved === 'fr' || saved === 'en') return saved;
   } catch {
-    // Storage is unavailable; use the browser's language.
+    // Storage is unavailable; French it is.
   }
-  return typeof navigator !== 'undefined' && navigator.language.toLowerCase().startsWith('fr') ? 'fr' : 'en';
+  return 'fr';
 }
 
 export const useLanguageStore = create<{ language: Language; setLanguage: (language: Language) => void }>((set) => ({

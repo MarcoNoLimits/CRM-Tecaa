@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prospects</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;family=Sora:wght@400;600&amp;family=Tomorrow:ital,wght@0,600;0,700;1,800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#00791b}a:hover{color:#000}
+button,input,select{font-family:Sora,system-ui,sans-serif;font-size:16px;line-height:24px;border-radius:0;box-sizing:border-box}
+button{cursor:pointer}
+:focus-visible{outline:2px solid #00791b;outline-offset:2px}
+.b1,.b2,.b3{box-sizing:border-box;min-height:44px;padding:9px 20px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;white-space:nowrap}
+.b1{background:#00791b;color:#fff;border:1px solid #00791b}.b1:hover{background:#005f15;color:#fff}
+.b2{background:#fff;color:#000;border:1px solid #767676}.b2:hover{background:#ebebeb;color:#000}
+.b3{background:none;color:#00791b;border:1px solid transparent}.b3:hover{background:#e6f4e8;color:#00791b}
+.h{margin:0;font:600 24px/32px Tomorrow,Sora,sans-serif}
+.s{font-size:14px;line-height:20px;color:#555}
+.m{font:400 13px/20px "JetBrains Mono",monospace;white-space:nowrap}
+.tag{display:inline-block;padding:2px 8px;border-radius:2px;font-size:14px;line-height:20px;white-space:nowrap}
+.g{background:#e6f4e8;color:#00791b}.p{background:#f3ebfd;color:#6c33b0}.a{background:#fff1d6;color:#7a4a00}.r{background:#fdecea;color:#a81c12}
+.f{width:100%;min-height:44px;padding:9px 12px;border:1px solid #767676;background:#fff;color:#000}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;width:100%}
+.t th,.t td{text-align:left;padding:12px 16px;font-size:14px;line-height:20px;font-weight:400;border-bottom:1px solid #d7d7d7}
+.t thead th{background:#f8f8f8;color:#555}
+.t tbody th{font-weight:600}
+.t tbody tr:last-child th,.t tbody tr:last-child td{border-bottom:0}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="text/plain" id="template">
+<div style="box-sizing: border-box; font-family: Sora, system-ui, sans-serif; font-size: 16px; line-height: 24px; color: #000000; min-height: 720px; background: #f8f8f8">
+<div style="height: 4px; background: linear-gradient(60deg, #8c34e9, #1aa0c4 42%, #2dd047 80%)"></div>
+<div style="display: flex; flex-wrap: wrap; align-items: stretch">
+<div style="flex: 1 1 232px; box-sizing: border-box"><dc-import name="Sidebar" active="Leads" hint-size="100%,420px"></dc-import></div>
+<main style="flex: 999 1 560px; min-width: 0; min-height: 716px; box-sizing: border-box; background: #ffffff; border-left: 1px solid #d7d7d7; padding: 32px 40px 40px; display: flex; flex-direction: column; gap: 32px">
+<header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between">
+<h1 class="h">Prospects</h1><button class="b1"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><path d="M12 5v14M5 12h14"/></svg>Ajouter un prospect</button>
+</header>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 16px; align-items: start">
+<sc-for list="{{ cols }}" as="c" hint-placeholder-count="4">
+<section style="background: #f8f8f8; border-top: 4px solid {{ c.bar }}; padding: 16px 12px 12px; display: flex; flex-direction: column; gap: 12px; min-height: 200px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><h2 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 600">{{ c.n }}</h2><span class="s">{{ c.count }}</span></div>
+<sc-for list="{{ c.cards }}" as="k" hint-placeholder-count="2">
+<article style="background: #ffffff; border: 1px solid #d7d7d7; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div><div style="font-weight: 600">{{ k.n }}</div><div class="s">{{ k.want }}</div></div>
+<span class="m">{{ k.v }}&nbsp;FCFA</span>
+<sc-if value="{{ k.can }}" hint-placeholder-val="{{ true }}"><button class="b2" onClick="{{ k.move }}" style="padding: 9px 12px; font-size: 14px">{{ k.next }}<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></sc-if>
+<sc-if value="{{ k.won }}" hint-placeholder-val="{{ false }}"><span class="tag g" style="align-self: flex-start">Devenu client</span></sc-if>
+</article>
+</sc-for>
+</section>
+</sc-for>
+</div>
+</main>
+</div>
+</div>
+</script>
+<script type="text/plain" id="logic">
+class Component extends DCLogic {
+state = { at: [0, 0, 1, 1, 2, 3] };
+renderVals() {
+const L = [['Hôtel du Fleuve','Riz et huile chaque semaine','320 000'],['Mariam Cissé','Ouvre une petite boutique','150 000'],['École Les Rôniers','Savon pour l’année scolaire','85 000'],['Restaurant Badala','Huile, 20 bidons','130 000'],['Oumar Touré','Riz pour un mariage','217 500'],['Pharmacie Hamdallaye','Ampoules et piles','62 000']];
+const N = ['Nouveau', 'En discussion', 'Devis envoyé', 'Gagné'], B = ['#7d40c8', '#7d40c8', '#7d40c8', '#00791b'], A = ['Contacter', 'Envoyer un devis', 'Marquer gagné'];
+return { cols: N.map((n, c) => { const cards = L.map((l, i) => ({ i, n: l[0], want: l[1], v: l[2], can: c < 3, won: c === 3, next: A[c], move: () => { const at = [...this.state.at]; at[i] = c + 1; this.setState({ at }); } })).filter((k) => this.state.at[k.i] === c); return { n, bar: B[c], cards, count: cards.length }; }) };
+}
+}
+</script>
+<script src="_sidebar.js"></script>
+<script src="_runtime.js"></script>
+<script>start()</script>
+</body>
+</html>

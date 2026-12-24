@@ -4,43 +4,59 @@
 
 @layer base {
   :root {
-    color-scheme: dark;
+    color-scheme: light;
 
-    /* Background Hierarchy (luminance stepping) */
-    --color-bg-primary: #08090a;
-    --color-bg-panel: #0f1011;
-    --color-bg-surface: #191a1b;
-    --color-bg-surface-2: #28282c;
-    --color-bg-hover: rgb(255 255 255 / 0.04);
-    --color-bg-active: rgb(255 255 255 / 0.06);
+    /* Backgrounds */
+    --color-bg-primary: #ffffff; /* page and cards */
+    --color-bg-panel: #f8f8f8; /* menu, table headers, quiet panels */
+    --color-bg-surface: #ffffff; /* cards, fields, menus */
+    --color-bg-surface-2: #ebebeb; /* hover, disabled */
+    --color-bg-hover: rgb(0 0 0 / 0.04);
+    --color-bg-active: rgb(0 0 0 / 0.08);
 
     /* Text */
-    --color-text-primary: #f7f8f8;
-    --color-text-secondary: #d0d6e0;
-    --color-text-tertiary: #8a8f98;
-    --color-text-quaternary: #62666d;
+    --color-text-primary: #000000;
+    --color-text-secondary: #000000;
+    --color-text-tertiary: #555555; /* secondary text, captions */
+    --color-text-quaternary: #555555; /* never lighter: it must stay readable */
 
-    /* Accent (Indigo-Violet) */
-    --color-accent: #5e6ad2;
-    --color-accent-hover: #828fff;
-    --color-accent-muted: #7170ff;
+    /* Green is money: main buttons, active menu item, paid, in stock */
+    --color-accent: #00791b;
+    --color-accent-hover: #005f15;
+    --color-accent-muted: #00791b;
 
-    /* Borders */
-    --color-border-default: rgb(255 255 255 / 0.08);
-    --color-border-subtle: rgb(255 255 255 / 0.05);
-    --color-border-hover: rgb(255 255 255 / 0.12);
+    /* Lines. Fields and buttons use border-strong, everything else border-default */
+    --color-border-default: #d7d7d7;
+    --color-border-subtle: #d7d7d7;
+    --color-border-hover: #767676;
 
-    /* Semantic */
-    --color-success: #27a644;
-    --color-warning: #f59e0b;
-    --color-error: #ef4444;
+    /* Status text. Always on its own -soft tint, always with a word */
+    --color-success: #00791b;
+    --color-warning: #7a4a00;
+    --color-error: #a81c12;
 
-    /* Border Radius */
-    --radius-sm: 4px;
-    --radius-md: 6px;
-    --radius-lg: 8px;
-    --radius-xl: 12px;
-    --radius-full: 9999px;
+    /* New */
+    --color-on-accent: #ffffff; /* text on accent */
+    --color-border-strong: #767676;
+    --color-accent-soft: #e6f4e8;
+    --color-warning-soft: #fff1d6;
+    --color-error-soft: #fdecea;
+    --color-people: #6c33b0; /* purple is people: initials, lead tags. Never a button */
+    --color-people-strong: #7d40c8; /* the bar above lead columns */
+    --color-people-soft: #f3ebfd;
+    --color-chart: #7dba89; /* chart bars that are not selected */
+    --flow: linear-gradient(60deg, #8c34e9, #1aa0c4 42%, #2dd047 80%); /* one 4px line at the top of the app, nowhere else */
+
+    /* Square, like the logo */
+    --radius-sm: 2px; /* status tags only */
+    --radius-md: 0;
+    --radius-lg: 0;
+    --radius-xl: 0;
+    --radius-full: 999px; /* dots only */
+
+    --font-display: 'Tomorrow', 'Sora', system-ui, sans-serif; /* titles and big amounts */
+    --font-text: 'Sora', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace; /* amounts in columns, references, barcodes */
   }
 
   html,
@@ -50,29 +66,82 @@
   }
 
   body {
-    @apply bg-bg-primary text-text-secondary;
-    font-family: 'Inter', system-ui, sans-serif;
+    @apply bg-bg-primary text-text-primary text-base;
+    font-family: var(--font-text);
   }
 
   code {
-    font-family: 'JetBrains Mono', monospace;
+    font-family: var(--font-mono);
   }
 
-  h1,
-  h2,
-  h3,
-  h4,
-  h5,
-  h6 {
-    @apply text-text-primary font-semibold;
+  button,
+  [role='button'],
+  summary {
+    touch-action: manipulation;
   }
 
-  a {
-    @apply text-accent hover:text-accent-hover transition-colors;
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }
 
 @layer components {
+  /* The six ways text is set (design/crm/README.md, "Type"). Body text is the default. */
+  .type-amount {
+    font: 700 40px/48px var(--font-display);
+  }
+  .type-title {
+    font: 600 24px/32px var(--font-display);
+  }
+  .type-label {
+    font: 600 16px/24px var(--font-text);
+  }
+  .type-small {
+    font: 400 14px/20px var(--font-text);
+  }
+  .type-mono {
+    font: 400 13px/20px var(--font-mono);
+    white-space: nowrap;
+  }
+
+  .link {
+    @apply text-accent underline underline-offset-2 hover:text-text-primary;
+  }
+
+  /* Tables: a pale header, 1px lines, the first column as <th scope="row">. Amounts get .num */
+  .data-table {
+    @apply w-full border-separate border-spacing-0 text-left;
+    font: 400 14px/20px var(--font-text);
+  }
+  .data-table :is(th, td) {
+    @apply border-b border-border-default px-4 py-3 font-normal;
+  }
+  .data-table thead th {
+    @apply bg-bg-panel text-text-tertiary;
+  }
+  .data-table tbody th {
+    @apply font-semibold;
+  }
+  .data-table tbody tr:last-child > * {
+    @apply border-b-0;
+  }
+  .data-table tbody tr[data-href]:hover {
+    @apply cursor-pointer bg-bg-hover;
+  }
+  .data-table .num {
+    @apply text-right;
+  }
+
   .scrollbar-hide {
     -ms-overflow-style: none;
     scrollbar-width: none;

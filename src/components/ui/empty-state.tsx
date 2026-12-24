@@ -2,21 +2,31 @@ import type { LucideIcon } from 'lucide-react';
 import { Button } from './button';
 
 export interface EmptyStateProps {
-  icon: LucideIcon;
+  icon?: LucideIcon;
+  /** What is missing: 'No products yet.' */
   title: string;
-  description: string;
-  action?: { label: string; onClick: () => void };
+  /** What to do about it. */
+  description?: string;
+  action?: { label: string; onClick: () => void; icon?: LucideIcon };
 }
 
+/** Says there is nothing yet, then what to do. */
 export function EmptyState({ icon: Icon, title, description, action }: EmptyStateProps) {
   return (
-    <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
-      <div className="w-12 h-12 rounded-radius-lg bg-bg-surface flex items-center justify-center mb-4">
-        <Icon size={24} className="text-text-tertiary" />
+    <div className="flex flex-col items-start gap-3 border p-4 sm:p-6">
+      <div className="flex items-start gap-3">
+        {Icon && <Icon size={24} strokeWidth={1.5} className="shrink-0 text-text-tertiary" aria-hidden />}
+        <div>
+          <p className="type-label">{title}</p>
+          {description && <p className="max-w-prose text-text-tertiary">{description}</p>}
+        </div>
       </div>
-      <h3 className="text-text-primary font-[510] mb-1">{title}</h3>
-      <p className="text-text-tertiary text-sm mb-4 max-w-xs">{description}</p>
-      {action && <Button onClick={action.onClick}>{action.label}</Button>}
+      {action && (
+        <Button variant="secondary" onClick={action.onClick}>
+          {action.icon && <action.icon size={20} strokeWidth={1.5} aria-hidden />}
+          {action.label}
+        </Button>
+      )}
     </div>
   );
 }

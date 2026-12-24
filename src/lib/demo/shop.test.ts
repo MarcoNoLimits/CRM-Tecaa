@@ -11,7 +11,7 @@ const rpc = async (name: string, args: object) => {
 };
 const documentById = async (id: string): Promise<DocumentWithDetails> =>
   (await client.from('documents').select('*').eq('id', id).single()).data;
-const firstProduct = async (): Promise<Product> => (await client.from('products').select('*').order('name').limit(1)).data[0];
+const firstProduct = async (): Promise<Product> => (await client.from('products').select('*').eq('has_serials', false).order('name').limit(1)).data[0];
 const contactId = async () => (await client.from('contacts').select('*').limit(1)).data[0].id;
 
 describe('documents in the demo', () => {
@@ -60,7 +60,7 @@ describe('documents in the demo', () => {
     const text = documentText(await documentById(id), { name: 'My shop' } as Org);
     expect(text).toContain('*My shop*');
     expect(text).toContain('3 x Service');
-    expect(text).toMatch(/Still to pay: .*2.000/);
+    expect(text).toMatch(/Reste à payer.*2.000/);
   });
 
   it('takes the tax out of a price that includes it', () => {

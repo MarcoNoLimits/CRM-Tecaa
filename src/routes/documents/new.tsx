@@ -85,7 +85,7 @@ export default function NewDocumentPage() {
 
   const issue = async () => {
     const doc = await create.mutateAsync({
-      p_type: type,
+      p_id: crypto.randomUUID(), p_type: type,
       p_items: filled.map((line) => ({
         product_id: line.productId,
         name: line.name.trim(),

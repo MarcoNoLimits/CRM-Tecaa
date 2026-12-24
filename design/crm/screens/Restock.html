@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arrivage</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;family=Sora:wght@400;600&amp;family=Tomorrow:ital,wght@0,600;0,700;1,800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#00791b}a:hover{color:#000}
+button,input,select{font-family:Sora,system-ui,sans-serif;font-size:16px;line-height:24px;border-radius:0;box-sizing:border-box}
+button{cursor:pointer}
+:focus-visible{outline:2px solid #00791b;outline-offset:2px}
+.b1,.b2,.b3{box-sizing:border-box;min-height:44px;padding:9px 20px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;white-space:nowrap}
+.b1{background:#00791b;color:#fff;border:1px solid #00791b}.b1:hover{background:#005f15;color:#fff}
+.b2{background:#fff;color:#000;border:1px solid #767676}.b2:hover{background:#ebebeb;color:#000}
+.b3{background:none;color:#00791b;border:1px solid transparent}.b3:hover{background:#e6f4e8;color:#00791b}
+.h{margin:0;font:600 24px/32px Tomorrow,Sora,sans-serif}
+.s{font-size:14px;line-height:20px;color:#555}
+.m{font:400 13px/20px "JetBrains Mono",monospace;white-space:nowrap}
+.tag{display:inline-block;padding:2px 8px;border-radius:2px;font-size:14px;line-height:20px;white-space:nowrap}
+.g{background:#e6f4e8;color:#00791b}.p{background:#f3ebfd;color:#6c33b0}.a{background:#fff1d6;color:#7a4a00}.r{background:#fdecea;color:#a81c12}
+.f{width:100%;min-height:44px;padding:9px 12px;border:1px solid #767676;background:#fff;color:#000}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;width:100%}
+.t th,.t td{text-align:left;padding:12px 16px;font-size:14px;line-height:20px;font-weight:400;border-bottom:1px solid #d7d7d7}
+.t thead th{background:#f8f8f8;color:#555}
+.t tbody th{font-weight:600}
+.t tbody tr:last-child th,.t tbody tr:last-child td{border-bottom:0}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="text/plain" id="template">
+<div style="box-sizing: border-box; font-family: Sora, system-ui, sans-serif; font-size: 16px; line-height: 24px; color: #000000; min-height: 890px; background: #f8f8f8">
+<div style="height: 4px; background: linear-gradient(60deg, #8c34e9, #1aa0c4 42%, #2dd047 80%)"></div>
+<div style="display: flex; flex-wrap: wrap; align-items: stretch">
+<div style="flex: 1 1 232px; box-sizing: border-box"><dc-import name="Sidebar" active="Restock" hint-size="100%,510px"></dc-import></div>
+<main style="flex: 999 1 560px; min-width: 0; min-height: 886px; box-sizing: border-box; background: #ffffff; border-left: 1px solid #d7d7d7; padding: 32px 40px 40px; display: flex; flex-direction: column; gap: 32px">
+<header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between"><div><h1 class="h">Arrivage</h1><span class="s">Ajoutez ce que le fournisseur a livré. Le stock et les prix sont mis à jour ensemble.</span></div><div style="display: flex; flex-wrap: wrap; gap: 12px"></div></header>
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+<div style="flex: 999 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+<sc-for list="{{ lines }}" as="l" hint-placeholder-count="3">
+<section style="border: 1px solid #d7d7d7; padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; gap: 12px"><div><div style="font-weight: 600">{{ l.n }}</div><span class="m" style="color: #555555">{{ l.ref }}</span></div><div style="text-align: right"><div style="font-weight: 600; white-space: nowrap">{{ l.total }}&nbsp;FCFA</div><span class="s">{{ l.stock }}</span></div></div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px 16px"><label style="flex: 1 1 100px; display: flex; flex-direction: column; gap: 4px"><span class="s">Quantité</span><input class="f" value="{{ l.q }}" onChange="{{ l.setQ }}"></label><label style="flex: 2 1 140px; display: flex; flex-direction: column; gap: 4px"><span class="s">Prix d’achat unitaire</span><input class="f" value="{{ l.c }}" onChange="{{ l.setC }}"></label><label style="flex: 2 1 140px; display: flex; flex-direction: column; gap: 4px"><span class="s">Prix de vente</span><input class="f" value="{{ l.p }}" onChange="{{ l.setP }}"></label></div>
+<span style="font-size: 14px; line-height: 20px; color: {{ l.ink }}">{{ l.note }}</span>
+</section></sc-for>
+<div style="display: flex; flex-wrap: wrap; gap: 12px"><button class="b2" onClick="{{ scan }}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="flex: none"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M7 8v8M10 8v8M13.500 8v8M17 8v8"/></svg>Scanner le produit suivant</button><a class="b3" href="ProductNew.dc.html">Ajouter un produit</a></div>
+</div>
+<aside style="flex: 1 1 320px; border: 1px solid #d7d7d7; padding: 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 8px"><label for="rs" style="font-weight: 600">Fournisseur</label><select id="rs" class="f"><option>Grossiste Dabanani</option><option>Ajouter un fournisseur</option></select></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><label for="rn" style="font-weight: 600">N° de facture du fournisseur</label><input id="rn" class="f" placeholder="Facultatif"></div>
+<div role="group" aria-label="Paiement au fournisseur" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr))"><sc-for list="{{ pays }}" as="y" hint-placeholder-count="3"><button onClick="{{ y.pick }}" aria-pressed="{{ y.on }}" style="min-height: 44px; padding: 4px 8px; font-size: 14px; line-height: 20px; border: 1px solid {{ y.edge }}; background: {{ y.bg }}; color: {{ y.ink }}; font-weight: {{ y.w }}">{{ y.n }}</button></sc-for></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; padding-top: 16px; border-top: 1px solid #000000"><span style="font-weight: 600">Total</span><span style="font: 600 24px/32px Tomorrow, Sora, sans-serif; white-space: nowrap">{{ total }}&nbsp;FCFA</span></div>
+<sc-if value="{{ open }}" hint-placeholder-val="{{ true }}"><button class="b1" onClick="{{ save }}" style="min-height: 56px">Ajouter au stock</button></sc-if>
+<sc-if value="{{ done }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 16px; background: #e6f4e8; color: #00791b">{{ doneText }}</p><button class="b2" onClick="{{ again }}">Ajouter un autre arrivage</button></sc-if>
+</aside></div>
+</main>
+</div>
+</div>
+</script>
+<script type="text/plain" id="logic">
+class Component extends DCLogic {
+state = { pay: 'Payé', done: false, lines: [{ i: 0, q: 30, c: 580, p: 650 }, { i: 1, q: 24, c: 2300, p: 2750 }, { i: 2, q: 20, c: 900, p: 1250 }] };
+renderVals() {
+const f = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, '\u00a0'), num = (v) => Number(String(v).replace(/[^\d]/g, '')) || 0, s = this.state;
+const seg = (names, cur, pick) => names.map((n) => { const on = cur === n; return { n, on, edge: on ? '#00791b' : '#767676', bg: on ? '#e6f4e8' : '#ffffff', ink: on ? '#00791b' : '#000000', w: on ? 600 : 400, pick: () => pick(n) }; });
+const P = [['Sucre 1 kg', 'SUC-001', 6, 540, 650], ['Lait en poudre 400 g', 'LAI-001', 4, 2300, 2750], ['Ampoule LED 9 W', 'AMP-001', 0, 900, 1250], ['Thé vert 250 g', 'THE-001', 57, 780, 1000]];
+const up = (k, o) => this.setState({ done: false, lines: s.lines.map((l, j) => j === k ? { ...l, ...o } : l) }), next = P.findIndex((p, i) => !s.lines.some((l) => l.i === i));
+return { lines: s.lines.map((l, k) => { const p = P[l.i], g = l.p - l.c; return { n: p[0], ref: p[1], q: l.q, c: f(l.c), p: f(l.p), total: f(l.q * l.c), stock: p[2] + ' en boutique, puis ' + (p[2] + l.q), ink: g < 0 ? '#a81c12' : l.c !== p[3] || l.p !== p[4] ? '#7a4a00' : '#555555', note: g < 0 ? 'Vous perdriez ' + f(-g) + ' par pièce' : (l.c !== p[3] ? 'Payé ' + f(p[3]) + ' la dernière fois. ' : '') + (l.p !== p[4] ? 'Nouveau prix de vente, avant\u00a0: ' + f(p[4]) + '. ' : '') + 'Vous gagnez ' + f(g) + ' par pièce', setQ: (e) => up(k, { q: num(e.target.value) }), setC: (e) => up(k, { c: num(e.target.value) }), setP: (e) => up(k, { p: num(e.target.value) }) }; }),
+total: f(s.lines.reduce((t, l) => t + l.q * l.c, 0)), pays: seg(['Payé', 'Payer plus tard'], s.pay, (pay) => this.setState({ pay })), scan: () => { if (next >= 0) this.setState({ done: false, lines: [...s.lines, { i: next, q: 10, c: P[next][3], p: P[next][4] }] }); else up(0, { q: s.lines[0].q + 1 }); },
+open: !s.done, done: s.done, save: () => this.setState({ done: true }), again: () => this.setState({ done: false, lines: [] }), doneText: 'Produits ajoutés au stock\u00a0: ' + s.lines.length };
+}
+}
+</script>
+<script src="_sidebar.js"></script>
+<script src="_runtime.js"></script>
+<script>start()</script>
+</body>
+</html>

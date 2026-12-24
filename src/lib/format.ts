@@ -23,6 +23,12 @@ export function formatNumber(value: number, decimals = 0): string {
     .replace(/[\u202f\u00a0]/g, '\u00a0');
 }
 
+/** "12500" typed in a field, shown as "12 500". */
+export function groupDigits(digits: string): string {
+  if (!digits || digits.endsWith('.')) return digits;
+  return formatNumber(Number(digits), 3);
+}
+
 /** "12 500 FCFA". Supabase returns NUMERIC columns as numbers or strings, so both are accepted. */
 export function money(value: number | string | null | undefined): string {
   const { symbol, decimals } = CURRENCIES[currency];

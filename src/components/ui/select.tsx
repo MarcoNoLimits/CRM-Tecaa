@@ -1,6 +1,7 @@
 import * as RadixSelect from '@radix-ui/react-select';
 import { Check, ChevronDown } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { fieldLook } from './input';
 
 // ─── Root & Value ─────────────────────────────────────────────────────────────
 
@@ -11,29 +12,15 @@ export const SelectLabel = RadixSelect.Label;
 
 // ─── Trigger ─────────────────────────────────────────────────────────────────
 
-interface SelectTriggerProps {
-  children: React.ReactNode;
-  className?: string;
-  placeholder?: string;
-}
-
-export function SelectTrigger({ children, className, placeholder: _placeholder }: SelectTriggerProps) {
+export function SelectTrigger({ children, className, ...props }: RadixSelect.SelectTriggerProps) {
   return (
     <RadixSelect.Trigger
-      className={cn(
-        'flex h-9 w-full items-center justify-between gap-2 px-3',
-        'bg-bg-primary border border-border-default rounded-radius-md',
-        'text-sm text-text-primary',
-        'hover:border-border-hover transition-colors',
-        'focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent',
-        'data-[placeholder]:text-text-quaternary',
-        'disabled:opacity-50 disabled:cursor-not-allowed',
-        className,
-      )}
+      className={cn(fieldLook, 'flex items-center justify-between gap-2 text-left data-[placeholder]:text-text-tertiary', className)}
+      {...props}
     >
       {children}
       <RadixSelect.Icon>
-        <ChevronDown size={14} className="text-text-tertiary shrink-0" />
+        <ChevronDown size={20} strokeWidth={1.5} className="shrink-0" aria-hidden />
       </RadixSelect.Icon>
     </RadixSelect.Trigger>
   );
@@ -55,15 +42,11 @@ export function SelectContent({ children, className, position = 'popper' }: Sele
         sideOffset={4}
         className={cn(
           'z-[100] min-w-[8rem] overflow-hidden',
-          'bg-bg-surface border border-border-default rounded-radius-md shadow-lg',
-          'data-[state=open]:animate-in data-[state=closed]:animate-out',
-          'data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
-          'data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
-          'data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2',
+          'border border-border-strong bg-bg-surface',
           className,
         )}
       >
-        <RadixSelect.Viewport className="p-1">{children}</RadixSelect.Viewport>
+        <RadixSelect.Viewport className="max-h-80">{children}</RadixSelect.Viewport>
       </RadixSelect.Content>
     </RadixSelect.Portal>
   );
@@ -82,17 +65,17 @@ export function SelectItem({ value, children, className }: SelectItemProps) {
     <RadixSelect.Item
       value={value}
       className={cn(
-        'relative flex cursor-default select-none items-center gap-2 px-2 py-1.5 pl-7',
-        'text-sm text-text-secondary rounded-radius-sm',
+        'relative flex min-h-11 cursor-default select-none items-center gap-2 py-2 pl-9 pr-3',
+        'text-base',
         'hover:bg-bg-hover hover:text-text-primary',
-        'focus:bg-bg-hover focus:text-text-primary focus:outline-none',
+        'focus:bg-bg-hover focus:text-text-primary outline-none',
         'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
         className,
       )}
     >
-      <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
+      <span className="absolute left-2.5 flex size-5 items-center justify-center">
         <RadixSelect.ItemIndicator>
-          <Check size={12} className="text-accent" />
+          <Check size={20} strokeWidth={1.5} className="text-accent" aria-hidden />
         </RadixSelect.ItemIndicator>
       </span>
       <RadixSelect.ItemText>{children}</RadixSelect.ItemText>

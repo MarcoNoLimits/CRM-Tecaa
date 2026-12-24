@@ -33,12 +33,7 @@ export function DropdownMenuContent({
         align={align}
         className={cn(
           'z-[100] min-w-[10rem] overflow-hidden',
-          'bg-bg-surface border border-border-default rounded-radius-md shadow-lg',
-          'data-[state=open]:animate-in data-[state=closed]:animate-out',
-          'data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
-          'data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
-          'data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2',
-          'p-1',
+          'border border-border-strong bg-bg-surface',
           className,
         )}
       >
@@ -72,11 +67,11 @@ export function DropdownMenuItem({
       onSelect={onSelect}
       disabled={disabled}
       className={cn(
-        'flex cursor-default select-none items-center gap-2 px-2 py-1.5 rounded-radius-sm',
-        'text-sm transition-colors',
-        'focus:outline-none',
+        'flex cursor-default select-none min-h-11 items-center gap-2 px-3 py-2',
+        'text-base transition-colors',
+        'outline-none',
         destructive
-          ? 'text-error hover:bg-error/10 focus:bg-error/10'
+          ? 'text-error hover:bg-error-soft focus:bg-error-soft'
           : 'text-text-secondary hover:bg-bg-hover hover:text-text-primary focus:bg-bg-hover focus:text-text-primary',
         'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
         inset && 'pl-8',
@@ -101,7 +96,7 @@ export function DropdownMenuSeparator({ className }: { className?: string }) {
 export function DropdownMenuLabel({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <RadixDropdown.Label
-      className={cn('px-2 py-1 text-xs font-[510] text-text-quaternary uppercase tracking-wide', className)}
+      className={cn('type-small px-3 py-2 text-text-tertiary', className)}
     >
       {children}
     </RadixDropdown.Label>
