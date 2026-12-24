@@ -1,0 +1,39 @@
+import { useState } from 'react';
+import { useLogReminder, useOrg } from '../../hooks/use-shop';
+import { reminderText, whatsappLink } from '../../lib/documents';
+import { t } from '../../lib/i18n';
+import { Button } from '../ui/button';
+
+interface RemindButtonProps {
+  /** The unpaid invoices this reminder is about. */
+  documentIds: string[];
+  name: string;
+  phone: string | null | undefined;
+  owed: number;
+  label?: string;
+  className?: string;
+}
+
+/** Opens WhatsApp with the reminder written, and remembers it was sent. */
+export function RemindButton({ documentIds, name, phone, owed, label, className }: RemindButtonProps) {
+  const { data: org } = useOrg();
+  const logReminder = useLogReminder();
+  const [sent, setSent] = useState(false);
+  return (
+    <Button
+      variant="secondary"
+      size="sm"
+      className={className}
+      disabled={!org}
+      aria-label={t('Remind {name}', { name })}
+      onClick={() => {
+        if (!org) return;
+        window.open(whatsappLink(phone, reminderText(name, owed, org)), '_blank', 'noopener');
+        logReminder.mutate(documentIds);
+        setSent(true);
+      }}
+    >
+      {sent ? t('Reminder sent') : (label ?? t('Remind'))}
+    </Button>
+  );
+}
