@@ -1,3 +1,5 @@
+> **Old.** This is how the first version was ordered. The dark design in it is gone: follow `AGENTS.md` and `design/crm/`.
+
 # CRM Web App — Build Prompt for IDE AI Agent
 
 > Copy-paste this entire file as the initial prompt to your AI agent inside

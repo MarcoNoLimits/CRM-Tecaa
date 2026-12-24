@@ -52,7 +52,7 @@ function PhoneBar() {
           <span>{t('Menu')}</span>
         </Dialog.Trigger>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40" />
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-overlay" />
           <Dialog.Content
             aria-describedby={undefined}
             className="fixed inset-y-0 left-0 z-50 w-[280px] max-w-full overflow-y-auto overscroll-contain bg-bg-panel"

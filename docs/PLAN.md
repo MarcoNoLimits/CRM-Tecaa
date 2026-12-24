@@ -44,3 +44,15 @@ What should make it better than Vendus: **much simpler to use**, and **receipts 
 5. **New shops**: a way to add a shop and invite its staff. Today each shop is added by hand in the database.
 6. **Credit note for part of an invoice.** Today it cancels the whole invoice.
 7. **Try it with one real shop** and fix what slows them down before adding anything else.
+
+## Known limits
+- Never tried on a real phone, with a real camera, scanner or receipt printer, nor against the real database.
+- The form library (`zod`) and some development tools need major updates (`npm audit`). Nothing urgent: they only check what the user types.
+- A percentage discount on an order split over several invoices can differ by 1 F in total.
+- An order the customer only partly keeps stays open: there is no "close the order" yet.
+
+## Waiting for the owner's decision
+- Cancel a quote, an order or a delivery note made by mistake (today only invoices, with a credit note).
+- Cost price: the last price paid (today) or an average. Profit: with VAT (today) or without.
+- Deleting a product also deletes its stock history. Closing a day again replaces the first count without a trace.
+- Everybody in a shop has the same rights, including prices and credit limits.

@@ -1,10 +1,10 @@
 /** @type {import('tailwindcss').Config} */
 const color = (name) => `var(--color-${name})`;
 const names = [
-  'bg-primary', 'bg-panel', 'bg-surface', 'bg-surface-2', 'bg-hover', 'bg-active',
-  'text-primary', 'text-secondary', 'text-tertiary', 'text-quaternary',
-  'accent', 'accent-hover', 'accent-muted', 'accent-soft', 'on-accent',
-  'border-default', 'border-subtle', 'border-hover', 'border-strong',
+  'bg-primary', 'bg-panel', 'bg-surface', 'bg-surface-2', 'bg-hover', 'overlay',
+  'text-primary', 'text-secondary', 'text-tertiary',
+  'accent', 'accent-hover', 'accent-soft', 'on-accent',
+  'border-default', 'border-strong',
   'success', 'warning', 'warning-soft', 'error', 'error-soft',
   'people', 'people-strong', 'people-soft', 'chart',
 ];

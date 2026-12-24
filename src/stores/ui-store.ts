@@ -3,11 +3,6 @@ import { create } from 'zustand';
 type DrawerType = 'contact' | 'company' | 'deal' | 'task' | 'activity' | null;
 
 interface UIState {
-  // Sidebar
-  sidebarCollapsed: boolean;
-  toggleSidebar: () => void;
-  setSidebarCollapsed: (collapsed: boolean) => void;
-
   // Command palette
   commandPaletteOpen: boolean;
   setCommandPaletteOpen: (open: boolean) => void;
@@ -20,13 +15,10 @@ interface UIState {
 }
 
 export const useUIStore = create<UIState>((set) => ({
-  sidebarCollapsed: false,
   commandPaletteOpen: false,
   activeDrawer: null,
   drawerEntityId: null,
 
-  toggleSidebar: () => set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),
-  setSidebarCollapsed: (collapsed) => set({ sidebarCollapsed: collapsed }),
   setCommandPaletteOpen: (open) => set({ commandPaletteOpen: open }),
   openDrawer: (type, entityId = null) =>
     set({ activeDrawer: type, drawerEntityId: entityId }),

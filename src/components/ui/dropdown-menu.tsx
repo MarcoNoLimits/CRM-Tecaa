@@ -5,11 +5,6 @@ import { cn } from '../../lib/utils';
 
 export const DropdownMenuRoot = RadixDropdown.Root;
 export const DropdownMenuTrigger = RadixDropdown.Trigger;
-export const DropdownMenuGroup = RadixDropdown.Group;
-export const DropdownMenuSub = RadixDropdown.Sub;
-export const DropdownMenuSubTrigger = RadixDropdown.SubTrigger;
-export const DropdownMenuSubContent = RadixDropdown.SubContent;
-export const DropdownMenuRadioGroup = RadixDropdown.RadioGroup;
 
 // ─── Content ─────────────────────────────────────────────────────────────────
 
@@ -80,14 +75,6 @@ export function DropdownMenuItem({
     >
       {children}
     </RadixDropdown.Item>
-  );
-}
-
-// ─── Separator ───────────────────────────────────────────────────────────────
-
-export function DropdownMenuSeparator({ className }: { className?: string }) {
-  return (
-    <RadixDropdown.Separator className={cn('h-px bg-border-default', className)} />
   );
 }
 

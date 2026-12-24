@@ -5,7 +5,7 @@ import { newReadings } from '../../lib/barcode';
 import { t } from '../../lib/i18n';
 import { cn } from '../../lib/utils';
 import { Button } from '../ui/button';
-import { DialogOverlay } from '../ui/dialog';
+import { DrawerOverlay } from '../ui/drawer';
 import { Input } from '../ui/input';
 import { useReturnFocus } from '../ui/return-focus';
 
@@ -31,7 +31,7 @@ export function Scanner({ message, onCode, onClose, continuous = false, children
   return (
     <RadixDialog.Root open onOpenChange={(open) => !open && onClose()}>
       <RadixDialog.Portal>
-        <DialogOverlay className="z-[60]" />
+        <DrawerOverlay className="z-[60]" />
         <RadixDialog.Content
           aria-describedby={undefined}
           onCloseAutoFocus={onCloseAutoFocus}

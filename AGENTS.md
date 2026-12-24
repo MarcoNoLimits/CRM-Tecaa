@@ -32,7 +32,7 @@ Every push to `main` publishes https://crm.tecaa.xyz. Commits carry no Claude at
 | Layer | Choice | Rationale |
 |-------|--------|-----------|
 | **Frontend** | React 19 + Vite + TypeScript | Fast dev, full type safety |
-| **Styling** | Tailwind CSS v4 | Design tokens via `@theme`, no runtime |
+| **Styling** | Tailwind CSS 3.4 | Design tokens are CSS variables, no runtime |
 | **Backend** | Supabase (Postgres, Auth, RLS, Realtime) | No proxy API server, all client-side via supabase-js |
 | **Routing** | React Router v7 | Loader/action data patterns, nested layouts |
 | **Server State** | TanStack Query v5 | Caching, optimistic updates, background refetch |

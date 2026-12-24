@@ -54,7 +54,6 @@ export const demo: Record<string, string> = {
   'Ginger juice 50 cl': 'Jus de gingembre 50 cl',
   'Go through the three options.': 'Passer en revue les trois options.',
   'Green tea 250 g': 'Thé vert 250 g',
-  Groceries: 'Épicerie',
   'Half of the order goes to the other office.': 'La moitié de la commande va à l’autre bureau.',
   'Happy with the last order. Will buy again next month.': 'Content de la dernière commande. Rachètera le mois prochain.',
   'Hibiscus juice 50 cl': 'Jus de bissap 50 cl',

@@ -12,23 +12,19 @@
     --color-bg-surface: #ffffff; /* cards, fields, menus */
     --color-bg-surface-2: #ebebeb; /* hover, disabled */
     --color-bg-hover: rgb(0 0 0 / 0.04);
-    --color-bg-active: rgb(0 0 0 / 0.08);
 
     /* Text */
+    --color-overlay: rgb(0 0 0 / 0.4);
     --color-text-primary: #000000;
     --color-text-secondary: #000000;
     --color-text-tertiary: #555555; /* secondary text, captions */
-    --color-text-quaternary: #555555; /* never lighter: it must stay readable */
 
     /* Green is money: main buttons, active menu item, paid, in stock */
     --color-accent: #00791b;
     --color-accent-hover: #005f15;
-    --color-accent-muted: #00791b;
 
     /* Lines. Fields and buttons use border-strong, everything else border-default */
     --color-border-default: #d7d7d7;
-    --color-border-subtle: #d7d7d7;
-    --color-border-hover: #767676;
 
     /* Status text. Always on its own -soft tint, always with a word */
     --color-success: #00791b;
@@ -142,14 +138,6 @@
     @apply text-right;
   }
 
-  .scrollbar-hide {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-  }
-
-  .scrollbar-hide::-webkit-scrollbar {
-    display: none;
-  }
 }
 
 /* Printing prints only the receipt, sized by the printer's own paper (58 or 80 mm rolls, or A4). */

@@ -4,19 +4,10 @@ import { useUIStore } from './ui-store';
 describe('useUIStore', () => {
   beforeEach(() => {
     useUIStore.setState({
-      sidebarCollapsed: false,
       commandPaletteOpen: false,
       activeDrawer: null,
       drawerEntityId: null,
     });
-  });
-
-  it('toggles sidebar state', () => {
-    expect(useUIStore.getState().sidebarCollapsed).toBe(false);
-    useUIStore.getState().toggleSidebar();
-    expect(useUIStore.getState().sidebarCollapsed).toBe(true);
-    useUIStore.getState().toggleSidebar();
-    expect(useUIStore.getState().sidebarCollapsed).toBe(false);
   });
 
   it('sets command palette state', () => {

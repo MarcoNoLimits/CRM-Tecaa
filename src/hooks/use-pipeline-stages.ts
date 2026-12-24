@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
-import type { PipelineStage, PipelineStageInsert, PipelineStageUpdate } from '../types/schema';
+import type { PipelineStage, PipelineStageInsert } from '../types/schema';
 
 export function usePipelineStages() {
   return useQuery({
@@ -44,34 +44,6 @@ export function useCreateStage() {
           updated_at: new Date().toISOString(),
         },
       ]);
-      return { previous };
-    },
-    onError: (_err, _data, context) => {
-      if (context?.previous) queryClient.setQueryData(['pipeline_stages'], context.previous);
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['pipeline_stages'] }),
-  });
-}
-
-export function useUpdateStage() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ id, ...payload }: PipelineStageUpdate & { id: string }) => {
-      const { data, error } = await supabase
-        .from('pipeline_stages')
-        .update(payload)
-        .eq('id', id)
-        .select()
-        .single();
-      if (error) throw error;
-      return data as unknown as PipelineStage;
-    },
-    onMutate: async ({ id, ...updates }) => {
-      await queryClient.cancelQueries({ queryKey: ['pipeline_stages'] });
-      const previous = queryClient.getQueryData<PipelineStage[]>(['pipeline_stages']);
-      queryClient.setQueryData<PipelineStage[]>(['pipeline_stages'], (old) =>
-        (old ?? []).map((s) => (s.id === id ? { ...s, ...updates } : s)),
-      );
       return { previous };
     },
     onError: (_err, _data, context) => {

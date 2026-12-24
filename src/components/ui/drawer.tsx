@@ -17,7 +17,7 @@ const DrawerOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      'fixed inset-0 z-50 bg-black/40',
+      'fixed inset-0 z-50 bg-overlay',
       className,
     )}
     {...props}
@@ -116,6 +116,7 @@ DrawerDescription.displayName = 'DrawerDescription';
 
 export {
   DrawerRoot,
+  DrawerOverlay,
   DrawerTrigger,
   DrawerClose,
   DrawerContent,

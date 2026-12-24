@@ -42,14 +42,6 @@ export function money(value: number | string | null | undefined): string {
   return `${formatNumber(Number(value ?? 0), decimals, decimals)}\u00a0${symbol}`;
 }
 
-/** "1,2 M FCFA", for tight spaces. */
-export function shortMoney(value: number): string {
-  const symbol = currencySymbol();
-  if (Math.abs(value) >= 1_000_000) return `${formatNumber(value / 1_000_000, 1)}\u00a0M\u00a0${symbol}`;
-  if (Math.abs(value) >= 10_000) return `${formatNumber(value / 1000)}\u00a0k\u00a0${symbol}`;
-  return money(value);
-}
-
 /** The day comes before the month in both languages. */
 const DAY_FIRST: Record<string, string> = {
   'MMM d': 'd MMM',
