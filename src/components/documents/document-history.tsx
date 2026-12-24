@@ -4,6 +4,7 @@ import { useChangePaymentMethod, useLinkedDocuments } from '../../hooks/use-shop
 import { relativeDay, timeOf } from '../../lib/dates';
 import { METHOD_NAMES } from '../../lib/documents';
 import { money } from '../../lib/format';
+import { errorText } from '../../lib/error-text';
 import { t } from '../../lib/i18n';
 import { cn } from '../../lib/utils';
 import type { DocumentWithDetails, Payment } from '../../types/schema';
@@ -77,7 +78,7 @@ function PaymentLine({ payment }: { payment: Payment }) {
           }}
         />
       )}
-      {changeMethod.isError && <Message tone="error">{t((changeMethod.error as Error).message)}</Message>}
+      {changeMethod.isError && <Message tone="error">{errorText(changeMethod.error)}</Message>}
     </div>
   );
 }

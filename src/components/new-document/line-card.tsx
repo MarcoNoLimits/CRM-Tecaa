@@ -1,9 +1,11 @@
 import { useId } from 'react';
 import { useSerials } from '../../hooks/use-shop';
+import { quantity } from '../../lib/documents';
 import { money } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import { type Line, type LineProblems, MAX_SERIALS, sellsAtLoss, toNumber } from '../../lib/new-document';
 import type { Product } from '../../types/schema';
+import { unknownSerial, unknownSerialText } from '../shop/unknown-serial';
 import { AmountUnitInput, Button, Field, Input, Message, NumberInput } from '../ui';
 
 interface LineCardProps {
@@ -11,6 +13,8 @@ interface LineCardProps {
   /** Missing for a service, and for a product deleted since. */
   product: Product | undefined;
   total: number;
+  /** More pieces on this document than in the shop. */
+  short: boolean;
   needsSerials: boolean;
   /** Empty until someone tries to create the document. */
   problems: LineProblems;
@@ -19,7 +23,7 @@ interface LineCardProps {
   onRemove?: () => void;
 }
 
-export function LineCard({ line, product, total, needsSerials, problems, onChange, onRemove }: LineCardProps) {
+export function LineCard({ line, product, total, short, needsSerials, problems, onChange, onRemove }: LineCardProps) {
   const name = line.name.trim() || t('Service');
   const normal = product && Number(product.price);
   const changed = normal !== undefined && toNumber(line.price) !== normal;
@@ -61,7 +65,7 @@ export function LineCard({ line, product, total, needsSerials, problems, onChang
           <NumberInput value={line.quantity} disabled={!onRemove} onChange={(value) => onChange({ quantity: value })} />
         </Field>
         <Field label={t('Unit price')} quiet className="flex-[2_1_130px]" error={problem(problems.price)}>
-          <NumberInput value={line.price} className={changed ? 'border-accent' : undefined} onChange={(price) => onChange({ price })} />
+          <NumberInput data-price decimals={2} value={line.price} className={changed ? 'border-accent' : undefined} onChange={(price) => onChange({ price })} />
         </Field>
         <Field label={t('Discount')} quiet className="flex-[2_1_200px]">
           <AmountUnitInput
@@ -78,10 +82,21 @@ export function LineCard({ line, product, total, needsSerials, problems, onChang
       {changed && (
         <div className="-my-2 flex flex-wrap items-center gap-x-3">
           <p className="type-small">{t('Normal price: {price}. Changed on this document only.', { price: money(normal) })}</p>
-          <Button variant="ghost" size="sm" className="-ml-3" onClick={() => onChange({ price: String(normal) })}>
+          <Button variant="ghost" size="sm" className="-ml-3" onClick={(e) => {
+              onChange({ price: String(normal) });
+              // This button goes away.
+              e.currentTarget.closest('section')?.querySelector<HTMLElement>('[data-price]')?.focus();
+            }}>
             {t('Back to the normal price')}
           </Button>
         </div>
+      )}
+      {product && short && (
+        <Message tone="warning" className="type-small px-3 py-2">
+          {Number(product.stock) > 0
+            ? t('Only {count} in stock. You can continue if the goods are really there.', { count: quantity(Number(product.stock)) })
+            : t('None in stock. You can continue if the goods are really there.')}
+        </Message>
       )}
       {product && sellsAtLoss(line, total, Number(product.cost)) && (
         <Message tone="error" className="type-small px-3 py-2">
@@ -104,7 +119,11 @@ interface SerialFieldsProps {
 function SerialFields({ line, productId, problem, onChange }: SerialFieldsProps) {
   const list = useId();
   const { data: inShop = [] } = useSerials(productId);
+  const registered = inShop.map(({ serial }) => serial);
   const pieces = Math.min(MAX_SERIALS, Math.floor(toNumber(line.quantity)));
+  const given = Array.from({ length: pieces }, (_, i) => (line.serials[i] ?? '').trim());
+  const wrong = (i: number) => !given[i] || given.indexOf(given[i]) < i;
+  const first = given.findIndex((_, i) => wrong(i));
   const used = new Set(line.serials.slice(0, pieces));
 
   return (
@@ -119,11 +138,12 @@ function SerialFields({ line, productId, problem, onChange }: SerialFieldsProps)
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(200px,100%),1fr))] gap-x-4 gap-y-3">
         {Array.from({ length: pieces }, (_, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: the field stands for "piece 1", whatever is typed in it
-          <Field key={i} label={pieces === 1 ? t('Serial number') : t('Serial number {number}', { number: i + 1 })} quiet>
+          <Field key={i} label={pieces === 1 ? t('Serial number') : t('Serial number {number}', { number: i + 1 })} quiet error={i === first && problem} hint={unknownSerial(given[i], given, registered) && unknownSerialText()}>
             <Input
               list={list}
               autoComplete="off"
               value={line.serials[i] ?? ''}
+              aria-invalid={(problem && wrong(i)) || undefined}
               onChange={(e) => {
                 const serials = Array.from({ length: Math.max(pieces, line.serials.length) }, (_, n) => line.serials[n] ?? '');
                 serials[i] = e.target.value;
@@ -133,11 +153,6 @@ function SerialFields({ line, productId, problem, onChange }: SerialFieldsProps)
           </Field>
         ))}
       </div>
-      {problem && (
-        <p role="alert" className="type-small text-error">
-          {problem}
-        </p>
-      )}
     </div>
   );
 }

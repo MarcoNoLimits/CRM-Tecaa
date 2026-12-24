@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from 'vitest';
-import { shortcutFor } from './shortcuts';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { onShortcut, shortcutFor } from './shortcuts';
 
 function press(key: string, on: Element = document.body, options: KeyboardEventInit = {}) {
   let result: ReturnType<typeof shortcutFor> = null;
@@ -52,5 +52,53 @@ describe('shortcutFor', () => {
     expect(press('k', document.querySelector('input')!, { ctrlKey: true })).toBe('search');
     expect(press('K', document.body, { metaKey: true })).toBe('search');
     expect(press('k')).toBeNull();
+  });
+});
+
+describe('onShortcut', () => {
+  const open = vi.fn();
+  let stop: () => void;
+  const type = (keys: string[], pause: number) => {
+    for (const key of keys) {
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      vi.advanceTimersByTime(pause);
+    }
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    document.body.innerHTML = '';
+    open.mockClear();
+    stop = onShortcut(open);
+    vi.advanceTimersByTime(1000);
+  });
+  afterEach(() => {
+    stop();
+    window.history.replaceState(null, '', '/');
+    vi.useRealTimers();
+  });
+
+  it('opens the form shortly after a letter pressed alone', () => {
+    type(['Shift', 'c'], 0);
+    expect(open).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(300);
+    expect(open.mock.calls).toEqual([['contact']]);
+  });
+
+  it('is never set off by a barcode reader', () => {
+    for (const code of ['THE-001', 'caf-001', '123C', 'D', 'A1A']) {
+      type(['Shift', ...code, 'Enter'], 15);
+      vi.advanceTimersByTime(1000);
+    }
+    // Some readers send no Enter.
+    type([...'5901C'], 15);
+    vi.advanceTimersByTime(1000);
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('opens no form at the till', () => {
+    window.history.replaceState(null, '', '/till');
+    type(['t'], 1000);
+    expect(open).not.toHaveBeenCalled();
   });
 });

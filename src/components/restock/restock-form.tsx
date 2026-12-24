@@ -3,6 +3,7 @@ import { ScanBarcode, Truck } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useOrg, useReceiveDelivery, useSuppliers } from '../../hooks/use-shop';
 import { money } from '../../lib/format';
+import { resendText } from '../../lib/error-text';
 import { t } from '../../lib/i18n';
 import {
   addProduct,
@@ -114,8 +115,9 @@ export function RestockForm({ products, refreshing }: { products: Product[]; ref
         : null;
 
   const save = () => {
+    if (sent) return;
     setChecked(true);
-    if (!linesReady || supplierError) {
+    if (rows.length === 0 || !linesReady || supplierError) {
       // Once the red fields are on screen.
       setTimeout(() => document.querySelector<HTMLElement>('[data-restock] [aria-invalid="true"]')?.focus());
       return;
@@ -165,8 +167,28 @@ export function RestockForm({ products, refreshing }: { products: Product[]; ref
         <span className="type-title whitespace-nowrap">{money(total)}</span>
       </div>
       {checked && !linesReady && <Message tone="error">{t('Fill in what is marked in red, then try again.')}</Message>}
-      {receive.isError && <Message tone="error">{t((receive.error as Error).message)}</Message>}
-      <Button size="lg" isLoading={receive.isPending} disabled={rows.length === 0} onClick={save}>
+      {receive.isError && (
+        <Message tone="error">
+          <p>{resendText(receive.error)}</p>
+          {(receive.error as Error).message === 'This delivery was already saved with other contents' && (
+            <>
+              <p>{t('You can see it in the list of deliveries on this page.')}</p>
+              <button
+                type="button"
+                className="py-2.5 text-left underline underline-offset-2 hover:text-text-primary"
+                onClick={() => {
+                  setDraft(newDraft());
+                  setChecked(false);
+                  receive.reset();
+                }}
+              >
+                {t('Start a new delivery')}
+              </button>
+            </>
+          )}
+        </Message>
+      )}
+      <Button size="lg" isLoading={receive.isPending} onClick={save}>
         {t('Add to stock')}
       </Button>
     </>
@@ -191,7 +213,7 @@ export function RestockForm({ products, refreshing }: { products: Product[]; ref
               onRemove={() => change({ lines: draft.lines.filter(({ product_id }) => product_id !== product.id) })}
             />
           ))}
-          <ProductSearch products={products} onPick={(product) => add([product])} onCode={addCode} />
+          <ProductSearch products={products} error={checked && rows.length === 0 && t('Add at least one product.')} onPick={(product) => add([product])} onCode={addCode} />
           <Button variant="secondary" className="self-start" onClick={() => setScanning(true)}>
             <ScanBarcode size={20} strokeWidth={1.5} aria-hidden />
             {rows.length === 0 ? t('Scan a product') : t('Scan the next product')}

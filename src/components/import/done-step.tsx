@@ -28,7 +28,7 @@ export function DoneStep({ result: { added, updated, skipped }, undoing, error, 
     <div className="flex max-w-[560px] flex-col gap-4">
       <Message tone="success" className="flex flex-col gap-2 p-6">
         <Check size={32} strokeWidth={1.5} aria-hidden />
-        <p className="type-title">{added > 0 ? t('{count} product added|{count} products added', { count: added }) : prices}</p>
+        <p tabIndex={-1} data-focus-first className="type-title outline-none">{added > 0 ? t('{count} product added|{count} products added', { count: added }) : prices}</p>
         <p>{details.join(', ') || (added > 0 ? t('They are ready to be sold.') : t('The new prices apply to your next sales.'))}</p>
       </Message>
       {error && <Message tone="error">{error}</Message>}

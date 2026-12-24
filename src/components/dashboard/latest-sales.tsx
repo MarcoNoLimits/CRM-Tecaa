@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useDocuments } from '../../hooks/use-shop';
 import { relativeDay, timeOf } from '../../lib/dates';
 import { documentNumber } from '../../lib/documents';
-import { currencySymbol, formatNumber } from '../../lib/format';
+import { currencySymbol, amount } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import { DocumentStatus } from '../shop/status';
 import { Section, Skeleton, TableBox } from '../ui';
@@ -38,7 +38,7 @@ export function LatestSales() {
                 <tr key={sale.id}>
                   <th scope="row" className="break-words">{sale.customer_name ?? t('Walk-in customer')}</th>
                   <td>
-                    <Link to={`/documents/${sale.id}`} className="link type-mono -my-3 inline-block py-3">
+                    <Link to={`/documents/${sale.id}`} className="type-mono -my-3 inline-block py-3 text-text-primary underline underline-offset-2 hover:text-accent">
                       {documentNumber(sale)}
                     </Link>
                   </td>
@@ -46,7 +46,7 @@ export function LatestSales() {
                   <td>
                     <DocumentStatus doc={sale} />
                   </td>
-                  <td className="num type-mono">{formatNumber(Number(sale.total), 2)}</td>
+                  <td className="num type-mono">{amount(sale.total)}</td>
                 </tr>
               ))}
             </tbody>

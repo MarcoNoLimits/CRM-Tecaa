@@ -27,7 +27,7 @@ export default function PipelineIndex() {
       ) : (
         <PageHeader title={t('Leads')}>
           {lost.length > 0 && (
-            <ButtonLink variant="ghost" to="/pipeline?view=lost" className="max-sm:order-1 max-sm:px-0">
+            <ButtonLink variant="ghost" to="/pipeline?view=lost">
               {t('{count} lost lead|{count} lost leads', { count: lost.length })}
             </ButtonLink>
           )}

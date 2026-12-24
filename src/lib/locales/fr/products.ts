@@ -9,7 +9,7 @@ export const products: Record<string, string> = {
   'Check the spelling, or search by reference or barcode.': 'Vérifiez l’orthographe, ou cherchez par référence ou code-barres.',
   'No products yet.': 'Aucun produit pour le moment.',
   'Price, {currency}': 'Prix, {currency}',
-  '{shown} of {total}': '{shown} sur {total}',
+  '{shown} of {total}': '{shown}\u00a0sur {total}',
 
   // Form
   'The product': 'Le produit',
@@ -31,6 +31,7 @@ export const products: Record<string, string> = {
   'Each piece has its own serial number (phones, computers)': 'Chaque pièce a son numéro de série (téléphones, ordinateurs)',
   'You will scan one serial number per piece when goods arrive and when you sell.':
     'Vous scannerez un numéro de série par pièce à l’arrivage et à la vente.',
+  'Write the product’s name': 'Écrivez le nom du produit',
   'Write the selling price': 'Écrivez le prix de vente',
   'Tax, %': 'TVA,\u00a0%',
   'Add tax to the selling price': 'Ajouter la TVA au prix de vente',
@@ -48,7 +49,7 @@ export const products: Record<string, string> = {
   'Hide the details': 'Masquer les détails',
   Brand: 'Marque',
   'Sold by the': 'Vendu par',
-  'Sold by the: {unit}': 'vendu par {unit}',
+  'sold by the {unit}': 'vendu par {unit}',
   'Not specified': 'Non précisé',
   Piece: 'Pièce',
   Kilo: 'Kilo',
@@ -79,13 +80,13 @@ export const products: Record<string, string> = {
   Left: 'Reste',
   Sale: 'Vente',
   'No reason given': 'Sans motif',
-  'Warning at {count}': 'Alerte à {count}',
+  'Warning at {count}': 'M’alerter à\u00a0: {count}',
   'Stock change': 'Mouvement de stock',
   Count: 'Compter',
   'How many?': 'Combien\u00a0?',
   'How many did you count?': 'Combien avez-vous compté\u00a0?',
   'Write a quantity': 'Écrivez une quantité',
-  'For example: 2 torn bags': 'Par exemple\u00a0: 2 sacs déchirés',
+  'For example: 2 torn bags': 'Ex.\u00a0: 2 sacs déchirés',
   'Update stock': 'Mettre à jour le stock',
   'The stock is up to date': 'Le stock est à jour',
   'Each piece has its own serial number. Add the pieces that arrived in Restock, with their numbers.':

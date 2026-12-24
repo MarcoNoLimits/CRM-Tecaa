@@ -11,12 +11,14 @@ import { Combobox } from './combobox';
 
 interface AddLinesProps {
   products: Product[];
+  /** Nothing to put on the document yet: the panel says so, and this field turns red. */
+  missing: boolean;
   onProduct: (product: Product) => void;
   /** A service, or anything that is not in the product list. */
   onFree: () => void;
 }
 
-export function AddLines({ products, onProduct, onFree }: AddLinesProps) {
+export function AddLines({ products, missing, onProduct, onFree }: AddLinesProps) {
   const [query, setQuery] = useState('');
   const [scanning, setScanning] = useState(false);
   const [unknown, setUnknown] = useState<string | null>(null);
@@ -32,6 +34,7 @@ export function AddLines({ products, onProduct, onFree }: AddLinesProps) {
       <div className="flex w-full flex-wrap items-end gap-3">
         <Field label={t('Add a product')} className="flex-[1_1_240px]">
           <Combobox
+            aria-invalid={missing || undefined}
             placeholder={t('Name, reference or barcode')}
             query={query}
             onQuery={(typed) => {

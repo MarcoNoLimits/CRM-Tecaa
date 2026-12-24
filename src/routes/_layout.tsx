@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { Suspense, useEffect } from 'react';
 import { Outlet } from 'react-router-dom';
 import { Sidebar } from '../components/layout/Sidebar';
 import { Topbar } from '../components/layout/Topbar';
@@ -7,10 +7,12 @@ import { Page, Skeleton } from '../components/ui';
 import { DemoBanner } from '../components/layout/DemoBanner';
 import { useAuth } from '../hooks/use-auth';
 import { t } from '../lib/i18n';
+import { keepFocus } from '../lib/keep-focus';
 
 export default function Layout() {
   // Initialize auth store subscription on layout mount
   useAuth();
+  useEffect(keepFocus, []);
 
   return (
     <div className="flex h-dvh flex-col bg-bg-primary print:block print:h-auto">
@@ -23,7 +25,8 @@ export default function Layout() {
         <div className="flex min-w-0 flex-1 flex-col">
           <DemoBanner />
           <Topbar />
-          <main id="content" tabIndex={-1} className="flex-1 overflow-auto pb-16 outline-none lg:pb-0">
+          {/* scroll-pb keeps what has the focus above the bars at the bottom of a phone. */}
+          <main id="content" tabIndex={-1} className="flex-1 scroll-pb-36 overflow-auto pb-16 outline-none lg:scroll-pb-0 lg:pb-0">
             <Suspense fallback={<PageLoading />}>
               <Outlet />
             </Suspense>

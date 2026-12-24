@@ -82,6 +82,10 @@ describe('documentPdf', () => {
     expect(text).not.toMatch(/FCFA|Total|TVA|29 000|14 500/);
   });
 
+  it('writes the note for the customer', async () => {
+    expect(await textOf(doc({ notes: 'Livraison samedi matin' }), org)).toContain('Livraison samedi matin');
+  });
+
   it('names the invoice a credit note cancels', async () => {
     const credit = doc({ type: 'credit_note', number: 3, due_date: null, owed: 0, notes: 'Erreur de client' });
     expect(await textOf(credit, org, doc())).toMatch(/Annule\nFacture FA 2026\/0042[\s\S]*Motif : Erreur de client/);

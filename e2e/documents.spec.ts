@@ -48,7 +48,7 @@ test.describe('Factures et documents', () => {
     const amount = page.getByLabel('Montant reçu');
     const owed = Number((await amount.inputValue()).replace(/\D/g, ''));
     await amount.fill(String(owed + 1));
-    await expect(page.getByRole('alert')).toContainText('Entrez ce montant ou moins');
+    await expect(page.getByRole('alert')).toContainText('Écrivez ce montant ou moins');
     await expect(page.getByRole('button', { name: 'Encaisser' })).toBeDisabled();
 
     await amount.fill('500');

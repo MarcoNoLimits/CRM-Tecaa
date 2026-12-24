@@ -25,6 +25,7 @@ interface ProductFormProps {
 }
 
 const wrap = 'flex flex-wrap gap-6';
+const newIds = () => ({ product: crypto.randomUUID(), stock: crypto.randomUUID() });
 
 /** Everything about a product, for a new one as for a change. */
 export function ProductForm({ product, initial, onSaved, actions }: ProductFormProps) {
@@ -39,12 +40,16 @@ export function ProductForm({ product, initial, onSaved, actions }: ProductFormP
   const [more, setMore] = useState(() => Boolean(draft.brand || draft.unit || draft.description));
   const [scanning, setScanning] = useState(false);
   const [looking, setLooking] = useState(false);
-  const [noPrice, setNoPrice] = useState(false);
+  /** True once the person tried to save: what is missing turns red. */
+  const [checked, setChecked] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
   const [saving, setSaving] = useState<'one' | 'another' | null>(null);
   const [error, setError] = useState('');
   const [added, setAdded] = useState('');
-  /** A new product that was saved while its stock was not: trying again finishes it instead of adding it twice. */
-  const [halfSaved, setHalfSaved] = useState<string>();
+  /** A new product and its first stock have their own ids, so trying again finishes the job instead of doing it twice. */
+  const [ids, setIds] = useState(newIds);
+  /** A new product that was saved while its stock was not, and the stock that was asked for. */
+  const [halfSaved, setHalfSaved] = useState<{ id: string; pieces: number }>();
 
   const set = (values: Partial<ProductDraft>) => {
     setAdded('');
@@ -66,12 +71,12 @@ export function ProductForm({ product, initial, onSaved, actions }: ProductFormP
     firstCode.current = '';
   }, []);
 
-  const ownId = product?.id ?? halfSaved;
+  const ownId = product?.id ?? halfSaved?.id;
   const { pays, profit } = draftPrices(draft, org?.currency);
   const reference = shownReference(draft, products);
   const sameCode = alreadyUsed(products, ownId, 'barcode', draft.barcode);
   const sameReference = alreadyUsed(products, ownId, 'reference', draft.reference);
-  const cannotSave = !draft.name.trim() || Boolean(sameCode || sameReference) || saving !== null;
+  const incomplete = !draft.name.trim() || draft.price === '' || Boolean(sameCode || sameReference);
   const taxRate = Number(org?.tax_rate ?? 0);
   const categories = [...new Set(products.map((p) => p.category).concat(product?.category ?? null))]
     .filter((category): category is string => Boolean(category))
@@ -79,32 +84,36 @@ export function ProductForm({ product, initial, onSaved, actions }: ProductFormP
   const units = [...new Set([t('Piece'), t('Kilo'), t('Litre'), t('Box'), draft.unit])].filter(Boolean);
 
   const save = async (another: boolean) => {
-    if (cannotSave) return;
-    if (draft.price === '') {
-      setNoPrice(true);
-      document.getElementById('product-price')?.focus();
+    if (saving) return;
+    setChecked(true);
+    if (incomplete) {
+      // Once the red fields are on screen.
+      setTimeout(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
       return;
     }
     setSaving(another ? 'another' : 'one');
     setError('');
     try {
       const supplier = await suppliers.resolve(draft.supplier, draft.newSupplier);
-      const id = await saveProduct.mutateAsync({ id: ownId, ...draftToInput(draft, supplier, org?.currency) });
+      const id = await saveProduct.mutateAsync({ id: ownId, newId: ids.product, ...draftToInput(draft, supplier, org?.currency) });
       const pieces = Number(draft.quantity || 0);
       if (!product && !draft.hasSerials && pieces > 0) {
-        setHalfSaved(id);
-        // The second time, a count: it gives the right stock even if the first one had gone through.
-        if (halfSaved) await countStock.mutateAsync({ p_product: id, p_counted: pieces });
-        else await adjustStock.mutateAsync({ p_product: id, p_change: pieces, p_reason: 'restock' });
+        setHalfSaved(halfSaved ?? { id, pieces });
+        // Another quantity than the first time: a count is right whether or not that one had gone through.
+        if (halfSaved && halfSaved.pieces !== pieces) await countStock.mutateAsync({ p_product: id, p_counted: pieces });
+        else await adjustStock.mutateAsync({ p_id: ids.stock, p_product: id, p_change: pieces, p_reason: 'restock' });
       }
+      // The buttons stay blocked until this form is gone.
       if (!another) return onSaved(id);
+      setSaving(null);
+      setChecked(false);
       setHalfSaved(undefined);
+      setIds(newIds());
       setAdded(draft.name.trim());
       setDraft(emptyDraft());
       document.getElementById('product-name')?.focus();
     } catch (reason) {
       setError(saveError(reason));
-    } finally {
       setSaving(null);
     }
   };
@@ -126,11 +135,11 @@ export function ProductForm({ product, initial, onSaved, actions }: ProductFormP
       </div>
       {added && <Message tone="success">{t('{name} is in your products', { name: added })}</Message>}
       {error && <Message tone="error">{t(error)}</Message>}
-      <Button type="submit" size="lg" isLoading={saving === 'one'} disabled={cannotSave}>
+      <Button type="submit" size="lg" isLoading={saving === 'one'} disabled={saving !== null}>
         {product ? t('Save') : t('Save product')}
       </Button>
       {!product && (
-        <Button variant="secondary" className="px-3" isLoading={saving === 'another'} disabled={cannotSave} onClick={() => save(true)}>
+        <Button variant="secondary" className="px-2" isLoading={saving === 'another'} disabled={saving !== null} onClick={() => save(true)}>
           {t('Save and add another')}
         </Button>
       )}
@@ -141,18 +150,19 @@ export function ProductForm({ product, initial, onSaved, actions }: ProductFormP
   return (
     <>
       <form
+        ref={form}
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
           save(false);
         }}
       >
-        <WithPanel panel={panel} panelLabel={t('Save product')}>
+        <WithPanel panel={panel} panelLabel={t('Save product')} panelClassName="flex-[1_1_min(336px,100%)] bg-bg-panel">
           <Card title={t('The product')}>
             <div className={wrap}>
               <PhotoPicker photo={draft.photo} onChange={(photo) => set({ photo })} />
               <div className="flex min-w-0 flex-[1_1_220px] flex-col gap-5">
-                <Field label={t('Name')} hint={looking && t('Looking for the name online…')}>
+                <Field label={t('Name')} error={checked && !draft.name.trim() && t('Write the product’s name')} hint={looking && t('Looking for the name online…')}>
                   <Input id="product-name" value={draft.name} onChange={(e) => set({ name: e.target.value })} />
                 </Field>
                 <ListOrNew
@@ -220,12 +230,12 @@ export function ProductForm({ product, initial, onSaved, actions }: ProductFormP
               <Field label={t('Buying price')} className="flex-[1_1_160px]">
                 <AmountInput value={draft.cost} onChange={(cost) => set({ cost })} />
               </Field>
-              <Field label={t('Selling price')} className="flex-[1_1_160px]" error={noPrice && draft.price === '' && t('Write the selling price')}>
+              <Field label={t('Selling price')} className="flex-[1_1_160px]" error={checked && draft.price === '' && t('Write the selling price')}>
                 <AmountInput id="product-price" value={draft.price} onChange={(price) => set({ price })} />
               </Field>
               {draft.addTax && (
                 <Field label={t('Tax, %')} className="flex-[1_1_160px]">
-                  <NumberInput value={draft.taxRate} onChange={(rate) => set({ taxRate: rate })} />
+                  <NumberInput decimals={2} value={draft.taxRate} onChange={(rate) => set({ taxRate: rate })} />
                 </Field>
               )}
             </div>
@@ -290,7 +300,9 @@ export function ProductForm({ product, initial, onSaved, actions }: ProductFormP
                     <NativeSelect value={draft.unit} onChange={(e) => set({ unit: e.target.value })}>
                       <option value="">{t('Not specified')}</option>
                       {units.map((unit) => (
-                        <option key={unit}>{unit}</option>
+                        <option key={unit} value={unit}>
+                          {unit.charAt(0).toUpperCase() + unit.slice(1)}
+                        </option>
                       ))}
                     </NativeSelect>
                   </Field>

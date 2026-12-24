@@ -41,12 +41,13 @@ async function both(name: string, args: Record<string, unknown>) {
 }
 
 const COMPARED: Array<[table: keyof DemoData, columns: string[], order: string]> = [
-  ['products', ['reference', 'price', 'cost', 'stock', 'supplier_id'], 'reference'],
+  ['products', ['reference', 'category', 'price', 'cost', 'stock', 'supplier_id'], 'reference'],
   [
     'documents',
     ['type', 'number', 'customer_name', 'gross', 'discount', 'discount_value', 'discount_unit', 'total', 'paid', 'owed', 'status', 'due_date', 'deliver_to', 'vehicle', 'route'],
     'type, number',
   ],
+  ['document_charges', ['name', 'quantity'], 'name, quantity'],
   ['payments', ['method', 'amount'], 'amount, method'],
   ['deliveries', ['number', 'supplier_name', 'supplier_invoice', 'total', 'paid'], 'number'],
   ['delivery_items', ['name', 'reference', 'quantity', 'unit_cost', 'unit_price'], 'name, quantity'],
@@ -135,7 +136,7 @@ describe('the demo follows the same rules as the database', () => {
   });
 
   it('receives goods and changes both prices', async () => {
-    await both('receive_delivery', {
+    const delivery = {
       p_id: id(1),
       p_supplier: person.supplier,
       p_supplier_invoice: 'F-77',
@@ -146,9 +147,11 @@ describe('the demo follows the same rules as the database', () => {
         { product_id: product.phone, quantity: 2, unit_cost: 55000, unit_price: 68000, serials: ['T1', ' T2 '] },
       ],
       p_paid: false,
-    });
-    // Sent twice: nothing is added again.
-    await both('receive_delivery', { p_id: id(1), p_items: [{ product_id: product.rice, quantity: 30, unit_cost: 1 }] });
+    };
+    await both('receive_delivery', delivery);
+    // Sent twice: nothing is added again. Another delivery with the same id is refused.
+    await both('receive_delivery', delivery);
+    expect((await both('receive_delivery', { ...delivery, p_items: delivery.p_items.slice(1) })).error).toBe('This delivery was already saved with other contents');
     await both('pay_delivery', { p_delivery: id(1) });
     expect((await both('pay_delivery', { p_delivery: id(1) })).error).toBe('This delivery is already paid');
     expect((await both('receive_delivery', { p_items: [] })).error).toBe('The delivery is empty');
@@ -185,6 +188,7 @@ describe('the demo follows the same rules as the database', () => {
     const stock = demo.products[2].stock;
     expect((await invoice(12, sale)).real).toBe(id(12));
     expect(demo.products[2].stock).toBe(stock);
+    expect((await invoice(12, { ...sale, p_method: 'cash' })).error).toBe('This document was already saved with other contents');
   });
 
   it('refuses the same mistakes', async () => {
@@ -230,6 +234,17 @@ describe('the demo follows the same rules as the database', () => {
     expect((await both('cancel_invoice', { p_document: id(34), p_reason: '' })).error).toBe('This invoice is already cancelled');
     await both('create_document', { p_id: id(36), p_type: 'delivery_note', p_items: items, p_source: id(20), p_contact: person.awa });
     expect(demo.documents.find((d) => d.id === id(36))?.status).toBe('invoiced');
+  });
+
+  it('keeps links inside one shop and refuses numbers that are not numbers', async () => {
+    const [theirs] = await pg.as(USERS.otherShop, "INSERT INTO crm.companies (name) VALUES ('B') RETURNING id");
+    await expect(
+      pg.as(USERS.shop, "INSERT INTO crm.contacts (first_name, last_name, company_id) VALUES ('a', 'b', $1)", [theirs.id]),
+    ).rejects.toThrow(/foreign key/);
+    await expect(pg.rpc(USERS.shop, 'adjust_stock', { p_product: product.oil, p_change: 'NaN', p_reason: 'correction' })).rejects.toThrow(
+      /check constraint/,
+    );
+    await pg.as(USERS.otherShop, 'DELETE FROM crm.companies WHERE id = $1', [theirs.id]);
   });
 
   it('sells each serial number once, until it comes back', async () => {
@@ -281,6 +296,17 @@ describe('the demo follows the same rules as the database', () => {
     };
     const first = await both('import_products', { p_rows: rows, p_update_prices: true });
     expect(first.real).toMatchObject({ added: 2, updated: 1 });
+    // The type is saved with a new product. A product already there keeps its own, whatever the list says.
+    const type = (name: string) => demo.products.find((p) => p.name === name)?.category;
+    expect([type('Savon'), type('Savon noir')]).toEqual(['Maison', null]);
+    await pg.as(USERS.shop, `UPDATE crm.products SET category = 'Alimentation' WHERE id = $1`, [product.basmati]);
+    demo.products = demo.products.map((p) => (p.id === product.basmati ? { ...p, category: 'Alimentation' } : p));
+    for (const category of ['', null, 'Autre']) {
+      const again = await both('import_products', { p_rows: [{ ...rows[2], category }], p_update_prices: true });
+      expect(again.real).toMatchObject({ updated: 1 });
+      expect(type('Riz basmati 5 kg')).toBe('Alimentation');
+      expect(await undo(again)).toBeUndefined();
+    }
     expect(await undo(first)).toBeUndefined();
     expect(await undo(first)).toBe('This import was already undone');
     expect((await both('import_products', { p_rows: [rows[2]], p_update_prices: false })).error).toBe('There is nothing to import');
@@ -300,7 +326,7 @@ describe('the demo follows the same rules as the database', () => {
 });
 
 describe('one shop never sees or changes another', () => {
-  const tables = ['orgs', 'suppliers', 'products', 'serials', 'documents', 'document_items', 'payments', 'reminders', 'stock_movements', 'deliveries', 'delivery_items', 'product_imports', 'product_import_rows', 'day_closings', 'contacts', 'companies', 'sold_items'];
+  const tables = ['document_charges', 'orgs', 'suppliers', 'products', 'serials', 'documents', 'document_items', 'payments', 'reminders', 'stock_movements', 'deliveries', 'delivery_items', 'product_imports', 'product_import_rows', 'day_closings', 'contacts', 'companies', 'sold_items'];
 
   it('hides every row', async () => {
     for (const table of tables) {
@@ -317,6 +343,7 @@ describe('one shop never sees or changes another', () => {
       ['add_payment', { p_document: id(20), p_method: 'cash', p_amount: 1 }],
       ['cancel_invoice', { p_document: id(20), p_reason: '' }],
       ['log_reminder', { p_documents: [id(20)] }],
+      ['left_on', { p_documents: [id(30)], p_type: 'invoice' }],
       ['adjust_stock', { p_product: product.oil, p_change: 1, p_reason: 'restock' }],
       ['count_stock', { p_product: product.oil, p_counted: 1 }],
       ['receive_delivery', { p_items: [{ product_id: product.oil, quantity: 1, unit_cost: 1 }] }],

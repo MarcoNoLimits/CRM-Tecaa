@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { useLeadQuoted } from '../../hooks/use-deals';
-import { type NewDocument, useCreateDocument } from '../../hooks/use-shop';
+import { type NewDocument, useCreateDocument, useLeftOn } from '../../hooks/use-shop';
 import { money } from '../../lib/format';
+import { documentName } from '../../lib/documents';
 import { t } from '../../lib/i18n';
 import {
   addProduct,
+  changeLine,
   type Discount,
   documentType,
   freeLine,
@@ -12,22 +14,26 @@ import {
   hasValidity,
   isCredit,
   isNote,
+  leftType,
   KINDS,
   type Kind,
   type Line,
   lineProblems,
   linesFrom,
+  remainingLines,
   mergeNotes,
   movesStock,
   startingDiscount,
   toItem,
   toNumber,
+  whatRemains,
 } from '../../lib/new-document';
 import { documentTotals } from '../../lib/pricing';
-import type { DealWithRelations, DocumentWithDetails, Org, PaymentMethod, Product } from '../../types/schema';
+import type { DealWithRelations, DocumentWithDetails, LeftOn, Org, PaymentMethod, Product } from '../../types/schema';
 import type { Customer } from '../shop/customer-picker';
 import { PaymentMethods } from '../shop/payment-methods';
-import { AmountUnitInput, Button, Field, Input, Message, Segmented, WithPanel } from '../ui';
+import { SaveError } from '../shop/save-error';
+import { AmountUnitInput, Button, Field, Input, Message, Segmented, Textarea, WithPanel } from '../ui';
 import { AddLines } from './add-lines';
 import { CustomerField } from './customer-field';
 import { Done } from './done';
@@ -44,6 +50,8 @@ export interface Start {
   customer: Customer | null;
   /** Stays linked to the new document. */
   source: DocumentWithDetails | null;
+  /** What remains of it to charge or deliver. Null when the new document takes it whole. */
+  left: LeftOn[] | null;
   /** Only its lines and discount are used. */
   copy: DocumentWithDetails | null;
   /** A lead's request, as a first line. */
@@ -62,7 +70,9 @@ interface DocumentFormProps {
   onAgain: () => void;
 }
 
-export function DocumentForm({ kind, onKind, start, products, org, onAgain }: DocumentFormProps) {
+export function DocumentForm({ kind, onKind, start: asked, products, org, onAgain }: DocumentFormProps) {
+  // As it was when the form opened: once this document is saved, nothing is left of its source.
+  const [start] = useState(asked);
   const [id] = useState(() => crypto.randomUUID());
   const create = useCreateDocument();
   const leadQuoted = useLeadQuoted();
@@ -70,7 +80,7 @@ export function DocumentForm({ kind, onKind, start, products, org, onAgain }: Do
 
   const [customer, setCustomer] = useState(start.customer);
   const [lines, setLines] = useState<Line[]>(() => {
-    if (source) return linesFrom(source).map((line) => ({ ...line, fromSource: isNote(source) }));
+    if (source) return remainingLines(source, start.left ?? [], org.currency).map((line) => ({ ...line, fromSource: true }));
     if (copy) return linesFrom(copy);
     return start.request ? [freeLine(start.request.name, start.request.price)] : [];
   });
@@ -84,18 +94,36 @@ export function DocumentForm({ kind, onKind, start, products, org, onAgain }: Do
   const [deliverTo, setDeliverTo] = useState(source?.deliver_to ?? copy?.deliver_to ?? '');
   const [vehicle, setVehicle] = useState(source?.vehicle ?? copy?.vehicle ?? '');
   const [route, setRoute] = useState(source?.route ?? copy?.route ?? '');
+  const [note, setNote] = useState('');
   const [checked, setChecked] = useState(false);
 
   const grouped = kind === 'grouped';
   const notes = grouped ? chosenNotes : [];
-  const noteLines = mergeNotes(notes).map((line) => ({ ...line, ...noteEdits[line.key] }));
+  const leftOnNotes = useLeftOn(notes.map((note) => note.id), 'invoice');
+  /** What was sent, so that trying again sends the same even if the first time had gone through. */
+  const [sentLeft, setSentLeft] = useState<LeftOn[] | null>(null);
+  const notesLeft = sentLeft ?? leftOnNotes.data ?? [];
+  const noteLines = mergeNotes(notes, notesLeft, org.currency).map((line) => ({ ...line, ...noteEdits[line.key] }));
   const allLines = grouped ? [...noteLines, ...lines.filter((line) => !line.fromSource)] : lines;
   // The invoice goes to the name on the delivery notes, which can be a person and their company.
   const contactId = notes[0]?.contact_id ?? (notes.length ? null : (customer?.contactId ?? null));
   const companyId = notes[0]?.company_id ?? (notes.length ? null : (customer?.companyId ?? null));
   const account = useCustomerAccount(contactId, companyId);
 
-  const discount = typedDiscount ?? startingDiscount({ source: source ?? copy, notes, usual: account.usual });
+  const discount =
+    typedDiscount ??
+    startingDiscount({
+      source: source ?? copy,
+      notes,
+      usual: account.usual,
+      left: grouped ? notesLeft : source && start.left,
+      lines: allLines,
+      currency: org.currency,
+    });
+  const started = grouped ? notes : source ? [source] : [];
+  const left = grouped ? notesLeft : (start.left ?? []);
+  const nothingLeft = started.length > 0 && started.every((doc) => whatRemains(doc, left) === 'none');
+  const partial = nothingLeft ? [] : started.filter((doc) => whatRemains(doc, left) !== 'all');
   const due = typedDue ?? (hasValidity(kind) ? QUOTE_DAYS : account.days);
   const needsSerials = (line: Line) => movesStock(kind) && Boolean(products.find((product) => product.id === line.productId)?.has_serials);
   const items = allLines.map((line) => toItem(line, needsSerials(line)));
@@ -110,20 +138,36 @@ export function DocumentForm({ kind, onKind, start, products, org, onAgain }: Do
     (totals.error && t(totals.error)) ||
     (due === '' && (isCredit(kind) || hasValidity(kind)) && t('Choose a date'));
 
-  const texts = kindTexts();
-  if (create.data) return <Done doc={create.data} org={org} ready={texts[kind].ready} onAgain={onAgain} />;
+  // Allowed, because counts in a real shop are often wrong, but said.
+  const isShort = ({ productId }: Line) => {
+    const product = movesStock(kind) && products.find(({ id }) => id === productId);
+    if (!product) return false;
+    const asked = allLines.reduce((sum, line) => sum + (line.productId === productId ? toNumber(line.quantity) : 0), 0);
+    return Number(asked.toFixed(3)) > Number(product.stock);
+  };
 
-  const changeLine = (key: string, values: Partial<Line>) => {
+  const texts = kindTexts();
+  if (create.data) return <Done doc={create.data} ready={texts[kind].ready} onAgain={onAgain} />;
+
+  const editLine = (key: string, values: Partial<Line>) => {
     if (noteLines.some((line) => line.key === key)) setNoteEdits((edits) => ({ ...edits, [key]: { ...edits[key], ...values } }));
-    else setLines((current) => current.map((line) => (line.key === key ? { ...line, ...values } : line)));
+    else setLines((current) => current.map((line) => (line.key === key ? changeLine(line, values, org.currency) : line)));
+  };
+  const chooseNotes = (next: DocumentWithDetails[]) => {
+    setChosenNotes(next);
+    setSentLeft(null);
   };
   const chooseCustomer = (next: Customer | null) => {
     setCustomer(next);
-    setChosenNotes([]);
+    chooseNotes([]);
   };
   const submit = () => {
     setChecked(true);
-    if (missing) return;
+    if (missing) {
+      // Once the red fields are on screen.
+      setTimeout(() => document.querySelector<HTMLElement>('#content [aria-invalid="true"]')?.focus());
+      return;
+    }
     const doc: NewDocument = {
       p_id: id,
       p_type: documentType(kind),
@@ -140,7 +184,9 @@ export function DocumentForm({ kind, onKind, start, products, org, onAgain }: Do
     // Untouched, an invoice leaves the date to the database, which knows the customer's delay.
     if (hasValidity(kind) || (isCredit(kind) && typedDue !== null)) doc.p_due_date = dueDate(due);
     if (hasPlace(kind)) doc.p_deliver_to = deliverTo;
+    if (note.trim()) doc.p_notes = note.trim();
     if (kind === 'transport_note') Object.assign(doc, { p_vehicle: vehicle, p_route: route });
+    if (grouped) setSentLeft(notesLeft);
     create.mutate(doc, { onSuccess: () => kind === 'quote' && start.lead && leadQuoted(start.lead) });
   };
 
@@ -189,7 +235,7 @@ export function DocumentForm({ kind, onKind, start, products, org, onAgain }: Do
                 </Field>
               </>
             )}
-            <Field label={t('Discount on the total')}>
+            <Field label={t('Discount on the total')} error={checked && totals.error && t(totals.error)}>
               <AmountUnitInput
                 placeholder="0"
                 value={discount.value}
@@ -216,8 +262,8 @@ export function DocumentForm({ kind, onKind, start, products, org, onAgain }: Do
               </div>
             </dl>
             {checked && missing && <Message tone="error">{missing}</Message>}
-            {create.isError && <Message tone="error">{t((create.error as Error).message)}</Message>}
-            <Button size="lg" isLoading={create.isPending} onClick={submit}>
+            {create.isError && <SaveError error={create.error} id={id} />}
+            <Button size="lg" isLoading={create.isPending} disabled={leftOnNotes.isLoading} onClick={submit}>
               {texts[kind].create}
             </Button>
           </>
@@ -231,12 +277,22 @@ export function DocumentForm({ kind, onKind, start, products, org, onAgain }: Do
                 key={customer.contactId ?? customer.companyId}
                 customer={customer}
                 chosen={chosenNotes}
-                onChange={setChosenNotes}
+                onChange={chooseNotes}
               />
             ) : (
               <p className="text-text-tertiary">{t('Choose a customer to see the deliveries you can invoice.')}</p>
             )}
           </>
+        )}
+        {nothingLeft && (
+          <Message tone="warning">
+            {leftType(kind) === 'invoice'
+              ? t('Everything here is already invoiced. Add a product only if there is something more to charge.')
+              : t('Everything here is already delivered. Add a product only if there is something more to deliver.')}
+          </Message>
+        )}
+        {partial.length > 0 && (
+          <p className="text-text-tertiary">{t('Only what is left of this is here: {documents}', { documents: partial.map(documentName).join(', ') })}</p>
         )}
         {allLines.map((line, i) => (
           <LineCard
@@ -244,13 +300,17 @@ export function DocumentForm({ kind, onKind, start, products, org, onAgain }: Do
             line={line}
             product={products.find((product) => product.id === line.productId)}
             total={totals.lines[i].total}
+            short={isShort(line)}
             needsSerials={needsSerials(line)}
             problems={checked ? problems[i] : {}}
-            onChange={(values) => changeLine(line.key, values)}
+            onChange={(values) => editLine(line.key, values)}
             onRemove={i < noteLines.length ? undefined : () => setLines((current) => current.filter(({ key }) => key !== line.key))}
           />
         ))}
-        <AddLines products={products} onProduct={(product) => setLines((current) => addProduct(current, product))} onFree={() => setLines((current) => [...current, freeLine()])} />
+        <AddLines products={products} missing={checked && allLines.length === 0} onProduct={(product) => setLines((current) => addProduct(current, product))} onFree={() => setLines((current) => [...current, freeLine()])} />
+        <Field label={t('Note for the customer')} hint={t('Optional. It is written on the document.')}>
+          <Textarea value={note} onChange={(e) => setNote(e.target.value)} />
+        </Field>
       </WithPanel>
     </>
   );

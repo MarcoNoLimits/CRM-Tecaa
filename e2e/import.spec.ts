@@ -37,6 +37,19 @@ test.describe('Importer des produits', () => {
     await expect(page.getByRole('button', { name: 'Ajouter 2 produits' })).toBeEnabled();
   });
 
+  test('garde le type du produit, reconnu ou choisi', async ({ page }) => {
+    await input(page, 'Lignes copiées').fill('Nom\tRAYON\tPV\tGroupe\nZeste test\tÉpicerie\t100\tBio');
+    await page.getByRole('button', { name: 'Lire les lignes' }).click();
+    await expect(input(page, 'Type, Zeste test')).toHaveValue('Épicerie');
+    await input(page, 'Type').selectOption({ label: 'Groupe' });
+    await expect(input(page, 'Type, Zeste test')).toHaveValue('Bio');
+    await page.getByRole('button', { name: 'Ajouter 1 produit' }).click();
+    await expect(page.getByText('1 produit ajouté')).toBeVisible();
+    await page.goto('/products?q=Zeste');
+    await page.getByRole('link', { name: /Zeste test/ }).first().click();
+    await expect(page.locator('#content')).toContainText('Bio');
+  });
+
   test('remplit le tableau au clavier, Entrée passe à la ligne suivante', async ({ page }) => {
     await page.getByRole('button', { name: 'Ouvrir le tableau' }).click();
     const names = page.getByLabel(/^Nom, /);
@@ -62,5 +75,6 @@ test.describe('Importer des produits', () => {
     await file.setInputFiles({ name: 'liste.xlsx', mimeType: '', buffer: readFileSync(await download.path()) });
     await expect(page.getByText('Toutes les colonnes ont été reconnues.')).toBeVisible();
     await expect(input(page, 'Code-barres, Spaghetti 500 g')).toHaveValue('6130012011035');
+    await expect(input(page, 'Type, Spaghetti 500 g')).toHaveValue('Alimentation');
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fr } from '../../lib/locales/fr';
 import type { DocumentType, DocumentWithDetails, ShopDocument } from '../../types/schema';
-import { canInvoice, documentHistory, kindName, readFilter, signedNumber } from './document-view';
+import { canInvoice, documentHistory, madeFromNotes, kindName, readFilter, signedNumber } from './document-view';
 
 const AT = '2026-12-01T10:00:00Z';
 const LATER = '2026-12-05T10:00:00Z';
@@ -80,5 +80,19 @@ describe('history', () => {
       expect(texts(doc('invoice', { id: 'x', source_id: type }), [doc(type)])[0]).toMatch(/^Créée à partir d/);
     }
     expect(fr['Paid on the spot']).toBe('Payée comptant');
+  });
+});
+
+describe('madeFromNotes', () => {
+  const other = (values: object) => ({ id: 'other', type: 'delivery_note' as const, source_id: null, invoice_id: null, ...values });
+  it('is true for one note, and for several grouped on the invoice', () => {
+    expect(madeFromNotes({ id: 'inv', source_id: 'note' }, [other({ id: 'note' })])).toBe(true);
+    expect(madeFromNotes({ id: 'inv', source_id: 'note' }, [other({ id: 'note', type: 'transport_note' })])).toBe(true);
+    expect(madeFromNotes({ id: 'inv', source_id: null }, [other({ invoice_id: 'inv' })])).toBe(true);
+  });
+  it('is false when the notes came after, or for part of the order', () => {
+    expect(madeFromNotes({ id: 'inv', source_id: null }, [])).toBe(false);
+    expect(madeFromNotes({ id: 'inv', source_id: null }, [other({ source_id: 'inv', invoice_id: 'inv' })])).toBe(false);
+    expect(madeFromNotes({ id: 'inv', source_id: 'order' }, [other({ id: 'order', type: 'order' }), other({ source_id: 'order', invoice_id: 'inv' })])).toBe(false);
   });
 });

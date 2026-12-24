@@ -82,7 +82,7 @@ const tab = (active: boolean) =>
 function MenuLinks({ onChoose }: { onChoose?: () => void }) {
   return (
     <div className="flex flex-col gap-8 px-4 py-6">
-      <Link to="/dashboard" onClick={onChoose} className="self-start px-3">
+      <Link to="/dashboard" onClick={onChoose} className="self-start px-3 py-2">
         <img src="/tecaa.svg" alt="TECAA CRM" className="h-auto w-[148px]" />
       </Link>
       <nav aria-label={t('Main menu')} className="flex flex-col gap-1">

@@ -57,7 +57,7 @@ export default function DocumentsPage() {
             { value: 'all', label: t('All') },
             { value: 'unpaid', label: t('To collect') },
             { value: 'paid', label: t('Paid invoices') },
-            { value: 'quotes', label: t('Quotes') },
+            { value: 'quotes', label: t('Quotes and orders') },
             { value: 'deliveries', label: t('Deliveries') },
             { value: 'credit_notes', label: t('Credit notes') },
           ]}

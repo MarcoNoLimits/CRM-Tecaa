@@ -1,17 +1,22 @@
 import { useState } from 'react';
 import { useSaveSupplier, useSuppliers } from '../../hooks/use-shop';
+import { errorText } from '../../lib/error-text';
 import { t } from '../../lib/i18n';
 import { Button, Field, Input, Message, NativeSelect } from '../ui';
 
 /** The option that opens the small form; no supplier has this as its id. */
 export const NEW_SUPPLIER = 'new';
 
+const LIST = 'restock-supplier';
+/** The small form closes: back to the list it came from. */
+const focusList = () => document.getElementById(LIST)?.focus();
+
 export function SupplierField({ value, onChange, error }: { value: string; onChange: (id: string) => void; error?: string | null }) {
   const { data: suppliers, isError, refetch } = useSuppliers();
   return (
     <>
       <Field label={t('Supplier')} error={value !== NEW_SUPPLIER && error}>
-        <NativeSelect value={value} onChange={(e) => onChange(e.target.value)}>
+        <NativeSelect id={LIST} value={value} onChange={(e) => onChange(e.target.value)}>
           <option value="">{t('No supplier')}</option>
           {suppliers?.map((supplier) => (
             <option key={supplier.id} value={supplier.id}>
@@ -30,7 +35,18 @@ export function SupplierField({ value, onChange, error }: { value: string; onCha
         </Message>
       )}
       {value === NEW_SUPPLIER && (
-        <NewSupplier names={suppliers?.map((supplier) => supplier.name) ?? []} error={error} onSaved={onChange} onCancel={() => onChange('')} />
+        <NewSupplier
+          names={suppliers?.map((supplier) => supplier.name) ?? []}
+          error={error}
+          onSaved={(id) => {
+            onChange(id);
+            focusList();
+          }}
+          onCancel={() => {
+            onChange('');
+            focusList();
+          }}
+        />
       )}
     </>
   );
@@ -64,7 +80,7 @@ function NewSupplier({ names, error, onSaved, onCancel }: NewSupplierProps) {
       <Field quiet label={t('Phone')}>
         <Input type="tel" autoComplete="off" placeholder={t('Optional')} value={phone} onChange={(e) => setPhone(e.target.value)} />
       </Field>
-      {save.isError && <Message tone="error">{t((save.error as Error).message)}</Message>}
+      {save.isError && <Message tone="error">{errorText(save.error)}</Message>}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="secondary" size="sm" isLoading={save.isPending} disabled={!name.trim() || taken}>
           {t('Save this supplier')}

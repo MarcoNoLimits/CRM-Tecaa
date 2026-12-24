@@ -12,7 +12,7 @@ export default function SettingsPage() {
       <Section title={t('Shop')}>
         <ShopSettings />
       </Section>
-      <Section title={t('Pipeline Stages')}>
+      <Section title={t('Lead stages')}>
         <LeadStages />
       </Section>
       <Section title={t('Team')}>

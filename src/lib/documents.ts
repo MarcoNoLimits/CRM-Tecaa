@@ -1,6 +1,6 @@
 import { parseISO } from 'date-fns';
 import type { DocumentItem, DocumentType, DocumentWithDetails, Org, PaymentMethod, ShopDocument } from '../types/schema';
-import { format, formatNumber, money } from './format';
+import { amount, format, formatNumber, money } from './format';
 import { getLanguage, t } from './i18n';
 
 export const METHOD_NAMES: Record<PaymentMethod, string> = {
@@ -59,6 +59,11 @@ export function paperDate(value: string): string {
   return getLanguage() === 'fr' ? text.replace(/^1 /, '1er ') : text;
 }
 
+/** A credit note takes money back, so its amounts are below zero wherever they are shown. */
+export const signed = (doc: Pick<ShopDocument, 'type'>, value: number | string) => (doc.type === 'credit_note' ? 0 - Number(value) : Number(value));
+/** "−6 500": what a document or one of its lines comes to, without the currency. */
+export const signedAmount = (doc: Pick<ShopDocument, 'type'>, value: number | string) => amount(signed(doc, value));
+
 export const labelled = (label: string, value: string) => t('{label}: {value}', { label, value });
 
 /** The discount of a line as it was typed: "5 %" or "1 000 FCFA". Empty when there is none. */
@@ -103,21 +108,21 @@ export function documentSums(doc: Pick<DocumentWithDetails, 'type' | 'gross' | '
   const rate = Number(doc.tax_rate);
   const discounts = Number(doc.gross) - total;
   const methods = new Map<PaymentMethod, number>();
-  for (const { method, amount } of doc.payments) methods.set(method, (methods.get(method) ?? 0) + Number(amount));
+  for (const payment of doc.payments) methods.set(payment.method, (methods.get(payment.method) ?? 0) + Number(payment.amount));
   return {
     before:
       discounts > 0
         ? [
-            { label: t('Before discounts'), value: money(doc.gross) },
-            { label: t('Discounts'), value: money(-discounts) },
+            { label: t('Before discounts'), value: money(signed(doc, doc.gross)) },
+            { label: t('Discounts'), value: money(signed(doc, -discounts)) },
           ]
         : [],
-    total: money(total),
+    total: money(signed(doc, total)),
     tax:
       rate > 0
-        ? { label: t('including tax ({rate}%)', { rate: formatNumber(rate, 2) }), value: money(taxBreakdown(total, rate).tax) }
+        ? { label: t('including tax ({rate}%)', { rate: formatNumber(rate, 2) }), value: money(signed(doc, taxBreakdown(total, rate).tax)) }
         : null,
-    paid: [...methods].map(([method, amount]) => ({ label: labelled(t('Paid'), t(METHOD_NAMES[method])), value: money(amount) })),
+    paid: [...methods].map(([method, paid]) => ({ label: labelled(t('Paid'), t(METHOD_NAMES[method])), value: money(paid) })),
     owed: Number(doc.owed) > 0 ? money(doc.owed) : null,
   };
 }
@@ -155,7 +160,7 @@ export function documentText(doc: DocumentWithDetails, org: Org): string {
       const name = `${quantity(item.quantity)} × ${item.name}`;
       if (!sums) return name;
       const discount = lineDiscount(item);
-      return labelled(name, money(item.total)) + (discount && ` (${t('discount {discount}', { discount })})`);
+      return labelled(name, money(signed(doc, item.total))) + (discount && ` (${t('discount {discount}', { discount })})`);
     }),
     hidden > 0 && t('and {count} more line|and {count} more lines', { count: hidden }),
     '',

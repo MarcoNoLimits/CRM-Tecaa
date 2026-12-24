@@ -7,6 +7,7 @@ import { cn } from '../../lib/utils';
 import { Button } from '../ui/button';
 import { DialogOverlay } from '../ui/dialog';
 import { Input } from '../ui/input';
+import { useReturnFocus } from '../ui/return-focus';
 
 interface ScannerProps {
   message?: React.ReactNode;
@@ -24,6 +25,7 @@ export function Scanner({ message, onCode, onClose, continuous = false, children
   const [failed, setFailed] = useState(false);
   const [typing, setTyping] = useState(false);
   const [typed, setTyped] = useState('');
+  const { remember, onCloseAutoFocus } = useReturnFocus();
   const full = children !== undefined;
 
   return (
@@ -32,6 +34,7 @@ export function Scanner({ message, onCode, onClose, continuous = false, children
         <DialogOverlay className="z-[60]" />
         <RadixDialog.Content
           aria-describedby={undefined}
+          onCloseAutoFocus={onCloseAutoFocus}
           onOpenAutoFocus={(e) => {
             // Not on phones, where the keyboard would cover the camera.
             if (!window.matchMedia('(pointer: fine)').matches || !input.current) return;
@@ -43,6 +46,7 @@ export function Scanner({ message, onCode, onClose, continuous = false, children
             full ? 'inset-0' : 'inset-x-0 top-1/2 mx-auto max-h-dvh max-w-lg -translate-y-1/2 overflow-y-auto',
           )}
         >
+          {remember}
           <RadixDialog.Title className="sr-only">{t('Scan a barcode')}</RadixDialog.Title>
           <div className="relative h-80 max-h-[45dvh] shrink-0 overflow-hidden bg-black text-on-accent">
             {failed ? (

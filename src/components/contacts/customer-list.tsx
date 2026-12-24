@@ -1,11 +1,10 @@
-import { Search } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { delayText, discountText, type CustomerRow } from '../../lib/customers';
-import { formatNumber } from '../../lib/format';
+import { amount } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import { dueStatus } from '../shop/status';
-import { Button, Input, PersonBadge, TableBox, Tag } from '../ui';
+import { Button, EmptyState, Field, Input, PersonBadge, TableBox, Tag } from '../ui';
 
 const PAGE = 50;
 
@@ -26,22 +25,22 @@ export function CustomerList({ label, column, searchLabel, rows }: CustomerListP
 
   return (
     <>
-      <div className="relative">
-        <Search size={20} strokeWidth={1.5} className="pointer-events-none absolute left-3 top-3 text-text-tertiary" aria-hidden />
+      <Field label={searchLabel} className="max-w-[440px]">
         <Input
           type="search"
-          className="pl-10"
-          aria-label={searchLabel}
-          placeholder={searchLabel}
+          autoComplete="off"
+          placeholder={t('Name or phone number')}
           value={search}
           onChange={(e) => {
             setSearch(e.target.value);
             setLimit(PAGE);
           }}
         />
-      </div>
+      </Field>
       {found.length === 0 ? (
-        <p role="status">{t('Nobody matches “{search}”. Check the spelling or try the phone number.', { search: search.trim() })}</p>
+        <div role="status">
+          <EmptyState title={t('Nothing found.')} description={t('Check the spelling, or try the phone number.')} />
+        </div>
       ) : (
         <TableBox label={label} minWidth={700}>
           <table className="data-table [&_:is(td,th)]:px-3">
@@ -75,13 +74,13 @@ export function CustomerList({ label, column, searchLabel, rows }: CustomerListP
                       </div>
                     </div>
                   </th>
-                  <td className="num type-mono">{formatNumber(row.owed, 2)}</td>
+                  <td className="num type-mono">{amount(row.owed)}</td>
                   <td>
                     <DebtTag owed={row.owed} dueDate={row.dueDate} />
                   </td>
                   <td className="whitespace-nowrap">{row.terms && delayText(row.terms)}</td>
                   <td className="num type-mono">
-                    {row.terms && (row.terms.credit_limit == null ? t('No limit') : formatNumber(Number(row.terms.credit_limit), 2))}
+                    {row.terms && (row.terms.credit_limit == null ? t('No limit') : amount(row.terms.credit_limit))}
                   </td>
                   <td>{row.terms && discountText(row.terms)}</td>
                 </tr>

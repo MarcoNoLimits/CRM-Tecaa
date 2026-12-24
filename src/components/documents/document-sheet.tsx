@@ -1,13 +1,10 @@
 import { useOrg } from '../../hooks/use-shop';
 import {
-  type DocumentSums, documentDetails, documentSums, hasPrices, labelled, lineDiscount, paperDate, quantity,
+  type DocumentSums, documentDetails, documentSums, hasPrices, labelled, lineDiscount, paperDate, quantity, signedAmount,
 } from '../../lib/documents';
-import { currencySymbol, formatNumber } from '../../lib/format';
+import { amount, currencySymbol } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import type { DocumentItem, DocumentWithDetails } from '../../types/schema';
-import { signedNumber } from './document-view';
-
-const amount = (value: number) => formatNumber(Number(value), 2);
 
 /** The document as the customer sees it. */
 export function DocumentSheet({ doc }: { doc: DocumentWithDetails }) {
@@ -33,7 +30,7 @@ export function DocumentSheet({ doc }: { doc: DocumentWithDetails }) {
       </div>
       <Details doc={doc} />
       <Lines doc={doc} />
-      {sums && <Totals doc={doc} sums={sums} />}
+      {sums && <Totals sums={sums} />}
       {doc.notes && (
         <div>
           <p className="type-small text-text-tertiary">{doc.type === 'credit_note' ? t('Reason') : t('Note')}</p>
@@ -81,7 +78,7 @@ function Lines({ doc }: { doc: DocumentWithDetails }) {
               </th>
               <td className="num type-mono">{quantity(Number(item.quantity))}</td>
               {priced && <td className="num type-mono">{amount(item.unit_price)}</td>}
-              {priced && <td className="num type-mono">{amount(item.total)}</td>}
+              {priced && <td className="num type-mono">{signedAmount(doc, item.total)}</td>}
             </tr>
           ))}
         </tbody>
@@ -105,7 +102,7 @@ function LineNotes({ item, priced }: { item: DocumentItem; priced: boolean }) {
   ));
 }
 
-function Totals({ doc, sums }: { doc: DocumentWithDetails; sums: DocumentSums }) {
+function Totals({ sums }: { sums: DocumentSums }) {
   return (
     <div className="flex flex-col gap-2 border-t border-text-primary pt-4">
       {sums.before.map(({ label, value }) => (
@@ -116,9 +113,7 @@ function Totals({ doc, sums }: { doc: DocumentWithDetails; sums: DocumentSums })
       ))}
       <p className="flex flex-wrap items-baseline justify-between gap-x-4">
         <span className="type-label">{t('Total')}</span>
-        <span className="type-title">
-          {signedNumber(doc)}&nbsp;{currencySymbol()}
-        </span>
+        <span className="type-title">{sums.total}</span>
       </p>
       {sums.tax && (
         <p className="type-small flex justify-between gap-4 text-text-tertiary">

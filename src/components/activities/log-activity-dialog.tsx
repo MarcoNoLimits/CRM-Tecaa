@@ -36,7 +36,7 @@ export function LogActivityDialog({ open, onClose }: { open: boolean; onClose: (
     <DrawerRoot open={open} onOpenChange={(next) => !next && onClose()}>
       <DrawerContent>
         <DrawerHeader>
-          <DrawerTitle>{t('Log Activity')}</DrawerTitle>
+          <DrawerTitle>{t('Log an activity')}</DrawerTitle>
           <DrawerDescription>{t('Keep track of what you said to a customer.')}</DrawerDescription>
         </DrawerHeader>
         <ActivityForm onClose={onClose} />
@@ -87,13 +87,16 @@ function ActivityForm({ onClose }: { onClose: () => void }) {
             name="type"
             control={control}
             render={({ field }) => (
-              <Segmented
-                label={t('Activity Type')}
-                columns={2}
-                value={field.value}
-                onChange={field.onChange}
-                options={kinds.map(([value, { name, icon }]) => ({ value, label: t(name), icon }))}
-              />
+              <div className="flex flex-col gap-2">
+                <p className="type-label">{t('Type')}</p>
+                <Segmented
+                  label={t('Type of activity')}
+                  columns={2}
+                  value={field.value}
+                  onChange={field.onChange}
+                  options={kinds.map(([value, { name, icon }]) => ({ value, label: t(name), icon }))}
+                />
+              </div>
             )}
           />
           <Field label={t('Subject')} error={errors.subject && t('Write in a few words what it was about.')}>
@@ -113,6 +116,9 @@ function ActivityForm({ onClose }: { onClose: () => void }) {
         {create.isError && <Message tone="error">{t('Nothing was saved. Check your connection and try again.')}</Message>}
       </DrawerBody>
       <DrawerFooter>
+        <Button variant="secondary" onClick={onClose}>
+          {t('Cancel')}
+        </Button>
         <Button type="submit" form="activity-form" isLoading={create.isPending}>
           {t('Save')}
         </Button>

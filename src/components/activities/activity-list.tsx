@@ -59,6 +59,7 @@ function ActivityRow({ activity, planned }: { activity: ActivityWithRelations; p
       </div>
       <ConfirmButton
         label=""
+        quiet
         disabled={remove.isPending}
         className="border-transparent px-3"
         onConfirm={() => remove.mutate(activity.id)}

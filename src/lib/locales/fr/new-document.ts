@@ -1,6 +1,7 @@
 /** New document. */
 export const newDocument: Record<string, string> = {
-  'A price offer. The stock does not change.': 'Une offre de prix. Le stock ne change pas.',
+  'Optional. It is written on the document.': 'Facultatif. Elle est écrite sur le document.',
+  'A price offer. The stock does not change.': 'Le prix proposé au client. Le stock ne change pas.',
   'Add a service or something else': 'Ajouter un service ou autre chose',
   'Add at least one product or service.': 'Ajoutez au moins un produit ou un service.',
   'Already owes {owed}.': 'Doit déjà {owed}.',
@@ -43,14 +44,12 @@ export const newDocument: Record<string, string> = {
   'Over the limit of {limit}: already owes {owed}': 'Dépasse le plafond de {limit}\u00a0: doit déjà {owed}',
   'Owes nothing.': 'Ne doit rien.',
   'Paid right away': 'Payé comptant',
-  'Pays in': 'Délai de paiement',
   'Proforma ready': 'Proforma prête',
   'Quote ready': 'Devis prêt',
   Route: 'Trajet',
   'Save the order': 'Enregistrer la commande',
   Scan: 'Scanner',
   'See the document': 'Voir le document',
-  'Send on WhatsApp': 'Envoyer sur WhatsApp',
   'Serial number': 'Numéro de série',
   'Serial number {number}': 'Numéro de série {number}',
   Service: 'Service',
@@ -79,4 +78,9 @@ export const newDocument: Record<string, string> = {
   '{count} day|{count} days': '{count}\u00a0jour|{count}\u00a0jours',
   '{count} left': 'Reste {count}',
   '{ready} for {customer}': '{ready} pour {customer}',
+  'Everything here is already invoiced. Add a product only if there is something more to charge.': 'Tout est déjà facturé. Ajoutez un produit seulement s’il reste quelque chose à facturer.',
+  'Everything here is already delivered. Add a product only if there is something more to deliver.': 'Tout est déjà livré. Ajoutez un produit seulement s’il reste quelque chose à livrer.',
+  'Only what is left of this is here: {documents}': 'Seulement ce qui reste de\u00a0: {documents}',
+  'Only {count} in stock. You can continue if the goods are really there.': 'Seulement {count}\u00a0en stock. Vous pouvez continuer si les produits sont bien là.',
+  'None in stock. You can continue if the goods are really there.': 'Ce produit est épuisé. Vous pouvez continuer si les produits sont bien là.',
 };

@@ -2,6 +2,7 @@ import { ScanBarcode } from 'lucide-react';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { productSearch } from '../../components/products/search';
+import { somethingIsOpen } from '../../components/layout/shortcuts';
 import { Scanner } from '../../components/shop/scanner';
 import { Notice, type SaleNotice } from '../../components/till/notice';
 import { PhoneScan } from '../../components/till/phone-scan';
@@ -16,6 +17,7 @@ import { mostOf, quantityIn, setQuantity } from '../../lib/cart';
 import { quantity } from '../../lib/documents';
 import { money } from '../../lib/format';
 import { t } from '../../lib/i18n';
+import { focusIfLost } from '../../lib/keep-focus';
 import { cn } from '../../lib/utils';
 import type { DocumentWithDetails, Product } from '../../types/schema';
 
@@ -34,6 +36,14 @@ export default function TillPage() {
   const [done, setDone] = useState<{ doc: DocumentWithDetails; change: number } | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const panel = useRef<HTMLElement>(null);
+  const [panelSeen, setPanelSeen] = useState(false);
+
+  // The phone's "See the sale" bar goes away once the sale and its own green button are there.
+  useEffect(() => {
+    const seen = new IntersectionObserver(([entry]) => setPanelSeen(entry.isIntersecting));
+    seen.observe(panel.current!);
+    return () => seen.disconnect();
+  }, []);
 
   const categories = useMemo(() => [...new Set(products.flatMap((p) => p.category ?? []))].sort((a, b) => a.localeCompare(b)), [products]);
   const find = useMemo(() => productSearch(products), [products]);
@@ -95,23 +105,39 @@ export default function TillPage() {
   };
 
   // A code read while a button has the focus goes to the search field; otherwise its Enter would press that button.
+  // Letters too: references have some.
   useEffect(() => {
     if (scanning) return;
     const toField = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
-      if (!/^\d$/.test(e.key) || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (target.closest('input, textarea, select, [contenteditable], [role="dialog"]')) return;
+      if (!/^[\p{L}\d]$/u.test(e.key) || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (target.closest('input, textarea, select, [contenteditable], [role="dialog"]') || somethingIsOpen()) return;
       field.current?.focus();
       field.current?.select();
     };
-    window.addEventListener('keydown', toField);
-    return () => window.removeEventListener('keydown', toField);
+    window.addEventListener('keydown', toField, true);
+    return () => window.removeEventListener('keydown', toField, true);
   }, [scanning]);
 
+  // After "New sale", "Empty the sale" or the last line: ready for the next product.
+  const nothing = !done && current.lines.length === 0;
+  useEffect(() => {
+    if (nothing && isWide()) focusIfLost(field.current);
+  }, [nothing]);
+
   const charge = async () => {
+    if (current.lines.length === 0) {
+      setNotice({ tone: 'warning', text: t('Add at least one product to the sale.') });
+      if (!scanning) field.current?.focus();
+      return;
+    }
     const sold = await current.charge();
     setScanning(null);
-    if (!sold) return;
+    if (!sold) {
+      // Once the red field is on screen, and the phone's scanner has given the focus back.
+      setTimeout(() => panel.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(), 100);
+      return;
+    }
     setNotice(null);
     setSearch('');
     setDone(sold);
@@ -120,6 +146,8 @@ export default function TillPage() {
 
   return (
     <Page>
+      {/* The title below is hidden on a phone once the sale is done. */}
+      {done && <h1 className="sr-only lg:hidden">{t('New sale')}</h1>}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-10">
         <div className={cn('flex min-w-0 flex-col gap-6', done && 'hidden lg:flex')}>
           <PageHeader title={t('New sale')} />
@@ -145,12 +173,12 @@ export default function TillPage() {
             </Button>
             {categories.length > 1 && (
               <NativeSelect
-                aria-label={t('Category')}
+                aria-label={t('Type')}
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
                 className="sm:w-64"
               >
-                <option value="">{t('All categories')}</option>
+                <option value="">{t('All types')}</option>
                 {categories.map((name) => (
                   <option key={name}>{name}</option>
                 ))}
@@ -177,27 +205,34 @@ export default function TillPage() {
               action={{ label: t('Add a product'), onClick: () => navigate('/products/new') }}
             />
           ) : shown.length === 0 ? (
-            <p>{t('No product matches. Check the spelling, or add it in Products.')}</p>
+            <EmptyState title={t('No product matches.')} description={t('Check the spelling, or add it in Products.')} />
           ) : (
             <ProductGrid key={`${typed}|${category}`} products={shown} quantityOf={(id) => quantityIn(current.sale.lines, id)} onAdd={add} />
           )}
 
-          {current.lines.length > 0 && (
-            <div className="sticky bottom-0 -mx-4 border-t bg-bg-surface px-4 py-3 sm:-mx-10 sm:px-10 lg:hidden">
-              <Button size="lg" className="w-full justify-between" onClick={() => panel.current?.scrollIntoView({ block: 'start' })}>
-                <span>{t('See the sale')}</span>
-                <span>{money(current.price.total)}</span>
-              </Button>
+          {current.lines.length > 0 && !panelSeen && (
+            // Takes no room of its own, so nothing moves when it goes away.
+            <div className="sticky bottom-0 -mx-4 -mt-6 h-0 sm:-mx-10 lg:hidden">
+              <div className="absolute inset-x-0 bottom-0 border-t bg-bg-surface px-4 py-3 sm:px-10">
+                <Button size="lg" className="w-full justify-between" onClick={() => {
+                  panel.current?.scrollIntoView({ block: 'start' });
+                  panel.current?.focus({ preventScroll: true });
+                }}>
+                  <span>{t('See the sale')}</span>
+                  <span>{money(current.price.total)}</span>
+                </Button>
+              </div>
             </div>
           )}
         </div>
 
         <aside
           ref={panel}
+          tabIndex={-1}
           aria-label={t('Current sale')}
           className={cn(
-            'flex min-w-0 flex-col gap-6 self-start lg:sticky lg:top-4 lg:max-h-[calc(100dvh-9rem)] lg:border',
-            done ? 'lg:overflow-y-auto lg:p-6' : 'border p-4 sm:p-6 lg:p-0',
+            'flex min-w-0 flex-col self-start outline-none lg:sticky lg:top-4 lg:max-h-[calc(100dvh-9rem)] lg:overflow-y-auto lg:border',
+            done ? 'gap-6 lg:p-6' : 'border p-4 sm:p-6 lg:p-0',
           )}
         >
           {done ? (

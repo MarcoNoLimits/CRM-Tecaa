@@ -18,7 +18,7 @@ export default function TasksIndex() {
       <PageHeader title={t('Tasks')} subtitle={tasks && left > 0 && t('{count} task to do|{count} tasks to do', { count: left })}>
         <Button onClick={() => openDrawer('task')}>
           <Plus size={20} strokeWidth={1.5} aria-hidden />
-          {t('New Task')}
+          {t('New task')}
         </Button>
       </PageHeader>
 

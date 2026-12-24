@@ -58,7 +58,7 @@ export function CommandPalette() {
           )}
         >
           {remember}
-          <Dialog.Title className="sr-only">{t('Command Palette')}</Dialog.Title>
+          <Dialog.Title className="sr-only">{t('Quick search')}</Dialog.Title>
           <SearchResults
             onChoose={(result) => {
               chosen.current = true;
@@ -115,7 +115,7 @@ function SearchResults({ onChoose }: { onChoose: (result: Result) => void }) {
 
   return (
     <>
-      <div className="flex shrink-0 items-center gap-3 border-b pl-4 pr-14">
+      <div className="flex shrink-0 items-center gap-3 border-b pl-4 pr-14 focus-within:border-accent">
         <Search size={20} strokeWidth={1.5} className="shrink-0 text-text-tertiary" aria-hidden />
         <input
           role="combobox"
@@ -132,7 +132,7 @@ function SearchResults({ onChoose }: { onChoose: (result: Result) => void }) {
             setActiveId(null);
           }}
           onKeyDown={press}
-          placeholder={t('A customer, a product, an invoice number…')}
+          placeholder={t('Customer, product, invoice no.…')}
           className="h-14 min-w-0 flex-1 bg-transparent placeholder:text-text-tertiary focus-visible:outline-none"
         />
       </div>
@@ -154,11 +154,14 @@ function SearchResults({ onChoose }: { onChoose: (result: Result) => void }) {
                   // Moving, not entering: a list that scrolls under a still mouse keeps its choice.
                   onMouseMove={() => setActiveId(result.id)}
                   onClick={() => onChoose(result)}
-                  className={cn('flex min-h-11 w-full items-center gap-3 px-4 py-2 text-left', result === active && 'bg-accent-soft')}
+                  className={cn('flex min-h-11 w-full items-center gap-3 px-4 py-2 text-left', result === active && 'bg-accent-soft outline outline-2 -outline-offset-2 outline-accent')}
                 >
                   <result.icon size={20} strokeWidth={1.5} className="shrink-0" aria-hidden />
-                  <span className="min-w-0 flex-1 truncate">{result.label}</span>
-                  {result.detail && <span className="type-small max-w-[45%] shrink-0 truncate text-text-tertiary">{result.detail}</span>}
+                  {/* One under the other on a phone, where a document's number would be cut. */}
+                  <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
+                    <span className="truncate sm:min-w-0 sm:flex-1">{result.label}</span>
+                    {result.detail && <span className="type-small truncate text-text-tertiary sm:max-w-[45%] sm:shrink-0">{result.detail}</span>}
+                  </span>
                 </button>
               ))}
             </div>
@@ -192,11 +195,11 @@ function useSearch(query: string): { groups: Group[]; isLoading: boolean; isErro
   const go = (path: string) => () => navigate(path);
   const pages = [...MAIN, ...MORE].map(({ icon, label, path }) => ({ id: path, label: t(label), icon, run: go(path) }));
   const actions: Result[] = [
-    { id: 'new-contact', label: t('New Customer'), icon: Plus, run: () => openDrawer('contact') },
-    { id: 'new-company', label: t('New Company'), icon: Building2, run: () => openDrawer('company') },
-    { id: 'new-deal', label: t('New Lead'), icon: LEADS.icon, run: () => openDrawer('deal') },
-    { id: 'new-task', label: t('New Task'), icon: ListChecks, run: () => openDrawer('task') },
-    { id: 'log-activity', label: t('Log Activity'), icon: Activity, run: () => openDrawer('activity') },
+    { id: 'new-contact', label: t('New customer'), icon: Plus, run: () => openDrawer('contact') },
+    { id: 'new-company', label: t('New company'), icon: Building2, run: () => openDrawer('company') },
+    { id: 'new-deal', label: t('New lead'), icon: LEADS.icon, run: () => openDrawer('deal') },
+    { id: 'new-task', label: t('New task'), icon: ListChecks, run: () => openDrawer('task') },
+    { id: 'log-activity', label: t('Log an activity'), icon: Activity, run: () => openDrawer('activity') },
   ];
   if (!query) {
     return {

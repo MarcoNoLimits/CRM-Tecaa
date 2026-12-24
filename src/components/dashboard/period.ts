@@ -27,12 +27,14 @@ function bar(label: string, period: string, days: Day[]): Bar {
   return { label, value, detail: t('{period}: {amount}, {count} sale|{period}: {amount}, {count} sales', { period, amount: money(value), count }) };
 }
 
+/** Under the last bar: the French word is too wide for a phone. */
+const shortToday = () => (getLanguage() === 'fr' ? 'Auj.' : 'Today');
 const todaySoFar = () => t('Today, so far');
 
 /** One bar per day. The last day given is today. */
 export function dayBars(days: Day[]): Bar[] {
   return days.map((day, i) => {
-    if (i === days.length - 1) return bar(t('Tod.'), todaySoFar(), [day]);
+    if (i === days.length - 1) return bar(shortToday(), todaySoFar(), [day]);
     const short = format(parseISO(day.day), 'EEE');
     const isYesterday = i === days.length - 2;
     return bar(short.charAt(0).toUpperCase() + short.slice(1), isYesterday ? relativeDay(day.day) : longDate(day.day), [day]);

@@ -40,7 +40,7 @@ export default function ContactPage() {
           [
             t('Company'),
             contact.companies && (
-              <Link className="link" to={`/companies/${contact.companies.id}`}>
+              <Link className="link -my-3 inline-block py-3" to={`/companies/${contact.companies.id}`}>
                 {contact.companies.name}
               </Link>
             ),

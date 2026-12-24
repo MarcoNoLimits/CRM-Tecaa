@@ -15,6 +15,7 @@ export function BarChart({ title, bars }: { title: string; bars: Bar[] }) {
   const [chosen, setChosen] = useState<number | null>(null);
   const at = Math.min(chosen ?? bars.length - 1, bars.length - 1);
   const top = Math.max(1, ...bars.map((bar) => bar.value));
+  const millions = top >= 1_000_000;
   // When the bars don't all fit, start on the latest ones.
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -29,7 +30,13 @@ export function BarChart({ title, bars }: { title: string; bars: Bar[] }) {
         </p>
       </div>
       <div ref={box} className="overflow-x-auto">
-        <div className="grid grid-flow-col" style={{ gridAutoColumns: `minmax(${top >= 1_000_000 ? 76 : 56}px, 1fr)` }}>
+        {/* A week fits on a phone: there, only the chosen bar has its amount above it, and millions are read in the detail. */}
+        <div
+          className={cn(
+            'grid grid-flow-col auto-cols-[minmax(40px,1fr)]',
+            millions ? 'sm:auto-cols-[minmax(76px,1fr)]' : 'sm:auto-cols-[minmax(56px,1fr)]',
+          )}
+        >
           {bars.map((bar, i) => (
             <button
               key={bar.label}
@@ -42,7 +49,15 @@ export function BarChart({ title, bars }: { title: string; bars: Bar[] }) {
               className="flex flex-col items-center focus-visible:-outline-offset-2"
             >
               <span className="flex h-[208px] w-full flex-col items-center justify-end gap-1.5 border-b border-border-strong">
-                <span className={cn('type-mono', i !== at && 'text-text-tertiary')}>{formatNumber(bar.value)}</span>
+                <span
+                  className={cn(
+                    'type-mono',
+                    i !== at && 'text-text-tertiary',
+                    (i !== at || millions) && 'max-sm:hidden',
+                    i === 0 && 'max-sm:self-start',
+                    i === bars.length - 1 && 'max-sm:self-end',
+                  )}
+                >{formatNumber(bar.value)}</span>
                 <span
                   className={cn('w-6 transition-colors', i === at ? 'bg-accent' : 'bg-chart')}
                   style={{ height: Math.round((bar.value / top) * 172) }}

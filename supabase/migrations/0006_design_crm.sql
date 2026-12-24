@@ -30,6 +30,8 @@ CREATE TABLE crm.deliveries (
   supplier_invoice TEXT,
   total NUMERIC(14, 2) NOT NULL CHECK (total >= 0),
   paid BOOLEAN NOT NULL DEFAULT TRUE,
+  -- A fingerprint of what the browser sent, as on documents.
+  sent TEXT,
   created_by UUID REFERENCES auth.users (id) ON DELETE SET NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (org_id, year, number)
@@ -75,7 +77,7 @@ CREATE TRIGGER set_reference BEFORE INSERT OR UPDATE OF reference ON crm.product
 UPDATE crm.products SET reference = NULL;
 ALTER TABLE crm.products ALTER COLUMN reference SET NOT NULL;
 
-GRANT INSERT (reference, brand, unit, description, photo, supplier_id, has_serials) ON crm.products TO authenticated;
+GRANT INSERT (id, reference, brand, unit, description, photo, supplier_id, has_serials) ON crm.products TO authenticated;
 GRANT UPDATE (reference, brand, unit, description, photo, supplier_id, has_serials) ON crm.products TO authenticated;
 
 -- 3. Customers: how they pay ------------------------------------------------------
@@ -94,6 +96,8 @@ ALTER TABLE crm.companies
 ALTER TABLE crm.pipeline_stages ADD COLUMN outcome TEXT NOT NULL DEFAULT 'open' CHECK (outcome IN ('open', 'won', 'lost'));
 UPDATE crm.pipeline_stages SET outcome = CASE WHEN name ILIKE '%won%' OR name ILIKE '%gagn%' THEN 'won' ELSE 'lost' END
 WHERE name ILIKE '%won%' OR name ILIKE '%gagn%' OR name ILIKE '%lost%' OR name ILIKE '%perdu%';
+-- A customer can be a lead too, so the first stage gets a name of its own.
+UPDATE crm.pipeline_stages SET name = 'New' WHERE name = 'Lead';
 
 -- 4. Documents --------------------------------------------------------------------
 ALTER TABLE crm.documents
@@ -108,9 +112,14 @@ ALTER TABLE crm.documents
   ADD COLUMN vehicle TEXT,
   ADD COLUMN route TEXT,
   -- The invoice that charged for this quote, order or delivery note. Set together with status = 'invoiced'.
-  ADD COLUMN invoice_id UUID REFERENCES crm.documents (id) ON DELETE SET NULL;
+  ADD COLUMN invoice_id UUID REFERENCES crm.documents (id) ON DELETE SET NULL,
+  -- For a delivery or transport note: the order (or quote, or first note) whose goods it brings.
+  ADD COLUMN origin_id UUID REFERENCES crm.documents (id) ON DELETE SET NULL,
+  -- A fingerprint of what the browser sent, to tell a retry from another sale with the same id.
+  ADD COLUMN sent TEXT;
 CREATE INDEX ON crm.documents (invoice_id);
 CREATE INDEX ON crm.documents (source_id);
+CREATE INDEX ON crm.documents (origin_id);
 UPDATE crm.documents SET gross = total + discount, discount_value = discount;
 
 ALTER TABLE crm.document_items
@@ -123,6 +132,32 @@ ALTER TABLE crm.document_items
   ADD COLUMN total NUMERIC(14, 2) NOT NULL DEFAULT 0 CHECK (total >= 0),
   ADD COLUMN serials TEXT[];
 UPDATE crm.document_items SET list_price = unit_price, total = ROUND(quantity * unit_price, 2);
+
+-- How much of a quote, order or note each invoice charged for. Those of a cancelled invoice no longer count.
+CREATE TABLE crm.document_charges (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  org_id UUID NOT NULL REFERENCES crm.orgs (id) ON DELETE CASCADE,
+  invoice_id UUID NOT NULL REFERENCES crm.documents (id) ON DELETE CASCADE,
+  document_id UUID NOT NULL REFERENCES crm.documents (id) ON DELETE CASCADE,
+  product_id UUID REFERENCES crm.products (id) ON DELETE SET NULL,
+  name TEXT NOT NULL,
+  quantity NUMERIC(14, 3) NOT NULL CHECK (quantity >= 0)
+);
+CREATE INDEX ON crm.document_charges (invoice_id);
+CREATE INDEX ON crm.document_charges (document_id);
+
+-- Documents made before this migration: which invoice charged them, and which notes were already charged.
+UPDATE crm.documents d SET status = CASE WHEN i.id IS NULL THEN 'issued' ELSE 'invoiced' END, invoice_id = i.id
+FROM crm.documents q LEFT JOIN crm.documents i ON i.source_id = q.id AND i.type = 'invoice' AND i.status = 'issued'
+WHERE d.id = q.id AND d.type IN ('quote', 'proforma') AND d.status = 'invoiced';
+INSERT INTO crm.document_charges (org_id, invoice_id, document_id, product_id, name, quantity)
+SELECT i.org_id, i.document_id, d.id, i.product_id, i.name, i.quantity
+FROM crm.document_items i JOIN crm.documents d ON d.invoice_id = i.document_id;
+UPDATE crm.documents n SET origin_id = d.id FROM crm.documents d
+WHERE d.id = n.source_id AND n.type = 'delivery_note' AND d.type IN ('quote', 'proforma');
+UPDATE crm.documents n SET status = 'invoiced', invoice_id = COALESCE(d.invoice_id, d.id) FROM crm.documents d
+WHERE d.id = n.source_id AND n.type = 'delivery_note' AND n.status = 'issued'
+  AND (d.invoice_id IS NOT NULL OR (d.type = 'invoice' AND d.status = 'issued'));
 
 CREATE TABLE crm.reminders (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -216,7 +251,7 @@ CREATE TABLE crm.day_closings (
 DO $$
 DECLARE t TEXT;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['suppliers','deliveries','delivery_items','reminders','serials','product_imports',
+  FOREACH t IN ARRAY ARRAY['suppliers','deliveries','delivery_items','document_charges','reminders','serials','product_imports',
     'product_import_rows','day_closings'] LOOP
     EXECUTE format('ALTER TABLE crm.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format(
@@ -245,7 +280,7 @@ BEGIN
 END $$;
 
 CREATE FUNCTION crm.move_stock(p_org UUID, p_product UUID, p_change NUMERIC, p_reason TEXT, p_document UUID DEFAULT NULL,
-  p_delivery UUID DEFAULT NULL, p_note TEXT DEFAULT NULL)
+  p_delivery UUID DEFAULT NULL, p_note TEXT DEFAULT NULL, p_id UUID DEFAULT NULL)
 RETURNS NUMERIC LANGUAGE plpgsql SET search_path = ''
 AS $$
 DECLARE left_over NUMERIC;
@@ -253,8 +288,8 @@ BEGIN
   UPDATE crm.products SET stock = stock + p_change, updated_at = NOW() WHERE id = p_product AND org_id = p_org
   RETURNING stock INTO left_over;
   IF NOT FOUND THEN RAISE EXCEPTION 'Product not found'; END IF;
-  INSERT INTO crm.stock_movements (org_id, product_id, document_id, delivery_id, change, reason, note, stock_after, created_by, created_at)
-  VALUES (p_org, p_product, p_document, p_delivery, p_change, p_reason, NULLIF(TRIM(p_note), ''), left_over, auth.uid(), clock_timestamp());
+  INSERT INTO crm.stock_movements (id, org_id, product_id, document_id, delivery_id, change, reason, note, stock_after, created_by, created_at)
+  VALUES (COALESCE(p_id, gen_random_uuid()), p_org, p_product, p_document, p_delivery, p_change, p_reason, NULLIF(TRIM(p_note), ''), left_over, auth.uid(), clock_timestamp());
   RETURN left_over;
 END $$;
 
@@ -269,28 +304,75 @@ AS $$
       WHERE c.org_id = p_org AND c.type = 'credit_note' AND p.method = 'cash' AND c.created_at >= b.since AND c.created_at < b.until), 0)
 $$;
 
+CREATE FUNCTION crm.is_payment_method(p_method TEXT)
+RETURNS BOOLEAN LANGUAGE sql IMMUTABLE SET search_path = ''
+AS $$ SELECT COALESCE(p_method IN ('cash', 'orange_money', 'moov_money', 'wave', 'card', 'transfer'), FALSE) $$;
+
+-- 7b. What the functions can't check ---------------------------------------------------
+-- Customers, leads, tasks and activities are written directly, so the links between them must stay in one business.
+DO $$
+DECLARE
+  link RECORD;
+  old_name TEXT;
+  t TEXT;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['companies','contacts','deals','pipeline_stages'] LOOP
+    EXECUTE format('ALTER TABLE crm.%I ADD UNIQUE (org_id, id)', t);
+  END LOOP;
+  FOR link IN SELECT * FROM (VALUES
+    ('contacts', 'company_id', 'companies'), ('deals', 'stage_id', 'pipeline_stages'), ('deals', 'contact_id', 'contacts'),
+    ('deals', 'company_id', 'companies'), ('tasks', 'contact_id', 'contacts'), ('tasks', 'company_id', 'companies'),
+    ('tasks', 'deal_id', 'deals'), ('activities', 'contact_id', 'contacts'), ('activities', 'company_id', 'companies'),
+    ('activities', 'deal_id', 'deals')) AS v (source, col, target)
+  LOOP
+    FOR old_name IN
+      SELECT k.conname FROM pg_catalog.pg_constraint k
+      JOIN pg_catalog.pg_attribute a ON a.attrelid = k.conrelid AND k.conkey = ARRAY[a.attnum]
+      WHERE k.contype = 'f' AND k.conrelid = format('crm.%I', link.source)::regclass AND a.attname = link.col
+    LOOP
+      EXECUTE format('ALTER TABLE crm.%I DROP CONSTRAINT %I', link.source, old_name);
+    END LOOP;
+    EXECUTE format('ALTER TABLE crm.%I ADD CONSTRAINT %I FOREIGN KEY (org_id, %I) REFERENCES crm.%I (org_id, id) ON DELETE %s',
+      link.source, link.source || '_' || link.col || '_fkey', link.col, link.target,
+      CASE WHEN link.source = 'activities' THEN 'CASCADE' ELSE format('SET NULL (%I)', link.col) END);
+  END LOOP;
+  -- Postgres also takes NaN and Infinity for a number: one of them would spoil every total after it.
+  FOR link IN
+    SELECT c.table_name AS source, c.column_name AS col FROM information_schema.columns c
+    JOIN information_schema.tables b USING (table_schema, table_name)
+    WHERE c.table_schema = 'crm' AND b.table_type = 'BASE TABLE' AND c.data_type = 'numeric' AND c.is_generated = 'NEVER'
+  LOOP
+    EXECUTE format('ALTER TABLE crm.%I ADD CHECK (%I < ''Infinity'')', link.source, link.col);
+  END LOOP;
+END $$;
+
 -- 8. Stock by hand ----------------------------------------------------------------------
 DROP FUNCTION crm.adjust_stock(UUID, NUMERIC, TEXT);
 -- p_serials: the serial numbers of the pieces taken out, so that the list keeps matching what is in the shop.
-CREATE FUNCTION crm.adjust_stock(p_product UUID, p_change NUMERIC, p_reason TEXT, p_note TEXT DEFAULT NULL, p_serials TEXT[] DEFAULT NULL)
+-- p_id: chosen by the browser, so that sending the same change twice makes it once.
+CREATE FUNCTION crm.adjust_stock(p_product UUID, p_change NUMERIC, p_reason TEXT, p_note TEXT DEFAULT NULL, p_serials TEXT[] DEFAULT NULL,
+  p_id UUID DEFAULT NULL)
 RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
   org UUID := crm.require_org();
+  moved NUMERIC := ROUND(p_change, 3);
   left_over NUMERIC;
   gone INTEGER;
 BEGIN
-  IF COALESCE(p_change, 0) = 0 OR NOT COALESCE(p_reason = 'correction' OR (p_reason = 'restock' AND p_change > 0)
-    OR (p_reason = 'removal' AND p_change < 0), FALSE) THEN
+  PERFORM 1 FROM crm.orgs o WHERE o.id = org FOR NO KEY UPDATE;
+  IF EXISTS (SELECT 1 FROM crm.stock_movements m WHERE m.id = p_id AND m.org_id = org) THEN RETURN; END IF;
+  IF COALESCE(moved, 0) = 0 OR NOT COALESCE(p_reason = 'correction' OR (p_reason = 'restock' AND moved > 0)
+    OR (p_reason = 'removal' AND moved < 0), FALSE) THEN
     RAISE EXCEPTION 'Invalid stock change';
   END IF;
-  left_over := crm.move_stock(org, p_product, p_change, p_reason,
+  left_over := crm.move_stock(org, p_product, moved, p_reason, p_id => p_id,
     p_note => CONCAT_WS(' · ', NULLIF(TRIM(p_note), ''), NULLIF(ARRAY_TO_STRING(p_serials, ', '), '')));
   IF p_reason = 'removal' AND left_over < 0 THEN RAISE EXCEPTION 'There is not that much in stock'; END IF;
   IF CARDINALITY(p_serials) > 0 THEN
     DELETE FROM crm.serials s WHERE s.org_id = org AND s.product_id = p_product AND s.document_id IS NULL AND s.serial = ANY (p_serials);
     GET DIAGNOSTICS gone = ROW_COUNT;
-    IF gone <> CARDINALITY(p_serials) OR gone <> -p_change THEN RAISE EXCEPTION 'Give one serial number for each piece'; END IF;
+    IF gone <> CARDINALITY(p_serials) OR gone <> -moved THEN RAISE EXCEPTION 'Give one serial number for each piece'; END IF;
   END IF;
 END $$;
 
@@ -303,17 +385,175 @@ DECLARE
   current_stock NUMERIC;
 BEGIN
   IF p_counted IS NULL OR p_counted < 0 THEN RAISE EXCEPTION 'Invalid stock change'; END IF;
-  SELECT p.stock INTO current_stock FROM crm.products p WHERE p.id = p_product AND p.org_id = org FOR UPDATE;
+  SELECT p.stock INTO current_stock FROM crm.products p WHERE p.id = p_product AND p.org_id = org FOR NO KEY UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Product not found'; END IF;
-  PERFORM crm.move_stock(org, p_product, p_counted - current_stock, 'count', p_note => p_note);
+  PERFORM crm.move_stock(org, p_product, ROUND(p_counted, 3) - current_stock, 'count', p_note => p_note);
 END $$;
 
 -- 9. Documents ----------------------------------------------------------------------------
+-- What was ordered is charged once, in as many invoices as it takes. These four functions answer "what is left?".
+--
+-- An order, a quote, or a note made without one, holds a quantity of each product. The notes made from it
+-- (origin_id) bring those same goods, so charging a note uses up the order, and the other way round.
+-- A quote or proforma is done with its first invoice; a note is charged whole, once; an order stays open
+-- until invoices cover it.
+
+-- The same goods on two documents: the same product, or a service with the same name.
+CREATE FUNCTION crm.goods(p_product UUID, p_name TEXT)
+RETURNS TEXT LANGUAGE sql IMMUTABLE SET search_path = ''
+AS $$ SELECT COALESCE(p_product::TEXT, TRIM(p_name)) $$;
+
+CREATE VIEW crm.live_charges WITH (security_invoker = TRUE) AS
+SELECT c.invoice_id, c.document_id, crm.goods(c.product_id, c.name) AS goods, c.quantity, i.year, i.number
+FROM crm.document_charges c JOIN crm.documents i ON i.id = c.invoice_id AND i.status = 'issued';
+
+-- What this document's goods come from, up to the first quote, and everything made from it before the invoice.
+CREATE FUNCTION crm.document_family(p_document UUID)
+RETURNS UUID[] LANGUAGE sql STABLE SET search_path = ''
+AS $$
+  WITH RECURSIVE up AS (
+    SELECT h.id, h.source_id FROM crm.documents d JOIN crm.documents h ON h.id = COALESCE(d.origin_id, d.id) WHERE d.id = p_document
+    UNION SELECT d.id, d.source_id FROM crm.documents d JOIN up ON d.id = up.source_id WHERE d.type NOT IN ('invoice', 'credit_note')
+  ), down AS (
+    SELECT COALESCE(d.origin_id, d.id) AS id FROM crm.documents d WHERE d.id = p_document
+    UNION SELECT d.id FROM crm.documents d JOIN down ON d.source_id = down.id OR d.origin_id = down.id
+    WHERE d.type NOT IN ('invoice', 'credit_note')
+  )
+  SELECT ARRAY(SELECT up.id FROM up UNION SELECT down.id FROM down)
+$$;
+
+-- For each document and product: how many it holds, and how many of them no invoice charged yet. The documents
+-- are taken one after the other, so goods that are on two of them are only left on the first.
+CREATE FUNCTION crm.left_to_charge(p_documents UUID[])
+RETURNS TABLE (doc_id UUID, item_product UUID, item_name TEXT, item_goods TEXT, held NUMERIC, uncharged NUMERIC)
+LANGUAGE plpgsql STABLE SET search_path = ''
+AS $$
+DECLARE
+  d crm.documents;
+  holder UUID;
+  family UUID[];
+  twins UUID[];
+  before UUID[] := '{}';
+  taken JSONB := '[]';
+  is_note BOOLEAN;
+  closed BOOLEAN;
+  item RECORD;
+BEGIN
+  FOR d IN SELECT x.* FROM crm.documents x WHERE x.id = ANY (p_documents) ORDER BY ARRAY_POSITION(p_documents, x.id) LOOP
+    is_note := d.type IN ('delivery_note', 'transport_note');
+    holder := COALESCE(d.origin_id, d.id);
+    family := crm.document_family(d.id);
+    IF is_note THEN
+      -- A transport note made from a delivery note is for the same goods.
+      WITH RECURSIVE same AS (
+        SELECT d.id AS id, d.source_id AS source_id
+        UNION SELECT n.id, n.source_id FROM crm.documents n JOIN same ON n.id = same.source_id OR n.source_id = same.id
+        WHERE n.type IN ('delivery_note', 'transport_note')
+      ) SELECT ARRAY_AGG(same.id) INTO twins FROM same;
+      closed := twins && before OR (holder <> d.id AND holder = ANY (before))
+        OR EXISTS (SELECT 1 FROM crm.live_charges c WHERE c.document_id = ANY (twins))
+        -- Made from an invoice: charged there. If that invoice was cancelled, what it had charged for is open again instead.
+        OR EXISTS (SELECT 1 FROM crm.documents n JOIN crm.documents i ON i.id = n.source_id AND i.type = 'invoice'
+          WHERE n.id = ANY (twins) AND (i.status = 'issued'
+            OR (n.origin_id IS NULL AND EXISTS (SELECT 1 FROM crm.document_charges c WHERE c.invoice_id = i.id))))
+        OR (holder <> d.id AND EXISTS (SELECT 1 FROM crm.live_charges c WHERE c.document_id = holder)
+          AND NOT EXISTS (SELECT 1 FROM crm.left_to_charge(ARRAY[holder]) l WHERE l.uncharged > 0));
+    ELSE
+      closed := d.type <> 'order' AND (family && before OR EXISTS (SELECT 1 FROM crm.live_charges c WHERE c.document_id = ANY (family)));
+    END IF;
+    FOR item IN
+      SELECT crm.goods(i.product_id, i.name) AS goods, (ARRAY_AGG(i.product_id))[1] AS product_id, MIN(TRIM(i.name)) AS name,
+        SUM(i.quantity) AS quantity
+      FROM crm.document_items i WHERE i.document_id = d.id GROUP BY 1 ORDER BY MIN(i.position)
+    LOOP
+      doc_id := d.id;
+      item_product := item.product_id;
+      item_name := item.name;
+      item_goods := item.goods;
+      held := item.quantity;
+      uncharged := CASE WHEN closed THEN 0 ELSE GREATEST(0, LEAST(held,
+        -- More may have been delivered than ordered. Delivery and transport notes are two papers for the same goods.
+        CASE WHEN is_note THEN (SELECT MAX(q.quantity) FROM (
+            SELECT SUM(i.quantity) AS quantity FROM crm.document_items i JOIN crm.documents n ON n.id = i.document_id
+            WHERE (n.id = holder OR n.origin_id = holder) AND crm.goods(i.product_id, i.name) = item.goods
+            GROUP BY n.id = holder, n.type) q)
+          ELSE held END
+        - COALESCE((SELECT SUM(c.quantity) FROM crm.live_charges c WHERE c.document_id = ANY (family) AND c.goods = item.goods), 0)
+        - COALESCE((SELECT SUM(t.quantity) FROM jsonb_to_recordset(taken) AS t (doc UUID, goods TEXT, quantity NUMERIC)
+            WHERE t.doc = ANY (family) AND t.goods = item.goods), 0))) END;
+      taken := taken || jsonb_build_object('doc', d.id, 'goods', item.goods, 'quantity', uncharged);
+      RETURN NEXT;
+    END LOOP;
+    before := before || d.id;
+  END LOOP;
+END $$;
+
+-- Sets 'invoiced' on the documents with nothing left to charge, and opens those that have something left again.
+CREATE FUNCTION crm.mark_charged(p_documents UUID[])
+RETURNS VOID LANGUAGE plpgsql SET search_path = ''
+AS $$
+DECLARE
+  d crm.documents;
+  by_invoice UUID;
+BEGIN
+  FOR d IN SELECT x.* FROM crm.documents x WHERE x.id = ANY (p_documents) AND x.type NOT IN ('invoice', 'credit_note') LOOP
+    IF EXISTS (SELECT 1 FROM crm.left_to_charge(ARRAY[d.id]) l WHERE l.uncharged > 0) THEN
+      UPDATE crm.documents SET status = 'issued', invoice_id = NULL WHERE id = d.id AND status <> 'issued';
+    ELSIF d.status = 'issued' OR NOT EXISTS (SELECT 1 FROM crm.documents i WHERE i.id = d.invoice_id AND i.status = 'issued') THEN
+      SELECT i.id INTO by_invoice FROM crm.documents i
+      WHERE i.id = d.source_id AND i.type = 'invoice' AND i.status = 'issued' AND d.type IN ('delivery_note', 'transport_note');
+      IF by_invoice IS NULL THEN
+        SELECT c.invoice_id INTO by_invoice FROM crm.live_charges c WHERE c.document_id = ANY (crm.document_family(d.id))
+        ORDER BY c.year DESC, c.number DESC LIMIT 1;
+      END IF;
+      -- Made from a note that came with an invoice.
+      by_invoice := COALESCE(by_invoice, (SELECT s.invoice_id FROM crm.documents s WHERE s.id = d.source_id));
+      UPDATE crm.documents SET status = 'invoiced', invoice_id = COALESCE(by_invoice, invoice_id) WHERE id = d.id;
+    END IF;
+  END LOOP;
+END $$;
+
+-- For the form: what a new document of this type, made from these ones, still has to charge or deliver.
+CREATE FUNCTION crm.left_on(p_documents UUID[], p_type TEXT)
+RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
+AS $$
+DECLARE
+  org UUID := crm.require_org();
+  d crm.documents;
+BEGIN
+  IF EXISTS (SELECT 1 FROM UNNEST(p_documents) AS u (id) LEFT JOIN crm.documents x ON x.id = u.id AND x.org_id = org WHERE x.id IS NULL) THEN
+    RAISE EXCEPTION 'Document not found';
+  END IF;
+  IF p_type = 'invoice' THEN
+    RETURN (SELECT COALESCE(jsonb_agg(jsonb_build_object('document_id', l.doc_id, 'product_id', l.item_product, 'name', l.item_name,
+      'quantity', l.uncharged)), '[]') FROM crm.left_to_charge(p_documents) l);
+  END IF;
+  SELECT * INTO d FROM crm.documents x WHERE x.id = p_documents[1];
+  RETURN (
+    WITH brought AS (
+      SELECT n.id FROM crm.documents n WHERE n.org_id = org AND n.type = p_type AND CASE
+        WHEN d.type = 'invoice' THEN n.source_id = d.id
+          OR EXISTS (SELECT 1 FROM crm.document_charges c WHERE c.invoice_id = d.id AND c.document_id = n.id)
+          -- Delivered on the order this invoice charged for, and not charged on another one.
+          OR (EXISTS (SELECT 1 FROM crm.document_charges c WHERE c.invoice_id = d.id AND c.document_id = n.origin_id)
+            AND NOT EXISTS (SELECT 1 FROM crm.live_charges c WHERE c.document_id = n.id AND c.invoice_id <> d.id)
+            AND NOT EXISTS (SELECT 1 FROM crm.documents i WHERE i.id = n.source_id AND i.type = 'invoice' AND i.id <> d.id))
+        WHEN d.type IN ('quote', 'proforma', 'order') THEN n.id = ANY (crm.document_family(d.id))
+        ELSE FALSE END
+    )
+    SELECT COALESCE(jsonb_agg(jsonb_build_object('document_id', d.id, 'product_id', x.product_id, 'name', x.name, 'quantity',
+      GREATEST(0, x.quantity - COALESCE((SELECT SUM(i.quantity) FROM crm.document_items i JOIN brought b ON b.id = i.document_id
+        WHERE crm.goods(i.product_id, i.name) = x.goods), 0))) ORDER BY x.position), '[]')
+    FROM (SELECT crm.goods(i.product_id, i.name) AS goods, (ARRAY_AGG(i.product_id))[1] AS product_id, MIN(TRIM(i.name)) AS name,
+      SUM(i.quantity) AS quantity, MIN(i.position) AS position FROM crm.document_items i WHERE i.document_id = d.id GROUP BY 1) x);
+END $$;
+
 -- p_items: [{"product_id", "name", "quantity", "unit_price", "discount", "discount_unit", "serials": ["..."]}, ...]
 -- p_discount with p_discount_unit is the discount on the whole document, after the ones on lines.
--- p_source: the document this one is made from. Invoicing it marks it, and what it is linked to, as invoiced.
+-- p_source: the document this one is made from. An invoice charges for it, as described above.
 -- p_sources: several delivery or transport notes of one customer, charged on one invoice.
--- p_id: chosen by the browser. Sending the same sale twice returns the first one instead of selling twice.
+-- p_id: chosen by the browser. Sending the same sale twice returns the first one instead of selling twice;
+-- another sale with the same id is refused.
 DROP FUNCTION crm.create_document(TEXT, JSONB, UUID, UUID, NUMERIC, NUMERIC, TEXT, DATE, TEXT, UUID, UUID);
 CREATE FUNCTION crm.create_document(
   p_type TEXT, p_items JSONB, p_contact UUID DEFAULT NULL, p_company UUID DEFAULT NULL, p_discount NUMERIC DEFAULT 0,
@@ -326,7 +566,15 @@ AS $$
 DECLARE
   org crm.orgs;
   doc UUID := COALESCE(p_id, gen_random_uuid());
+  fingerprint TEXT := MD5(jsonb_build_array(p_type, p_items, p_contact, p_company, p_discount, p_paid, p_method, p_due_date, p_notes,
+    p_source, p_deal, p_discount_unit, p_sources, p_deliver_to, p_vehicle, p_route)::TEXT);
+  before crm.documents;
+  items JSONB;
   item RECORD;
+  share RECORD;
+  pool JSONB;
+  short TEXT[] := '{}';
+  taken NUMERIC;
   product crm.products;
   person crm.contacts;
   business crm.companies;
@@ -346,11 +594,14 @@ DECLARE
   pieces TEXT[];
 BEGIN
   -- Locking the business row hands out numbers one at a time, without gaps.
-  SELECT * INTO org FROM crm.orgs o WHERE o.id = crm.require_org() FOR UPDATE;
+  SELECT * INTO org FROM crm.orgs o WHERE o.id = crm.require_org() FOR NO KEY UPDATE;
 
   IF p_id IS NOT NULL THEN
-    PERFORM 1 FROM crm.documents d WHERE d.id = p_id AND d.org_id = org.id;
-    IF FOUND THEN RETURN p_id; END IF;
+    SELECT * INTO before FROM crm.documents d WHERE d.id = p_id AND d.org_id = org.id;
+    IF FOUND THEN
+      IF before.sent IS DISTINCT FROM fingerprint THEN RAISE EXCEPTION 'This document was already saved with other contents'; END IF;
+      RETURN p_id;
+    END IF;
   END IF;
 
   IF p_type IS NULL OR p_type NOT IN ('quote', 'proforma', 'order', 'invoice', 'delivery_note', 'transport_note') THEN
@@ -388,15 +639,25 @@ BEGIN
     END IF;
   END IF;
 
+  -- Quantities have 3 decimals and prices 2: they are rounded before the arithmetic, so what is saved adds up.
+  SELECT jsonb_agg(i.value || jsonb_strip_nulls(jsonb_build_object('quantity', ROUND((i.value->>'quantity')::NUMERIC, 3),
+    'unit_price', ROUND((i.value->>'unit_price')::NUMERIC, 2), 'discount', ROUND((i.value->>'discount')::NUMERIC, 2))) ORDER BY i.n)
+  INTO items FROM jsonb_array_elements(p_items) WITH ORDINALITY AS i (value, n);
+  FOR item IN SELECT * FROM jsonb_to_recordset(items) AS i (product_id UUID, name TEXT, quantity NUMERIC, unit_price NUMERIC) LOOP
+    IF NOT COALESCE(item.quantity > 0 AND item.unit_price >= 0, FALSE) THEN RAISE EXCEPTION 'Invalid amount'; END IF;
+    IF item.product_id IS NULL AND COALESCE(TRIM(item.name), '') = '' THEN RAISE EXCEPTION 'A line has no name or no price'; END IF;
+  END LOOP;
   SELECT SUM(l.gross), SUM(l.gross - crm.discount_amount(l.gross, l.discount, l.discount_unit, org.currency)) INTO doc_gross, doc_net
   FROM (SELECT crm.round_money(i.quantity * i.unit_price, org.currency) AS gross, i.discount, i.discount_unit
-    FROM jsonb_to_recordset(p_items) AS i (quantity NUMERIC, unit_price NUMERIC, discount NUMERIC, discount_unit TEXT)) l;
+    FROM jsonb_to_recordset(items) AS i (quantity NUMERIC, unit_price NUMERIC, discount NUMERIC, discount_unit TEXT)) l;
   IF doc_net IS NULL THEN RAISE EXCEPTION 'The document is empty'; END IF;
-  doc_discount := crm.discount_amount(doc_net, p_discount, p_discount_unit, org.currency);
+  doc_discount := crm.discount_amount(doc_net, ROUND(p_discount, 2), p_discount_unit, org.currency);
   doc_total := doc_net - doc_discount;
   IF p_type <> 'invoice' AND paid_now <> 0 THEN RAISE EXCEPTION 'Only invoices can be paid'; END IF;
-  IF paid_now < 0 OR paid_now > doc_total THEN RAISE EXCEPTION 'Invalid amount paid'; END IF;
-  IF paid_now > 0 AND p_method IS NULL THEN RAISE EXCEPTION 'Choose a payment method'; END IF;
+  IF paid_now < 0 OR paid_now > doc_total OR paid_now <> crm.round_money(paid_now, org.currency) THEN
+    RAISE EXCEPTION 'Invalid amount paid';
+  END IF;
+  IF paid_now > 0 AND NOT crm.is_payment_method(p_method) THEN RAISE EXCEPTION 'Choose a payment method'; END IF;
   IF customer IS NULL AND (p_type <> 'invoice' OR paid_now < doc_total) THEN RAISE EXCEPTION 'Choose a customer'; END IF;
 
   IF p_type = 'invoice' AND paid_now < doc_total THEN
@@ -412,18 +673,20 @@ BEGIN
 
   INSERT INTO crm.documents (id, org_id, type, year, number, source_id, deal_id, contact_id, company_id, customer_name,
     due_date, notes, gross, discount, discount_value, discount_unit, tax_rate, total, paid, deliver_to, vehicle, route,
-    status, invoice_id, created_by)
+    origin_id, sent, created_by)
   SELECT doc, org.id, p_type, this_year, COALESCE(MAX(d.number), 0) + 1, p_source, p_deal, p_contact, p_company, customer,
-    due, NULLIF(TRIM(p_notes), ''), doc_gross, doc_discount, COALESCE(p_discount, 0), COALESCE(p_discount_unit, 'amount'),
+    due, NULLIF(TRIM(p_notes), ''), doc_gross, doc_discount, COALESCE(ROUND(p_discount, 2), 0), COALESCE(p_discount_unit, 'amount'),
     org.tax_rate, doc_total, paid_now, NULLIF(TRIM(p_deliver_to), ''), NULLIF(TRIM(p_vehicle), ''), NULLIF(TRIM(p_route), ''),
-    -- A delivery note made from an invoice is already charged for.
-    CASE WHEN source.type = 'invoice' AND p_type IN ('delivery_note', 'transport_note') THEN 'invoiced' ELSE 'issued' END,
-    CASE WHEN source.type = 'invoice' AND p_type IN ('delivery_note', 'transport_note') THEN source.id END,
-    auth.uid()
+    CASE WHEN p_type NOT IN ('delivery_note', 'transport_note') THEN NULL
+      -- Made from an invoice: the goods of the order it charged for, when there is only one.
+      WHEN source.type = 'invoice' THEN (SELECT MIN(h.id::TEXT)::UUID FROM (SELECT DISTINCT COALESCE(x.origin_id, x.id) AS id
+        FROM crm.document_charges c JOIN crm.documents x ON x.id = c.document_id WHERE c.invoice_id = source.id) h HAVING COUNT(*) = 1)
+      WHEN source.type <> 'credit_note' THEN COALESCE(source.origin_id, source.id) END,
+    fingerprint, auth.uid()
   FROM crm.documents d WHERE d.org_id = org.id AND d.type = p_type AND d.year = this_year;
 
   FOR item IN
-    SELECT i.* FROM ROWS FROM (jsonb_to_recordset(p_items) AS (product_id UUID, name TEXT, quantity NUMERIC, unit_price NUMERIC,
+    SELECT i.* FROM ROWS FROM (jsonb_to_recordset(items) AS (product_id UUID, name TEXT, quantity NUMERIC, unit_price NUMERIC,
       discount NUMERIC, discount_unit TEXT, serials TEXT[]))
       WITH ORDINALITY AS i (product_id, name, quantity, unit_price, discount, discount_unit, serials, position)
   LOOP
@@ -461,23 +724,34 @@ BEGIN
     VALUES (org.id, doc, p_method, paid_now, auth.uid());
   END IF;
 
-  -- Also what these documents came from (the order) and what was made from them (its delivery notes), so nothing is charged twice.
   IF CARDINALITY(charged) > 0 THEN
-    WITH RECURSIVE up AS (
-      SELECT d.id, d.source_id FROM crm.documents d WHERE d.id = ANY (charged)
-      UNION SELECT d.id, d.source_id FROM crm.documents d JOIN up ON d.id = up.source_id WHERE d.type NOT IN ('invoice', 'credit_note')
-    ), down AS (
-      SELECT d.id FROM crm.documents d WHERE d.id = ANY (charged)
-      UNION SELECT d.id FROM crm.documents d JOIN down ON d.source_id = down.id WHERE d.type NOT IN ('invoice', 'credit_note')
-    )
-    UPDATE crm.documents SET status = 'invoiced', invoice_id = doc
-    WHERE org_id = org.id AND status = 'issued' AND (id IN (SELECT up.id FROM up) OR id IN (SELECT down.id FROM down));
+    SELECT jsonb_object_agg(g.goods, g.quantity) INTO pool
+    FROM (SELECT crm.goods(i.product_id, i.name) AS goods, SUM(i.quantity) AS quantity FROM crm.document_items i WHERE i.document_id = doc GROUP BY 1) g;
+    FOR share IN SELECT * FROM crm.left_to_charge(charged) LOOP
+      taken := LEAST(share.uncharged, COALESCE((pool->>share.item_goods)::NUMERIC, 0));
+      IF share.uncharged < share.held THEN short := short || share.item_goods; END IF;
+      IF taken > 0 THEN pool := pool || jsonb_build_object(share.item_goods, (pool->>share.item_goods)::NUMERIC - taken); END IF;
+      INSERT INTO crm.document_charges (org_id, invoice_id, document_id, product_id, name, quantity)
+      VALUES (org.id, doc, share.doc_id, share.item_product, share.item_name, taken);
+    END LOOP;
+    -- More than was left: refused when part of it is on another invoice, otherwise simply an extra.
+    IF EXISTS (SELECT 1 FROM jsonb_each_text(pool) AS p (goods, quantity) WHERE p.quantity::NUMERIC > 0 AND p.goods = ANY (short)) THEN
+      RAISE EXCEPTION 'Some of these products were already invoiced';
+    END IF;
+    UPDATE crm.document_charges c SET quantity = c.quantity + (pool->>crm.goods(c.product_id, c.name))::NUMERIC
+    WHERE c.id IN (SELECT DISTINCT ON (crm.goods(x.product_id, x.name)) x.id FROM crm.document_charges x WHERE x.invoice_id = doc
+      ORDER BY crm.goods(x.product_id, x.name), ARRAY_POSITION(charged, x.document_id) DESC)
+      AND pool ? crm.goods(c.product_id, c.name);
+    PERFORM crm.mark_charged(ARRAY(SELECT DISTINCT m FROM UNNEST(charged) AS c (id), UNNEST(crm.document_family(c.id)) AS m));
+  ELSIF p_type <> 'invoice' AND p_source IS NOT NULL THEN
+    -- A note made from something already invoiced is already charged for.
+    PERFORM crm.mark_charged(ARRAY[doc]);
   END IF;
   RETURN doc;
 END $$;
 
 -- An issued invoice is never edited or deleted: a credit note cancels it and returns the stock.
--- What it charged for (quote, order, delivery notes) can be invoiced again.
+-- What it charged for (quote, order, delivery notes) can be invoiced again, unless another invoice covers it.
 CREATE OR REPLACE FUNCTION crm.cancel_invoice(p_document UUID, p_reason TEXT)
 RETURNS UUID LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
@@ -488,7 +762,7 @@ DECLARE
   this_year INTEGER := EXTRACT(YEAR FROM NOW());
   item RECORD;
 BEGIN
-  PERFORM 1 FROM crm.orgs o WHERE o.id = org FOR UPDATE;
+  PERFORM 1 FROM crm.orgs o WHERE o.id = org FOR NO KEY UPDATE;
   UPDATE crm.documents SET status = 'cancelled'
   WHERE id = p_document AND org_id = org AND type = 'invoice' AND status = 'issued' RETURNING * INTO invoice;
   IF NOT FOUND THEN RAISE EXCEPTION 'This invoice is already cancelled'; END IF;
@@ -510,9 +784,50 @@ BEGIN
     END IF;
   END LOOP;
   UPDATE crm.serials SET document_id = NULL WHERE document_id = invoice.id AND org_id = org;
-  UPDATE crm.documents SET status = 'issued', invoice_id = NULL WHERE invoice_id = invoice.id AND org_id = org;
+  PERFORM crm.mark_charged(ARRAY(
+    SELECT m FROM crm.document_charges c, UNNEST(crm.document_family(c.document_id)) AS m WHERE c.invoice_id = invoice.id
+    UNION SELECT d.id FROM crm.documents d WHERE d.invoice_id = invoice.id AND d.org_id = org));
   RETURN credit;
 END $$;
+
+DROP FUNCTION crm.add_payment(UUID, TEXT, NUMERIC);
+-- p_id: chosen by the browser, so that sending the same payment twice records it once.
+CREATE FUNCTION crm.add_payment(p_document UUID, p_method TEXT, p_amount NUMERIC, p_id UUID DEFAULT NULL)
+RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+AS $$
+DECLARE org crm.orgs;
+BEGIN
+  SELECT * INTO org FROM crm.orgs o WHERE o.id = crm.require_org() FOR NO KEY UPDATE;
+  IF EXISTS (SELECT 1 FROM crm.payments p WHERE p.id = p_id AND p.org_id = org.id) THEN RETURN; END IF;
+  IF NOT crm.is_payment_method(p_method) THEN RAISE EXCEPTION 'Choose a payment method'; END IF;
+  IF NOT COALESCE(p_amount > 0 AND p_amount = crm.round_money(p_amount, org.currency), FALSE) THEN RAISE EXCEPTION 'Invalid amount'; END IF;
+  UPDATE crm.documents SET paid = paid + p_amount WHERE id = p_document AND org_id = org.id AND p_amount <= owed;
+  IF NOT FOUND THEN RAISE EXCEPTION 'This payment is more than what is owed'; END IF;
+  INSERT INTO crm.payments (id, org_id, document_id, method, amount, created_by)
+  VALUES (COALESCE(p_id, gen_random_uuid()), org.id, p_document, p_method, p_amount, auth.uid());
+END $$;
+
+-- Fixes a payment recorded under the wrong method.
+CREATE OR REPLACE FUNCTION crm.change_payment_method(p_payment UUID, p_method TEXT)
+RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+AS $$
+DECLARE org UUID := crm.require_org();
+BEGIN
+  IF NOT crm.is_payment_method(p_method) THEN RAISE EXCEPTION 'Choose a payment method'; END IF;
+  UPDATE crm.payments SET method = p_method WHERE id = p_payment AND org_id = org;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Payment not found'; END IF;
+END $$;
+
+-- Amounts already on documents would keep their number and change their meaning.
+CREATE FUNCTION crm.keep_currency()
+RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+AS $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM crm.documents d WHERE d.org_id = NEW.id) THEN RAISE EXCEPTION 'The currency can no longer be changed'; END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER keep_currency BEFORE UPDATE OF currency ON crm.orgs
+  FOR EACH ROW WHEN (OLD.currency IS DISTINCT FROM NEW.currency) EXECUTE FUNCTION crm.keep_currency();
 
 -- Remembers that a reminder was sent for these unpaid invoices.
 CREATE FUNCTION crm.log_reminder(p_documents UUID[])
@@ -534,6 +849,9 @@ AS $$
 DECLARE
   org crm.orgs;
   delivery UUID := COALESCE(p_id, gen_random_uuid());
+  fingerprint TEXT := MD5(jsonb_build_array(p_items, p_supplier, p_supplier_invoice, p_paid)::TEXT);
+  before crm.deliveries;
+  items JSONB;
   supplier crm.suppliers;
   product crm.products;
   item RECORD;
@@ -541,26 +859,35 @@ DECLARE
   delivery_total NUMERIC;
   this_year INTEGER := EXTRACT(YEAR FROM NOW());
 BEGIN
-  SELECT * INTO org FROM crm.orgs o WHERE o.id = crm.require_org() FOR UPDATE;
+  SELECT * INTO org FROM crm.orgs o WHERE o.id = crm.require_org() FOR NO KEY UPDATE;
   IF p_id IS NOT NULL THEN
-    PERFORM 1 FROM crm.deliveries d WHERE d.id = p_id AND d.org_id = org.id;
-    IF FOUND THEN RETURN p_id; END IF;
+    SELECT * INTO before FROM crm.deliveries d WHERE d.id = p_id AND d.org_id = org.id;
+    IF FOUND THEN
+      IF before.sent IS DISTINCT FROM fingerprint THEN RAISE EXCEPTION 'This delivery was already saved with other contents'; END IF;
+      RETURN p_id;
+    END IF;
   END IF;
   IF p_supplier IS NOT NULL THEN
     SELECT * INTO supplier FROM crm.suppliers s WHERE s.id = p_supplier AND s.org_id = org.id;
     IF NOT FOUND THEN RAISE EXCEPTION 'Supplier not found'; END IF;
   END IF;
+  SELECT jsonb_agg(i.value || jsonb_strip_nulls(jsonb_build_object('quantity', ROUND((i.value->>'quantity')::NUMERIC, 3),
+    'unit_cost', ROUND((i.value->>'unit_cost')::NUMERIC, 2), 'unit_price', ROUND((i.value->>'unit_price')::NUMERIC, 2))) ORDER BY i.n)
+  INTO items FROM jsonb_array_elements(p_items) WITH ORDINALITY AS i (value, n);
+  IF items IS NULL THEN RAISE EXCEPTION 'The delivery is empty'; END IF;
+  FOR item IN SELECT * FROM jsonb_to_recordset(items) AS i (quantity NUMERIC, unit_cost NUMERIC, unit_price NUMERIC) LOOP
+    IF NOT COALESCE(item.quantity > 0 AND item.unit_cost >= 0, FALSE) OR item.unit_price < 0 THEN RAISE EXCEPTION 'Invalid amount'; END IF;
+  END LOOP;
   SELECT SUM(crm.round_money(i.quantity * i.unit_cost, org.currency)) INTO delivery_total
-  FROM jsonb_to_recordset(p_items) AS i (quantity NUMERIC, unit_cost NUMERIC);
-  IF delivery_total IS NULL THEN RAISE EXCEPTION 'The delivery is empty'; END IF;
+  FROM jsonb_to_recordset(items) AS i (quantity NUMERIC, unit_cost NUMERIC);
 
-  INSERT INTO crm.deliveries (id, org_id, year, number, supplier_id, supplier_name, supplier_invoice, total, paid, created_by)
+  INSERT INTO crm.deliveries (id, org_id, year, number, supplier_id, supplier_name, supplier_invoice, total, paid, sent, created_by)
   SELECT delivery, org.id, this_year, COALESCE(MAX(d.number), 0) + 1, supplier.id, supplier.name,
-    NULLIF(TRIM(p_supplier_invoice), ''), delivery_total, COALESCE(p_paid, TRUE), auth.uid()
+    NULLIF(TRIM(p_supplier_invoice), ''), delivery_total, COALESCE(p_paid, TRUE), fingerprint, auth.uid()
   FROM crm.deliveries d WHERE d.org_id = org.id AND d.year = this_year;
 
   FOR item IN
-    SELECT i.* FROM ROWS FROM (jsonb_to_recordset(p_items) AS (product_id UUID, quantity NUMERIC, unit_cost NUMERIC,
+    SELECT i.* FROM ROWS FROM (jsonb_to_recordset(items) AS (product_id UUID, quantity NUMERIC, unit_cost NUMERIC,
       unit_price NUMERIC, serials TEXT[])) WITH ORDINALITY AS i (product_id, quantity, unit_cost, unit_price, serials, position)
   LOOP
     SELECT * INTO product FROM crm.products p WHERE p.id = item.product_id AND p.org_id = org.id;
@@ -594,25 +921,36 @@ END $$;
 -- 11. Importing products ------------------------------------------------------------------------
 -- p_rows: [{"product_id" (when the shop already has it), "name", "reference", "barcode", "category", "cost", "price", "quantity"}, ...]
 -- Products the shop already has keep their stock; their prices change only when p_update_prices is true.
-CREATE FUNCTION crm.import_products(p_rows JSONB, p_update_prices BOOLEAN DEFAULT TRUE)
+-- p_id: chosen by the browser. Sending the same file twice returns the first import.
+CREATE FUNCTION crm.import_products(p_rows JSONB, p_update_prices BOOLEAN DEFAULT TRUE, p_id UUID DEFAULT NULL)
 RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
   org UUID := crm.require_org();
-  batch UUID := gen_random_uuid();
+  batch UUID := COALESCE(p_id, gen_random_uuid());
   item RECORD;
   product crm.products;
   new_id UUID;
   n_added INTEGER := 0;
   n_updated INTEGER := 0;
 BEGIN
-  PERFORM 1 FROM crm.orgs o WHERE o.id = org FOR UPDATE;
+  PERFORM 1 FROM crm.orgs o WHERE o.id = org FOR NO KEY UPDATE;
+  SELECT i.added, i.updated INTO n_added, n_updated FROM crm.product_imports i WHERE i.id = p_id AND i.org_id = org;
+  IF FOUND THEN RETURN jsonb_build_object('id', p_id, 'added', n_added, 'updated', n_updated); END IF;
+  n_added := 0;
+  n_updated := 0;
+  IF (SELECT COUNT(i.product_id) > COUNT(DISTINCT i.product_id) FROM jsonb_to_recordset(p_rows) AS i (product_id UUID)) THEN
+    RAISE EXCEPTION 'The same product is there twice';
+  END IF;
   INSERT INTO crm.product_imports (id, org_id, created_by) VALUES (batch, org, auth.uid());
-  FOR item IN SELECT * FROM jsonb_to_recordset(p_rows) AS i (product_id UUID, name TEXT, reference TEXT, barcode TEXT,
-    category TEXT, cost NUMERIC, price NUMERIC, quantity NUMERIC)
+  FOR item IN SELECT i.product_id, i.name, i.reference, i.barcode, i.category, ROUND(i.cost, 2) AS cost, ROUND(i.price, 2) AS price,
+      ROUND(i.quantity, 3) AS quantity
+    FROM jsonb_to_recordset(p_rows) AS i (product_id UUID, name TEXT, reference TEXT, barcode TEXT,
+      category TEXT, cost NUMERIC, price NUMERIC, quantity NUMERIC)
   LOOP
+    IF item.price < 0 OR item.cost < 0 OR item.quantity < 0 THEN RAISE EXCEPTION 'Invalid amount'; END IF;
     IF item.product_id IS NOT NULL THEN
-      SELECT * INTO product FROM crm.products p WHERE p.id = item.product_id AND p.org_id = org FOR UPDATE;
+      SELECT * INTO product FROM crm.products p WHERE p.id = item.product_id AND p.org_id = org FOR NO KEY UPDATE;
       IF NOT FOUND THEN RAISE EXCEPTION 'Product not found'; END IF;
       CONTINUE WHEN NOT COALESCE(p_update_prices, FALSE);
       UPDATE crm.products SET price = COALESCE(item.price, price), cost = COALESCE(item.cost, cost), updated_at = NOW()
@@ -621,7 +959,7 @@ BEGIN
       VALUES (org, batch, product.id, FALSE, product.price, product.cost, COALESCE(item.price, product.price), COALESCE(item.cost, product.cost));
       n_updated := n_updated + 1;
     ELSE
-      IF COALESCE(TRIM(item.name), '') = '' OR item.price IS NULL OR COALESCE(item.quantity, 0) < 0 THEN
+      IF COALESCE(TRIM(item.name), '') = '' OR item.price IS NULL THEN
         RAISE EXCEPTION 'A line has no name or no price';
       END IF;
       BEGIN
@@ -642,15 +980,20 @@ BEGIN
   RETURN jsonb_build_object('id', batch, 'added', n_added, 'updated', n_updated);
 END $$;
 
--- Takes an import back while its new products are unused. Prices changed again since then stay.
+-- Takes the latest import back while its new products are unused. Prices changed again since then stay.
 CREATE FUNCTION crm.undo_import(p_import UUID)
 RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE org UUID := crm.require_org();
 BEGIN
-  PERFORM 1 FROM crm.orgs o WHERE o.id = org FOR UPDATE;
+  PERFORM 1 FROM crm.orgs o WHERE o.id = org FOR NO KEY UPDATE;
   UPDATE crm.product_imports SET undone_at = NOW() WHERE id = p_import AND org_id = org AND undone_at IS NULL;
   IF NOT FOUND THEN RAISE EXCEPTION 'This import was already undone'; END IF;
+  -- An older one could bring back a price that a later import relied on.
+  IF EXISTS (SELECT 1 FROM crm.product_imports i JOIN crm.product_imports mine ON mine.id = p_import
+    WHERE i.org_id = org AND i.undone_at IS NULL AND i.created_at > mine.created_at) THEN
+    RAISE EXCEPTION 'Only the latest import can be undone';
+  END IF;
   IF EXISTS (
     SELECT 1 FROM crm.product_import_rows r WHERE r.import_id = p_import AND r.is_new AND (
       EXISTS (SELECT 1 FROM crm.document_items i WHERE i.product_id = r.product_id)
@@ -672,12 +1015,14 @@ RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
   org UUID := crm.require_org();
+  money TEXT := (SELECT o.currency FROM crm.orgs o WHERE o.id = org);
   cash NUMERIC;
   should_have NUMERIC;
   closing crm.day_closings;
 BEGIN
   IF p_day IS NULL OR p_day > (NOW() AT TIME ZONE p_timezone)::DATE THEN RAISE EXCEPTION 'This day is not over yet'; END IF;
-  IF p_counted IS NULL OR p_counted < 0 OR COALESCE(p_opening, 0) < 0 OR COALESCE(p_taken_out, 0) < 0 THEN
+  IF p_counted IS NULL OR EXISTS (SELECT 1 FROM UNNEST(ARRAY[p_opening, p_taken_out, p_counted]) AS a (amount)
+    WHERE a.amount < 0 OR a.amount <> crm.round_money(a.amount, money)) THEN
     RAISE EXCEPTION 'Invalid amount';
   END IF;
   cash := crm.cash_taken(org, p_day, p_timezone);
@@ -706,6 +1051,7 @@ END $$;
 
 -- 13. Totals ---------------------------------------------------------------------------------------
 -- A discount on the whole document is spread over its lines, so products add up to what was really sold.
+-- Totals below count each product once, under its present name; what is not in the product list counts by its name.
 CREATE VIEW crm.sold_items WITH (security_invoker = TRUE) AS
 SELECT i.document_id, i.product_id, i.name, i.reference, i.quantity, s.created_at,
   CASE WHEN s.total + s.discount > 0 THEN i.total * s.total / (s.total + s.discount) ELSE 0 END AS total,
@@ -738,8 +1084,9 @@ AS $$
     'unpaid', (SELECT COUNT(*) FROM crm.documents s WHERE s.owed > 0),
     'low_stock', (SELECT COUNT(*) FROM crm.products p WHERE p.stock <= p.low_stock),
     'top', (SELECT COALESCE(jsonb_agg(x ORDER BY x.total DESC, x.name), '[]') FROM (
-      SELECT i.name, SUM(i.quantity) AS quantity, ROUND(SUM(i.total), 2) AS total
-      FROM items i GROUP BY i.name ORDER BY 3 DESC, 1 LIMIT 5) x)
+      SELECT i.product_id, COALESCE(p.name, i.name) AS name, SUM(i.quantity) AS quantity, ROUND(SUM(i.total), 2) AS total
+      FROM items i LEFT JOIN crm.products p ON p.id = i.product_id
+      GROUP BY i.product_id, COALESCE(p.name, i.name) ORDER BY 4 DESC, 2, MAX(i.reference) LIMIT 5) x)
   )
 $$;
 
@@ -762,10 +1109,10 @@ AS $$
     'sold', (SELECT COALESCE(SUM(s.total), 0) FROM sales s),
     'sales', (SELECT COUNT(*) FROM sales),
     'profit', ROUND((SELECT COALESCE(SUM(s.total), 0) FROM sales s) - (SELECT COALESCE(SUM(i.cost), 0) FROM items i), 2),
-    'products', (SELECT COALESCE(jsonb_agg(x ORDER BY x.total DESC, x.name), '[]') FROM (
-      SELECT i.name, MAX(i.reference) AS reference, SUM(i.quantity) AS quantity, ROUND(SUM(i.total), 2) AS total,
+    'products', (SELECT COALESCE(jsonb_agg(x ORDER BY x.total DESC, x.name, x.reference), '[]') FROM (
+      SELECT i.product_id, COALESCE(p.name, i.name) AS name, COALESCE(p.reference, MAX(i.reference)) AS reference, SUM(i.quantity) AS quantity, ROUND(SUM(i.total), 2) AS total,
         ROUND(SUM(i.total) - SUM(i.cost), 2) AS profit
-      FROM items i GROUP BY i.name) x),
+      FROM items i LEFT JOIN crm.products p ON p.id = i.product_id GROUP BY i.product_id, COALESCE(p.name, i.name), p.reference) x),
     'methods', (SELECT COALESCE(jsonb_agg(m ORDER BY m.total DESC, m.method), '[]') FROM methods m)
   )
 $$;
@@ -794,16 +1141,19 @@ $$;
 
 -- 14. Who may call what -----------------------------------------------------------------------------
 REVOKE ALL ON FUNCTION crm.set_reference(), crm.round_money(NUMERIC, TEXT), crm.discount_amount(NUMERIC, NUMERIC, TEXT, TEXT),
-  crm.move_stock(UUID, UUID, NUMERIC, TEXT, UUID, UUID, TEXT), crm.cash_taken(UUID, DATE, TEXT),
-  crm.adjust_stock(UUID, NUMERIC, TEXT, TEXT, TEXT[]), crm.count_stock(UUID, NUMERIC, TEXT),
+  crm.move_stock(UUID, UUID, NUMERIC, TEXT, UUID, UUID, TEXT, UUID), crm.cash_taken(UUID, DATE, TEXT),
+  crm.is_payment_method(TEXT), crm.goods(UUID, TEXT), crm.document_family(UUID), crm.left_to_charge(UUID[]), crm.mark_charged(UUID[]),
+  crm.keep_currency(), crm.left_on(UUID[], TEXT), crm.add_payment(UUID, TEXT, NUMERIC, UUID),
+  crm.adjust_stock(UUID, NUMERIC, TEXT, TEXT, TEXT[], UUID), crm.count_stock(UUID, NUMERIC, TEXT),
   crm.create_document(TEXT, JSONB, UUID, UUID, NUMERIC, NUMERIC, TEXT, DATE, TEXT, UUID, UUID, TEXT, UUID[], TEXT, TEXT, TEXT, UUID),
   crm.log_reminder(UUID[]), crm.receive_delivery(JSONB, UUID, TEXT, BOOLEAN, UUID), crm.pay_delivery(UUID),
-  crm.import_products(JSONB, BOOLEAN), crm.undo_import(UUID), crm.close_day(DATE, NUMERIC, NUMERIC, NUMERIC, TEXT),
+  crm.import_products(JSONB, BOOLEAN, UUID), crm.undo_import(UUID), crm.close_day(DATE, NUMERIC, NUMERIC, NUMERIC, TEXT),
   crm.cash_day(DATE, TEXT), crm.shop_report(DATE, DATE, TEXT), crm.debts(DATE) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION crm.adjust_stock(UUID, NUMERIC, TEXT, TEXT, TEXT[]), crm.count_stock(UUID, NUMERIC, TEXT),
+GRANT EXECUTE ON FUNCTION crm.left_on(UUID[], TEXT), crm.add_payment(UUID, TEXT, NUMERIC, UUID),
+  crm.adjust_stock(UUID, NUMERIC, TEXT, TEXT, TEXT[], UUID), crm.count_stock(UUID, NUMERIC, TEXT),
   crm.create_document(TEXT, JSONB, UUID, UUID, NUMERIC, NUMERIC, TEXT, DATE, TEXT, UUID, UUID, TEXT, UUID[], TEXT, TEXT, TEXT, UUID),
   crm.log_reminder(UUID[]), crm.receive_delivery(JSONB, UUID, TEXT, BOOLEAN, UUID), crm.pay_delivery(UUID),
-  crm.import_products(JSONB, BOOLEAN), crm.undo_import(UUID), crm.close_day(DATE, NUMERIC, NUMERIC, NUMERIC, TEXT),
+  crm.import_products(JSONB, BOOLEAN, UUID), crm.undo_import(UUID), crm.close_day(DATE, NUMERIC, NUMERIC, NUMERIC, TEXT),
   crm.cash_day(DATE, TEXT), crm.shop_report(DATE, DATE, TEXT), crm.debts(DATE) TO authenticated;
 
 NOTIFY pgrst, 'reload schema';

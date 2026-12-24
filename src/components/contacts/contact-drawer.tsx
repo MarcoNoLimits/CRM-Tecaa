@@ -48,7 +48,7 @@ export function ContactDrawer({ open, onClose, entityId }: ContactDrawerProps) {
     <DrawerRoot open={open} onOpenChange={(next) => !next && onClose()}>
       <DrawerContent>
         <DrawerHeader>
-          <DrawerTitle>{entityId ? t('Edit Customer') : t('Add a customer')}</DrawerTitle>
+          <DrawerTitle>{entityId ? t('Edit customer') : t('Add a customer')}</DrawerTitle>
           <DrawerDescription>{entityId ? t('Update customer details') : t('A name is enough to start.')}</DrawerDescription>
         </DrawerHeader>
         {entityId && !query.data ? (

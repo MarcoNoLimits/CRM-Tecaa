@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { useOrg, useUpdateOrg } from '../../hooks/use-shop';
+import { useDocuments, useOrg, useUpdateOrg } from '../../hooks/use-shop';
 import { CURRENCIES } from '../../lib/format';
+import { errorText } from '../../lib/error-text';
 import { t } from '../../lib/i18n';
 import type { Org } from '../../types/schema';
 import { LoadError } from '../settings/load-error';
@@ -27,6 +28,8 @@ function ShopForm({ org }: { org: Org }) {
     tax_rate: String(Number(org.tax_rate)),
     currency: org.currency,
   }));
+  // The amounts already written would change meaning.
+  const locked = Boolean(useDocuments({ limit: 1 }).data?.length);
   const [checked, setChecked] = useState(false);
 
   const change = (part: Partial<typeof values>) => {
@@ -70,14 +73,14 @@ function ShopForm({ org }: { org: Org }) {
         <Field label={t('Address')}>
           <Input autoComplete="street-address" {...typed('address')} />
         </Field>
-        <Field label={t('Tax number')}>
+        <Field label={t('Your tax number')}>
           <Input autoComplete="off" {...typed('tax_id')} />
         </Field>
         <Field label={t('Tax included in your prices (%)')} error={badRate} hint={t("Write 0 if you don't charge this tax.")}>
-          <NumberInput value={values.tax_rate} onChange={(tax_rate) => change({ tax_rate })} />
+          <NumberInput decimals={2} value={values.tax_rate} onChange={(tax_rate) => change({ tax_rate })} />
         </Field>
-        <Field label={t('Currency')}>
-          <NativeSelect value={values.currency} onChange={(e) => change({ currency: e.target.value })}>
+        <Field label={t('Currency')} hint={locked && t('It can no longer change: your documents already use it.')}>
+          <NativeSelect disabled={locked} value={values.currency} onChange={(e) => change({ currency: e.target.value })}>
             {Object.entries(CURRENCIES).map(([code, { label }]) => (
               <option key={code} value={code}>
                 {t(label)}
@@ -89,7 +92,7 @@ function ShopForm({ org }: { org: Org }) {
           <Input placeholder={t('Thank you, see you soon')} {...typed('receipt_note')} />
         </Field>
       </div>
-      {update.isError && <Message tone="error">{t("Couldn't save. Try again.")}</Message>}
+      {update.isError && <Message tone="error">{errorText(update.error)}</Message>}
       {update.isSuccess && <Message tone="success">{t('Saved')}</Message>}
       <Button type="submit" isLoading={update.isPending} className="self-start">
         {t('Save')}

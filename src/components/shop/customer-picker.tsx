@@ -5,7 +5,7 @@ import { useContacts, useCreateContact } from '../../hooks/use-contacts';
 import { fullName } from '../../lib/documents';
 import { t } from '../../lib/i18n';
 import { fold, matches } from '../../lib/new-document';
-import type { Contact } from '../../types/schema';
+import type { ContactWithCompany } from '../../types/schema';
 import { Combobox, type Option } from '../new-document/combobox';
 import { Button, Field, Input, Message, PersonBadge } from '../ui';
 
@@ -24,7 +24,12 @@ interface CustomerPickerProps {
   'aria-describedby'?: string;
 }
 
-const fromContact = (contact: Contact): Customer => ({ contactId: contact.id, companyId: null, name: fullName(contact) });
+/** A person who works for a company buys for that company: both names go on the document, and its debts and limit count. */
+export const fromContact = (contact: Pick<ContactWithCompany, 'id' | 'first_name' | 'last_name' | 'company_id' | 'companies'>): Customer => ({
+  contactId: contact.id,
+  companyId: contact.company_id,
+  name: [contact.companies?.name, fullName(contact)].filter(Boolean).join(', '),
+});
 
 /** Find a person or company by name or number, or add one with just a name and a WhatsApp number. */
 export function CustomerPicker({ value, onChange, ...field }: CustomerPickerProps) {
@@ -137,7 +142,7 @@ function useCustomerOptions(search: string, choose: (customer: Customer) => void
 interface NewCustomerProps {
   name: string;
   phoneRef: (element: HTMLElement | null) => void;
-  onAdded: (contact: Contact) => void;
+  onAdded: (contact: ContactWithCompany) => void;
   onCancel: () => void;
 }
 
@@ -156,7 +161,7 @@ function NewCustomer({ name: typed, phoneRef, onAdded, onCancel }: NewCustomerPr
     save();
   };
   return (
-    <div role="group" aria-label={t('New Customer')} className="flex flex-col gap-3 border p-4">
+    <div role="group" aria-label={t('New customer')} className="flex flex-col gap-3 border p-4">
       <Field label={t('Customer name')} quiet>
         <Input value={name} autoComplete="off" onChange={(e) => setName(e.target.value)} onKeyDown={saveOnEnter} />
       </Field>

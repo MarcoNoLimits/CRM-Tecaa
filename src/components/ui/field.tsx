@@ -26,7 +26,7 @@ export function Field({ label, error, hint, quiet, className, children }: FieldP
       </label>
       {cloneElement(children, {
         id: field,
-        'aria-invalid': error ? true : undefined,
+        'aria-invalid': error ? true : children.props['aria-invalid'],
         'aria-describedby': note ? `${field}-note` : undefined,
       })}
       {note && (

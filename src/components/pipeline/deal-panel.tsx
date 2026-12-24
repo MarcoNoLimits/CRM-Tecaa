@@ -52,7 +52,7 @@ export function DealPanel({ open, onClose, entityId }: DealPanelProps) {
     <DrawerRoot open={open} onOpenChange={(next) => !next && onClose()}>
       <DrawerContent>
         <DrawerHeader>
-          <DrawerTitle>{entityId ? t('Edit Lead') : t('Add a lead')}</DrawerTitle>
+          <DrawerTitle>{entityId ? t('Edit lead') : t('Add a lead')}</DrawerTitle>
           <DrawerDescription>
             {entityId ? (lead ? leadName(lead) : t('Loading…')) : t('Someone who asks for a price or plans to buy.')}
           </DrawerDescription>
@@ -159,6 +159,11 @@ function LeadForm({ lead, stages, onClose }: { lead?: DealWithRelations; stages:
       <DrawerFooter>
         {lead && (
           <ConfirmButton className="mr-auto" disabled={saving} onConfirm={() => remove.mutate(lead.id, { onSuccess: onClose })} />
+        )}
+        {!lead && (
+          <Button variant="secondary" onClick={onClose}>
+            {t('Cancel')}
+          </Button>
         )}
         <Button type="submit" form="lead-form" isLoading={create.isPending || update.isPending}>
           {t('Save')}

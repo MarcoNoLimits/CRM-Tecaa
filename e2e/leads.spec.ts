@@ -20,7 +20,7 @@ test.describe('Prospects, tâches et activités', () => {
     await drawer.getByRole('button', { name: 'Enregistrer', exact: true }).click();
     await expect(drawer.getByText('Écrivez ce que le client veut.')).toBeVisible();
     await drawer.getByLabel('Ce que le client veut').fill(title);
-    await drawer.getByLabel('Montant prévu').fill('217500');
+    await drawer.getByLabel('Montant possible').fill('217500');
     await drawer.getByRole('button', { name: 'Enregistrer', exact: true }).click();
     await expect(drawer).toBeHidden();
     await expect(column(page, 'Nouveau').getByRole('article').first()).toContainText(title);

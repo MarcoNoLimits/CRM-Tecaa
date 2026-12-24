@@ -30,7 +30,7 @@ Facture FA 2026/0042
 2 × Riz 25 kg : 27 550 FCFA (remise 5 %)
 
 Avant remise : 29 000 FCFA
-Remises : -3 000 FCFA
+Remises : −3 000 FCFA
 *Total : 26 000 FCFA*
 Payé : 6 000 FCFA
 *Reste à payer : 20 000 FCFA*
@@ -73,7 +73,7 @@ describe('what documents say', () => {
   });
 
   it('names the date for what it is', () => {
-    expect(documentDetails(doc())[0].label).toBe('À payer');
+    expect(documentDetails(doc())[0].label).toBe('À payer le');
     expect(documentDetails(doc({ type: 'proforma' }))[0].label).toBe('Valable jusqu’au');
   });
 

@@ -42,7 +42,7 @@ export function CustomerRecord({ link, name, phone, terms, facts, onEdit, onSave
 
   return (
     <>
-      <dl className="flex flex-wrap gap-x-10 gap-y-5 border p-4 sm:p-5">
+      <dl className="flex flex-wrap gap-x-8 gap-y-5 border p-4 sm:p-5">
         {/* On a narrow screen the account panel is at the bottom, so the debt is also said here. */}
         {documents && (
           <Fact label={t('Owes')} className="xl:hidden">
@@ -99,7 +99,11 @@ export function CustomerRecord({ link, name, phone, terms, facts, onEdit, onSave
         <div className="flex flex-col gap-10">
           {documents && bought ? (
             <>
-              <CustomerDocuments documents={documents} withName={isCompany} />
+              <CustomerDocuments
+                documents={documents}
+                withName={isCompany}
+                invoiceAt={`/documents/new?type=grouped&${isCompany ? 'company' : 'contact'}=${link.id}`}
+              />
               <CustomerProducts products={bought.products} />
             </>
           ) : query.isError ? (
@@ -117,7 +121,8 @@ export function CustomerRecord({ link, name, phone, terms, facts, onEdit, onSave
 
 function Fact({ label, className, children }: { label: string; className?: string; children: React.ReactNode }) {
   return (
-    <div className={cn('min-w-0 flex-[1_1_160px]', className)}>
+    // As wide as its text, so an e-mail address takes a row of its own before it is broken.
+    <div className={cn('min-w-[min(130px,100%)] max-w-full flex-auto', className)}>
       <dt className="type-small text-text-tertiary">{label}</dt>
       <dd className="type-label [overflow-wrap:anywhere]">{children}</dd>
     </div>

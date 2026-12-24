@@ -8,10 +8,11 @@ import {
   lineDiscount,
   paperDate,
   quantity,
+  signedAmount,
   TYPE_NAMES,
   type PaperRow,
 } from './documents';
-import { currencySymbol, money } from './format';
+import { amount, currencySymbol } from './format';
 import { getLanguage, t } from './i18n';
 
 // Millimetres on an A4 page.
@@ -51,9 +52,6 @@ export function pdfText(text: string): string {
   }
   return result;
 }
-
-/** "14 500": in the table the currency is in the column's title. */
-const amount = (value: number) => money(value).slice(0, -currencySymbol().length).trim();
 
 /**
  * Builds the A4 document. jsPDF is loaded only when someone needs it.
@@ -162,7 +160,7 @@ export async function documentPdf(doc: DocumentWithDetails, org: Org, source?: S
               },
             ]
           : []),
-        { title: currencySymbol(), x: right, text: (item) => amount(item.total) },
+        { title: currencySymbol(), x: right, text: (item) => signedAmount(doc, item.total) },
       ]
     : [{ title: t('Quantity'), x: right, text: (item) => quantity(item.quantity) }];
   const nameWidth = columns[0].x - LEFT - PAD - 18;

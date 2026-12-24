@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useLogReminder, useOrg } from '../../hooks/use-shop';
 import { reminderText, whatsappLink } from '../../lib/documents';
 import { t } from '../../lib/i18n';
+import { cn } from '../../lib/utils';
 import { Button } from '../ui/button';
 
 interface RemindButtonProps {
@@ -24,9 +25,9 @@ export function RemindButton({ documentIds, name, phone, owed, label, className 
     <Button
       variant="secondary"
       size="sm"
-      className={className}
+      // Holds the hidden name, which would otherwise widen the page from inside a table.
+      className={cn('relative', className)}
       disabled={!org}
-      aria-label={t('Remind {name}', { name })}
       onClick={() => {
         if (!org) return;
         window.open(whatsappLink(phone, reminderText(name, owed, org)), '_blank', 'noopener');
@@ -36,6 +37,7 @@ export function RemindButton({ documentIds, name, phone, owed, label, className 
     >
       {!sent && <MessageSquare size={20} strokeWidth={1.5} className="shrink-0" aria-hidden />}
       {sent ? t('Reminder sent') : (label ?? t('Remind'))}
+      {name && <span className="sr-only">{name}</span>}
     </Button>
   );
 }

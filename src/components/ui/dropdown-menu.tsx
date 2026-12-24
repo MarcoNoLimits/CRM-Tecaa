@@ -69,7 +69,7 @@ export function DropdownMenuItem({
       className={cn(
         'flex min-h-11 cursor-default select-none items-center gap-2 px-3 py-2',
         'text-base transition-colors',
-        'outline-none',
+        'focus:outline focus:outline-2 focus:-outline-offset-2 focus:outline-accent',
         destructive
           ? 'text-error hover:bg-error-soft focus:bg-error-soft'
           : 'text-text-secondary hover:bg-bg-hover hover:text-text-primary focus:bg-bg-hover focus:text-text-primary',

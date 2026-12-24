@@ -14,7 +14,7 @@ export function DueField({ validity, value, onChange }: { validity: boolean; val
   const until = date && (validity ? t('Valid until {date}', { date: shortDate(date) }) : t('Due {date}', { date: shortDate(date) }));
   return (
     <div className="flex flex-col gap-2">
-      <Field label={validity ? t('Valid for') : t('Pays in')} hint={typeof value === 'number' && value > 0 && until}>
+      <Field label={validity ? t('Valid for') : t('Payment delay')} hint={typeof value === 'number' && value > 0 && until}>
         <NativeSelect value={typeof value === 'number' ? value : 'date'} onChange={(e) => onChange(e.target.value === 'date' ? date : Number(e.target.value))}>
           {days.map((count) => (
             <option key={count} value={count}>

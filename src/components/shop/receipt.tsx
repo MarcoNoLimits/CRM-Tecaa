@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useDocument, useOrg } from '../../hooks/use-shop';
-import { documentDetails, documentName, documentSums, labelled, lineDiscount, quantity } from '../../lib/documents';
-import { format, formatNumber } from '../../lib/format';
+import { documentDetails, documentName, documentSums, labelled, lineDiscount, quantity, signedAmount } from '../../lib/documents';
+import { amount, format } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import type { DocumentItem, DocumentWithDetails } from '../../types/schema';
 
@@ -38,7 +38,7 @@ export function Receipt({ doc }: { doc: DocumentWithDetails }) {
 
       <ul>
         {doc.document_items.map((item) => (
-          <Line key={item.id} item={item} priced={sums !== null} />
+          <Line key={item.id} doc={doc} item={item} priced={sums !== null} />
         ))}
       </ul>
 
@@ -86,14 +86,14 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function Line({ item, priced }: { item: DocumentItem; priced: boolean }) {
+function Line({ doc, item, priced }: { doc: DocumentWithDetails; item: DocumentItem; priced: boolean }) {
   const discount = lineDiscount(item);
   return (
     <li className="border-t py-2 print:break-inside-avoid">
       <p className="font-semibold">{item.name}</p>
       <div className="flex justify-between gap-2">
-        <span>{priced ? `${quantity(item.quantity)} × ${formatNumber(item.unit_price, 2)}` : item.reference}</span>
-        <span className="type-mono">{priced ? formatNumber(item.total, 2) : quantity(item.quantity)}</span>
+        <span>{priced ? `${quantity(item.quantity)} × ${amount(item.unit_price)}` : item.reference}</span>
+        <span className="type-mono">{priced ? signedAmount(doc, item.total) : quantity(item.quantity)}</span>
       </div>
       <div className="text-text-tertiary">
         {discount && priced && <p>{labelled(t('Discount'), discount)}</p>}

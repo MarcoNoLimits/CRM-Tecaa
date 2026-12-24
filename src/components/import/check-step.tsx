@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Plus, ScanLine } from 'lucide-react';
+import { Plus, ScanBarcode } from 'lucide-react';
 import type { ImportRow } from '../../hooks/use-shop';
 import {
   changeColumn,
@@ -93,6 +93,9 @@ export function CheckStep({ draft, onDraft, products, currency, saving, error, o
 
   return (
     <>
+      <h2 tabIndex={-1} data-focus-first className="sr-only">
+        {t('Check your list')}
+      </h2>
       <StatRow
         label={t('Summary')}
         stats={[
@@ -176,7 +179,7 @@ export function CheckStep({ draft, onDraft, products, currency, saving, error, o
             {t('Add a line')}
           </Button>
           <Button variant="secondary" disabled={saving} onClick={() => setScanning(true)}>
-            <ScanLine size={20} strokeWidth={1.5} aria-hidden />
+            <ScanBarcode size={20} strokeWidth={1.5} aria-hidden />
             {t('Scan')}
           </Button>
           <Button variant="ghost" disabled={saving} onClick={onRestart}>

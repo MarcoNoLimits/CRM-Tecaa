@@ -24,12 +24,16 @@ export function ColumnPicker({ list, columns, onChange }: { list: ProductList; c
             : t('Every column was recognised. Change them if needed.')}
         </p>
       </div>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(140px,100%),1fr))] gap-4">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(180px,100%),1fr))] gap-4">
         {FIELDS.map((field) => (
-          <Field key={field} label={labels[field]} quiet>
+          <Field
+            key={field}
+            label={labels[field]}
+            quiet
+            error={(field === 'name' || field === 'price') && columns[field] === null && t('Choose a column.')}
+          >
             <NativeSelect
               value={columns[field] ?? ''}
-              aria-invalid={((field === 'name' || field === 'price') && columns[field] === null) || undefined}
               onChange={(e) => onChange(field, e.target.value === '' ? null : Number(e.target.value))}
             >
               <option value="">{t('No column')}</option>

@@ -53,7 +53,7 @@ export function CompanyDrawer({ open, onClose, entityId }: CompanyDrawerProps) {
     <DrawerRoot open={open} onOpenChange={(next) => !next && onClose()}>
       <DrawerContent>
         <DrawerHeader>
-          <DrawerTitle>{entityId ? t('Edit Company') : t('Add a company')}</DrawerTitle>
+          <DrawerTitle>{entityId ? t('Edit company') : t('Add a company')}</DrawerTitle>
           <DrawerDescription>{entityId ? t('Update company details') : t('A name is enough to start.')}</DrawerDescription>
         </DrawerHeader>
         {entityId && !query.data ? (
@@ -123,7 +123,7 @@ function CompanyForm({ company, onClose }: { company?: Company; onClose: () => v
               ))}
             </NativeSelect>
           </Field>
-          <Field label={t('Company Size')}>
+          <Field label={t('Company size')}>
             <NativeSelect {...register('size')}>
               <option value="">{t('Select size')}</option>
               {withCurrent(SIZES, company?.size).map((size) => (

@@ -6,6 +6,7 @@ import { StockHistory } from '../../components/products/stock-history';
 import { StockPanel } from '../../components/products/stock-panel';
 import { Button, ButtonLink, ConfirmButton, Message, Page, PageHeader, Section, Skeleton, WithPanel } from '../../components/ui';
 import { useDeleteProduct, useProduct, useSerials } from '../../hooks/use-shop';
+import { errorText } from '../../lib/error-text';
 import { t } from '../../lib/i18n';
 import type { Product } from '../../types/schema';
 
@@ -46,7 +47,7 @@ function ProductView({ product }: { product: Product }) {
   const [message, setMessage] = useState(justAdded ? t('{name} is in your products', { name: product.name }) : '');
   const [editing, setEditing] = useState(false);
 
-  const about = [product.category, product.brand, product.unit && t('Sold by the: {unit}', { unit: product.unit })].filter(Boolean).join(', ');
+  const about = [product.category, product.brand, product.unit && t('sold by the {unit}', { unit: product.unit.toLowerCase() })].filter(Boolean).join(', ');
 
   if (editing) {
     return (
@@ -137,7 +138,7 @@ function DeleteProduct({ id }: { id: string }) {
         onConfirm={() => remove.mutate(id, { onSuccess: () => navigate('/products', { replace: true }) })}
       />
       <p className="type-small text-text-tertiary">{t('Its stock history is deleted too. Your past documents keep their lines.')}</p>
-      {remove.isError && <Message tone="error">{t(remove.error.message)}</Message>}
+      {remove.isError && <Message tone="error">{errorText(remove.error)}</Message>}
     </div>
   );
 }

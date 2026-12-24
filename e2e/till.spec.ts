@@ -23,6 +23,18 @@ test.describe('Vendre', () => {
     await expect(card(page, 'Riz 25 kg')).toBeVisible({ timeout: 20_000 });
   });
 
+  test('garde le paiement visible sur un petit ordinateur, et dit quand la vente est vide', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 650 });
+    const charge = panel(page).getByRole('button', { name: /^Encaisser/ });
+    await charge.click();
+    await expect(page.getByText('Ajoutez au moins un produit à la vente.')).toBeVisible();
+    await expect(page.getByLabel('Chercher un produit')).toBeFocused();
+    for (const name of ['Balai', 'Cartable', 'Cahier 96 pages', 'Calculatrice']) await card(page, name).click();
+    await page.locator('main').evaluate((main) => main.scrollTo(0, 0));
+    await expect(panel(page).getByRole('button', { name: 'À crédit' })).toBeInViewport({ ratio: 1 });
+    await expect(charge).toBeInViewport({ ratio: 1 });
+  });
+
   test('encaisse en espèces, rend la monnaie et corrige le mode de paiement', async ({ page }) => {
     await card(page, 'Riz 25 kg').click();
     await card(page, 'Huile 5 L').click();
@@ -35,6 +47,12 @@ test.describe('Vendre', () => {
     await expect(panel(page).getByText('Payé en espèces')).toBeVisible();
     await expect(panel(page).getByText('Rendre 2 500 FCFA')).toBeVisible();
     await expect(panel(page).getByRole('button', { name: 'Envoyer le reçu sur WhatsApp' })).toBeVisible();
+    // Printing gives the receipt alone.
+    await expect(panel(page).getByRole('button', { name: 'Imprimer ou PDF' })).toBeVisible();
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.locator('.receipt')).toBeVisible();
+    await expect(page.locator('#root')).toBeHidden();
+    await page.emulateMedia({ media: 'screen' });
 
     await panel(page).getByRole('button', { name: 'Changer le mode de paiement' }).click();
     await panel(page).getByRole('button', { name: 'Wave' }).click();
@@ -78,7 +96,7 @@ test.describe('Vendre', () => {
   test('demande les numéros de série', async ({ page }) => {
     await card(page, 'Téléphone 4G 64 Go').click();
     await panel(page).getByRole('button', { name: /^Encaisser/ }).click();
-    await expect(panel(page).getByText('Donnez un numéro de série par pièce')).toBeVisible();
+    await expect(panel(page).getByText('Écrivez un numéro de série par pièce')).toBeVisible();
     await panel(page).getByLabel('Numéro de série 1 de Téléphone 4G 64 Go').fill('SN-TEST-1');
     await panel(page).getByRole('button', { name: /^Encaisser/ }).click();
     await expect(panel(page).getByText('Payé en espèces')).toBeVisible();

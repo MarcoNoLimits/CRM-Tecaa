@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useCancelInvoice } from '../../hooks/use-shop';
 import { documentNumber } from '../../lib/documents';
 import { money } from '../../lib/format';
+import { errorText } from '../../lib/error-text';
 import { t } from '../../lib/i18n';
 import type { ShopDocument } from '../../types/schema';
 import {
@@ -54,7 +55,7 @@ function CreditNoteForm({ invoice }: { invoice: ShopDocument }) {
         <Field label={t('Reason')} hint={t('For example: products returned, wrong customer')}>
           <Input required maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
         </Field>
-        {cancel.isError && <Message tone="error">{t((cancel.error as Error).message)}</Message>}
+        {cancel.isError && <Message tone="error">{errorText(cancel.error)}</Message>}
       </DrawerBody>
       <DrawerFooter>
         <DrawerClose asChild>

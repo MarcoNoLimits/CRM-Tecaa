@@ -1,9 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { subDays } from 'date-fns';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useCashDay, useCloseDay } from '../../hooks/use-shop';
 import { dayKey, longDate, shortDate, timeOf } from '../../lib/dates';
-import { money } from '../../lib/format';
+import { currencyDecimals, money } from '../../lib/format';
+import { errorText } from '../../lib/error-text';
 import { t } from '../../lib/i18n';
 import { cashDifference, cents, expectedCash } from '../../lib/reports';
 import { cn } from '../../lib/utils';
@@ -16,21 +17,26 @@ export function CloseDay() {
   const today = dayKey();
   const yesterday = dayKey(subDays(new Date(), 1));
   const [day, setDay] = useState(today);
+  const [changed, setChanged] = useState(false);
+  const open = (next: string) => {
+    setDay(next);
+    setChanged(true);
+  };
   const before = useCashDay(yesterday).data;
   const forgotten = day !== yesterday && before && !before.closing && Number(before.cash_sales) !== 0;
   return (
     <>
-      <DayPanel key={day} day={day} isToday={day === today} />
+      <DayPanel key={day} day={day} isToday={day === today} focusTitle={changed} />
       {forgotten && (
         <div className="border-t pt-4 print:hidden">
           <p className="type-small text-text-tertiary">{t('Yesterday was not closed.')}</p>
-          <Button variant="ghost" className="-mx-5 text-left" onClick={() => setDay(yesterday)}>
+          <Button variant="ghost" className="-mx-5 text-left" onClick={() => open(yesterday)}>
             {t('Close yesterday')}
           </Button>
         </div>
       )}
       {day !== today && (
-        <Button variant="ghost" onClick={() => setDay(today)}>
+        <Button variant="ghost" onClick={() => open(today)}>
           {t('Back to today')}
         </Button>
       )}
@@ -38,12 +44,16 @@ export function CloseDay() {
   );
 }
 
-function DayPanel({ day, isToday }: { day: string; isToday: boolean }) {
+function DayPanel({ day, isToday, focusTitle }: { day: string; isToday: boolean; focusTitle: boolean }) {
   const cash = useCashDay(day);
   // Kept here because the form is gone by the time its closing is saved and read back.
   const closeDay = useCloseDay();
   const queryClient = useQueryClient();
   const title = useRef<HTMLHeadingElement>(null);
+  // The button that changed the day is gone.
+  useEffect(() => {
+    if (focusTitle) title.current?.focus();
+  }, [focusTitle]);
   const [again, setAgain] = useState(false);
   const closing = again ? null : cash.data?.closing;
 
@@ -179,10 +189,10 @@ function CountForm({ isToday, cash, isSaving, error, onClose }: CountFormProps) 
         error={missing && !isCounted && t('Count the cash and type the amount.')}
         hint={!isToday && t('Don\'t count today\'s sales.')}
       >
-        <AmountInput value={counted} onChange={setCounted} />
+        <AmountInput decimals={currencyDecimals()} value={counted} onChange={setCounted} />
       </Field>
       {isCounted && <Message tone={result.tone}>{result.text}</Message>}
-      {error && <Message tone="error">{t(error.message)}</Message>}
+      {error && <Message tone="error">{errorText(error)}</Message>}
       <Button type="submit" isLoading={isSaving}>
         {t('Close the day')}
       </Button>
@@ -199,6 +209,7 @@ function AmountRow({ label, value, onChange }: { label: string; value: string; o
       </label>
       <NumberInput
         id={id}
+        decimals={currencyDecimals()}
         className="w-[108px] shrink-0 px-2 text-right"
         placeholder="0"
         value={value}

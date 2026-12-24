@@ -28,7 +28,7 @@ export default function CompaniesPage() {
             <CustomerList
               label={t('Companies')}
               column={t('Company')}
-              searchLabel={t('Search companies…')}
+              searchLabel={t('Find a company')}
               rows={companyRows(companies.data, unpaid.data)}
             />
           ) : (

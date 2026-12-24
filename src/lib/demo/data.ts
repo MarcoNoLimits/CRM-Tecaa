@@ -6,6 +6,7 @@ import type {
   Deal,
   Delivery,
   DeliveryItem,
+  DocumentCharge,
   DocumentItem,
   Org,
   Payment,
@@ -22,7 +23,7 @@ import type {
   Supplier,
   Task,
 } from '../../types/schema';
-import { t } from '../i18n';
+import { getLanguage, t } from '../i18n';
 import { type Clock, checkProduct, localDay, NEW_PRODUCT, runShopFunction } from './shop';
 
 // Fictional sample data. Names are invented, domains use the reserved .example
@@ -43,6 +44,7 @@ export interface DemoData {
   serials: Serial[];
   documents: ShopDocument[];
   document_items: DocumentItem[];
+  document_charges: DocumentCharge[];
   payments: Payment[];
   reminders: Reminder[];
   stock_movements: StockMovement[];
@@ -390,7 +392,7 @@ export function createDemoData(now = Date.now()): DemoData {
       requests.set(id, [product, quantity]);
       deals.push({
         id,
-        title: `${t(PRODUCTS[product].name)} × ${quantity}`,
+        title: `${t(PRODUCTS[product].name)} ×\u00a0${quantity}`,
         value: PRODUCTS[product].price * quantity,
         stage_id: pipeline_stages[stageIndex].id,
         contact_id: contact.id,
@@ -443,7 +445,7 @@ export function createDemoData(now = Date.now()): DemoData {
     const created = past(1, 45);
     tasks.push({
       id: `demo-task-${i + 1}`,
-      title: contact ? `${t(title)}: ${contact.first_name} ${contact.last_name}` : t(title),
+      title: contact ? `${t(title)}${getLanguage() === 'fr' ? '\u00a0:' : ':'} ${contact.first_name} ${contact.last_name}` : t(title),
       description: t(description),
       status,
       priority: pick<Task['priority']>(['urgent', 'high', 'high', 'medium', 'medium', 'medium', 'low']),
@@ -479,7 +481,7 @@ export function createDemoData(now = Date.now()): DemoData {
   }));
   const data: DemoData = {
     profiles, companies, contacts, pipeline_stages, deals, activities, tasks, orgs, suppliers,
-    products: [], serials: [], documents: [], document_items: [], payments: [], reminders: [], stock_movements: [],
+    products: [], serials: [], documents: [], document_items: [], document_charges: [], payments: [], reminders: [], stock_movements: [],
     deliveries: [], delivery_items: [], product_imports: [], product_import_rows: [], day_closings: [],
   };
   PRODUCTS.forEach((sample, i) => {

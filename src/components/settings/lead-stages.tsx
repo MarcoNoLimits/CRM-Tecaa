@@ -35,21 +35,22 @@ export function LeadStages() {
 
   return (
     <div className="flex flex-col gap-5">
-      <ul className="border">
+      <ul className="border" aria-busy={busy}>
         {stages.map((stage, index) => {
           const count = (leads ?? []).filter((lead) => lead.stage_id === stage.id).length;
+          const stageName = t(stage.name);
           return (
             <li key={stage.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-3 last:border-b-0">
               <div className="flex min-w-0 flex-[1_1_180px] flex-wrap items-center gap-x-3 gap-y-1">
-                <span className="type-label min-w-0 break-words">{stage.name}</span>
-                {stage.outcome === 'won' && stage.name !== t('Won') && <Tag tone="green">{t('Won')}</Tag>}
-                {stage.outcome === 'lost' && stage.name !== t('Lost') && <Tag tone="grey">{t('Lost')}</Tag>}
+                <span className="type-label min-w-0 break-words">{stageName}</span>
+                {stage.outcome === 'won' && stageName !== t('Won') && <Tag tone="green">{t('Won')}</Tag>}
+                {stage.outcome === 'lost' && stageName !== t('Lost') && <Tag tone="grey">{t('Lost')}</Tag>}
                 <span className="type-small w-full text-text-tertiary">{leads && t('{count} lead|{count} leads', { count })}</span>
               </div>
               <div className="flex items-center">
                 <button
                   type="button"
-                  aria-label={t('Move {name} up', { name: stage.name })}
+                  aria-label={t('Move {name} up', { name: stageName })}
                   disabled={index === 0 || busy}
                   onClick={() => reorder.mutate(moveStage(stages, index, -1))}
                   className={arrow}
@@ -58,7 +59,7 @@ export function LeadStages() {
                 </button>
                 <button
                   type="button"
-                  aria-label={t('Move {name} down', { name: stage.name })}
+                  aria-label={t('Move {name} down', { name: stageName })}
                   disabled={index === stages.length - 1 || busy}
                   onClick={() => reorder.mutate(moveStage(stages, index, 1))}
                   className={arrow}

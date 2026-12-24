@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { DocumentItem, DocumentWithDetails, Product } from '../types/schema';
+import type { DocumentItem, DocumentWithDetails, LeftOn, Product } from '../types/schema';
 import {
   addProduct,
+  changeLine,
   documentType,
   findProducts,
   freeLine,
@@ -12,10 +13,12 @@ import {
   linesFrom,
   mergeNotes,
   paymentDays,
+  remainingLines,
   sellsAtLoss,
   startingDiscount,
   toItem,
   usualDiscount,
+  whatRemains,
 } from './new-document';
 import { documentTotals } from './pricing';
 
@@ -64,15 +67,61 @@ describe('lines', () => {
       note([item({ discount_value: 500 }), item({ product_id: 'p2', discount_value: 10, discount_unit: 'percent' })]),
     ];
     const merged = mergeNotes(notes);
-    expect(merged).toHaveLength(2);
+    // Percentages stay apart: each note rounded its own.
+    expect(merged).toHaveLength(3);
     expect(documentTotals(merged.map((l) => toItem(l, false))).total).toBe(58000 - 1500 + 58000 * 0.9);
+  });
+
+  it('never charges one franc more than the notes', () => {
+    const one = () => note([item({ quantity: 1, unit_price: 333, discount_value: 5, discount_unit: 'percent' })]);
+    const merged = mergeNotes([one(), one(), one()]);
+    expect(documentTotals(merged.map((l) => toItem(l, false))).total).toBe(948);
+  });
+});
+
+describe('an order taken in several times', () => {
+  const order = note([item({ id: 'a', quantity: 3, unit_price: 1000, discount_value: 100 }), item({ id: 'b', product_id: 'p2', quantity: 10, unit_price: 333, discount_value: 5, discount_unit: 'percent' })], {
+    type: 'order',
+    discount: 1000,
+    discount_value: 1000,
+    discount_unit: 'amount',
+  });
+  const left = (a: number, b: number): LeftOn[] => [
+    { document_id: order.id, product_id: 'p1', name: 'Riz 25 kg', quantity: a },
+    { document_id: order.id, product_id: 'p2', name: 'Riz 25 kg', quantity: b },
+  ];
+  /** Takes these quantities of what is left, as the form does. */
+  const take = (rest: LeftOn[], counts: Record<string, number>, currency: string) => {
+    const lines = remainingLines(order, rest, currency)
+      .map((one) => changeLine(one, { quantity: String(counts[one.key] ?? 0) }, currency))
+      .filter((one) => one.quantity !== '0');
+    return { lines, discount: Number(startingDiscount({ source: order, notes: [], usual: 0, left: rest, lines, currency }).value) };
+  };
+
+  it.each(['XOF', 'EUR'])('shares the discounts in money, down to the last cent (%s)', (currency) => {
+    const steps = [take(left(3, 10), { a: 1, b: 3 }, currency), take(left(2, 7), { a: 1, b: 7 }, currency), take(left(1, 0), { a: 1 }, currency)];
+    const onLines = steps.flatMap(({ lines }) => lines.filter((one) => one.key === 'a').map((one) => Number(one.discount.value)));
+    expect(onLines.reduce((sum, value) => sum + value, 0)).toBeCloseTo(100, 6);
+    expect(steps.reduce((sum, { discount }) => sum + discount, 0)).toBeCloseTo(1000, 6);
+    expect(steps.every(({ discount }) => discount > 0)).toBe(true);
+  });
+
+  it('starts with what is left and says when nothing is', () => {
+    expect(remainingLines(order, left(2, 0), 'XOF').map(({ key, quantity }) => [key, quantity])).toEqual([['a', '2']]);
+    expect([whatRemains(order, []), whatRemains(order, left(2, 0)), whatRemains(order, left(0, 0))]).toEqual(['all', 'part', 'none']);
+  });
+
+  it('keeps a discount typed by hand when the quantity changes', () => {
+    const [first] = remainingLines(order, left(3, 10), 'XOF');
+    const typed = changeLine(first, { discount: { value: '40', unit: 'amount' } }, 'XOF');
+    expect(changeLine(typed, { quantity: '1' }, 'XOF').discount.value).toBe('40');
   });
 });
 
 describe('discount on the total', () => {
   it('follows the notes, then the document it came from, then the customer', () => {
     const source = note([], { discount_value: 5, discount_unit: 'percent' });
-    expect(startingDiscount({ source, notes: [note([], { discount: 200 }), note([], { discount: 300 })], usual: 5 })).toEqual({ value: '500', unit: 'amount' });
+    expect(startingDiscount({ source, notes: [note([item({})], { discount: 200 }), note([item({})], { discount: 300 })], usual: 5 })).toEqual({ value: '500', unit: 'amount' });
     expect(startingDiscount({ source, notes: [], usual: 10 })).toEqual({ value: '5', unit: 'percent' });
     expect(startingDiscount({ notes: [], usual: 10 })).toEqual({ value: '10', unit: 'percent' });
   });

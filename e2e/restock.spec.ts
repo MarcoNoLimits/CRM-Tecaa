@@ -18,6 +18,12 @@ test.describe('Arrivage', () => {
     await expect(page.getByRole('heading', { name: 'Arrivage', exact: true })).toBeVisible();
   });
 
+  test('dit ce qui manque quand l’arrivage est vide', async ({ page }) => {
+    await page.getByRole('button', { name: 'Ajouter au stock' }).click();
+    await expect(page.getByText('Ajoutez au moins un produit.')).toBeVisible();
+    await expect(page.getByLabel('Ajouter un produit')).toBeFocused();
+  });
+
   test('ajoute un arrivage à payer plus tard, puis le marque payé', async ({ page }) => {
     await addByName(page, 'Sucre 1 kg');
     const sugar = card(page, 'Sucre 1 kg');
@@ -92,5 +98,34 @@ test.describe('Arrivage', () => {
     await page.goto('/restock?product=demo-product-1');
     await expect(page.getByLabel('Quantité')).toBeFocused();
     await expect(page).toHaveURL(/\/restock$/);
+  });
+
+  test('ouvre l’arrivage choisi dans l’historique d’un produit', async ({ page }) => {
+    await page.goto('/products/demo-product-1');
+    const link = page.getByRole('link', { name: /^Arrivage \d{4}\/\d+$/ }).first();
+    await link.click();
+    await expect(page).toHaveURL(/\/restock\?delivery=/);
+    const opened = page.getByRole('table').getByRole('button', { expanded: true });
+    await expect(opened).toHaveCount(1);
+    await expect(opened).toBeFocused();
+    await expect(opened).toBeInViewport();
+    await expect(page.getByRole('listitem').filter({ hasText: 'Riz 25 kg' })).toBeVisible();
+  });
+
+  test('ouvre aussi un arrivage plus ancien que les premiers', async ({ page }) => {
+    const deliveries = page.locator('[id^="delivery-button-"]');
+    await expect(deliveries).toHaveCount(10);
+    await page.getByRole('button', { name: 'Afficher plus' }).click();
+    const id = await deliveries.last().getAttribute('id');
+    await page.goto(`/restock?delivery=${id!.replace('delivery-button-', '')}`);
+    await expect(deliveries).toHaveCount(11);
+    await expect(deliveries.last()).toBeFocused();
+    await expect(deliveries.last()).toHaveAttribute('aria-expanded', 'true');
+    await expect(deliveries.last()).toBeInViewport();
+  });
+
+  test('dit quand l’arrivage de l’adresse n’existe pas', async ({ page }) => {
+    await page.goto('/restock?delivery=inconnu');
+    await expect(page.getByText('Arrivage introuvable')).toBeVisible();
   });
 });

@@ -46,6 +46,14 @@ export function loadDraft(): RestockDraft {
   return newDraft();
 }
 
+export function forgetDraft() {
+  try {
+    sessionStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // No storage, nothing to forget.
+  }
+}
+
 export function saveDraft(draft: RestockDraft) {
   try {
     sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));

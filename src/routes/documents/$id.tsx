@@ -4,7 +4,6 @@ import { DocumentHistory } from '../../components/documents/document-history';
 import { DocumentPanel } from '../../components/documents/document-panel';
 import { DocumentSheet } from '../../components/documents/document-sheet';
 import { DocumentActions } from '../../components/shop/document-actions';
-import { Receipt } from '../../components/shop/receipt';
 import { Button, ButtonLink, Message, Page, PageHeader, Skeleton } from '../../components/ui';
 import { useDocument } from '../../hooks/use-shop';
 import { documentName } from '../../lib/documents';
@@ -36,30 +35,25 @@ export default function DocumentPage() {
   }
 
   return (
-    <>
-      <Page className="print:hidden">
-        <PageHeader title={documentName(doc)} back={back}>
-          <DocumentActions doc={doc} quiet />
-          {doc.type !== 'credit_note' && (
-            <ButtonLink variant="secondary" to={`/documents/new?type=${doc.type}&copy=${doc.id}`}>
-              {t('Copy')}
-            </ButtonLink>
-          )}
-          {doc.type === 'invoice' && doc.status === 'issued' && <CreditNoteDrawer invoice={doc} />}
-        </PageHeader>
-        <div className="flex flex-wrap items-start gap-6 sm:gap-10">
-          <div className="min-w-0 flex-[999_1_min(480px,100%)]">
-            <DocumentSheet doc={doc} />
-          </div>
-          <aside aria-label={t('Follow-up')} className="flex min-w-0 flex-[1_1_min(320px,100%)] flex-col gap-6">
-            <DocumentPanel doc={doc} />
-            <DocumentHistory key={doc.id} doc={doc} />
-          </aside>
+    <Page>
+      <PageHeader title={documentName(doc)} back={back}>
+        <DocumentActions doc={doc} quiet />
+        {doc.type !== 'credit_note' && (
+          <ButtonLink variant="secondary" to={`/documents/new?type=${doc.type}&copy=${doc.id}`}>
+            {t('Copy')}
+          </ButtonLink>
+        )}
+        {doc.type === 'invoice' && doc.status === 'issued' && <CreditNoteDrawer invoice={doc} />}
+      </PageHeader>
+      <div className="flex flex-wrap items-start gap-6 sm:gap-10">
+        <div className="min-w-0 flex-[999_1_min(480px,100%)]">
+          <DocumentSheet doc={doc} />
         </div>
-      </Page>
-      <div className="hidden print:block">
-        <Receipt doc={doc} />
+        <aside aria-label={t('Follow-up')} className="flex min-w-0 flex-[1_1_min(320px,100%)] flex-col gap-6">
+          <DocumentPanel doc={doc} />
+          <DocumentHistory key={doc.id} doc={doc} />
+        </aside>
       </div>
-    </>
+    </Page>
   );
 }

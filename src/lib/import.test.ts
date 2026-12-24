@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { deflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { EXAMPLE_LIST, makeWorkbook } from '../components/import/example';
+import { EXAMPLE_LISTS, makeWorkbook } from '../components/import/example';
 import {
   changeColumn,
   checkLines,
@@ -226,8 +226,12 @@ describe('parseNumber', () => {
 describe('readList', () => {
   it('recognises titles in any order, with accents, capitals and a currency', () => {
     const list = readList([['QTÉ', 'Prix de vente (FCFA)', 'Désignation', 'Rayon', 'Code-barres', 'P.A', 'Réf.'], ['1', '2', '3', '4', '5', '6', '7']]);
-    expect(list.columns).toEqual({ quantity: 0, price: 1, name: 2, barcode: 4, cost: null, reference: 6 });
+    expect(list.columns).toEqual({ quantity: 0, price: 1, name: 2, barcode: 4, category: 3, cost: null, reference: 6 });
     expect(list.lines).toHaveLength(1);
+  });
+
+  it.each(['Type', 'CATÉGORIE', 'Categorie', 'Category', 'famille', 'Rayon'])('takes the column "%s" for the type', (title) => {
+    expect(readList([['Nom', title, 'PV'], ['Riz', 'Alimentation', '500']]).columns.category).toBe(1);
   });
 
   it('skips a heading above the titles', () => {
@@ -278,9 +282,12 @@ const check = (...values: Array<Partial<Line>>) => checkLines(values.map(line), 
 
 describe('checkLines', () => {
   it('checks the example list', () => {
-    const checked = checkLines(toLines(readList(EXAMPLE_LIST)), PRODUCTS);
+    const checked = checkLines(toLines(readList(EXAMPLE_LISTS.fr)), PRODUCTS);
     expect(checked.map((c) => c.problem ?? c.status)).toEqual(['existing', 'new', 'new', 'new', 'noPrice', 'new', 'existing', 'new', 'badBarcode', 'loss', 'new']);
     expect(checked[1].reference).toBe('TOM-001');
+    // The same problems on the same lines in English.
+    const english = checkLines(toLines(readList(EXAMPLE_LISTS.en)), PRODUCTS);
+    expect(english.map((c) => c.problem)).toEqual(checked.map((c) => c.problem));
   });
 
   it.each([
@@ -319,8 +326,13 @@ describe('checkLines', () => {
 
   it('never sends a quantity for a product already in the shop', () => {
     const [known, fresh] = check({ name: 'riz 25 KG', price: '14 800', quantity: '10' }, { name: 'Sel', price: '100', cost: '80', quantity: '2,5' });
-    expect(known.row).toEqual({ product_id: 'rice', name: 'riz 25 KG', reference: 'RIZ-001', barcode: null, cost: null, price: 14800, quantity: null });
-    expect(fresh.row).toEqual({ product_id: null, name: 'Sel', reference: 'SEL-001', barcode: null, cost: 80, price: 100, quantity: 2.5 });
+    expect(known.row).toEqual({ product_id: 'rice', name: 'riz 25 KG', reference: 'RIZ-001', barcode: null, category: null, cost: null, price: 14800, quantity: null });
+    expect(fresh.row).toEqual({ product_id: null, name: 'Sel', reference: 'SEL-001', barcode: null, category: null, cost: 80, price: 100, quantity: 2.5 });
+  });
+
+  it('sends the type without extra spaces, and nothing for an empty one', () => {
+    const list = readList([['Nom', 'Rayon', 'PV'], ['Sel', ' Produits  secs ', '100'], ['Thé', ' ', '200']]);
+    expect(checkLines(toLines(list), PRODUCTS).map((c) => c.row?.category)).toEqual(['Produits secs', null]);
   });
 
   it('saves nothing for empty lines, lines to correct and prices that did not change', () => {

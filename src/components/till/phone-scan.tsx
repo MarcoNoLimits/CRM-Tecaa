@@ -1,4 +1,4 @@
-import { formatNumber } from '../../lib/format';
+import { amount } from '../../lib/format';
 import { quantity } from '../../lib/documents';
 import { t } from '../../lib/i18n';
 import { ChargeButton } from './sale-panel';
@@ -13,15 +13,15 @@ export function PhoneScan({ notice, current, onCharge }: { notice: React.ReactNo
         <h2 className="type-title">{t('New sale')}</h2>
         {current.lines.length === 0 && <p className="border-t pt-3 text-text-tertiary">{t('Point the camera at the barcode')}</p>}
         <ul>
-          {current.lines.map(({ product, quantity: count }) => (
+          {current.lines.map(({ product, quantity: count }, i) => (
             <li key={product.id} className="flex items-center justify-between gap-3 border-t py-3">
               <div className="min-w-0">
                 <p className="break-words font-semibold">{product.name}</p>
                 <p className="type-small text-text-tertiary">
-                  {quantity(count)} × {formatNumber(Number(product.price), 2)}
+                  {quantity(count)} × {amount(product.price)}
                 </p>
               </div>
-              <span className="type-mono">{formatNumber(count * Number(product.price), 2)}</span>
+              <span className="type-mono">{amount(current.price.lines[i].gross)}</span>
             </li>
           ))}
         </ul>

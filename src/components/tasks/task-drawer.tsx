@@ -56,7 +56,7 @@ export function TaskDrawer({ open, onClose, entityId }: TaskDrawerProps) {
     <DrawerRoot open={open} onOpenChange={(next) => !next && onClose()}>
       <DrawerContent>
         <DrawerHeader>
-          <DrawerTitle>{entityId ? t('Edit Task') : t('New Task')}</DrawerTitle>
+          <DrawerTitle>{entityId ? t('Edit task') : t('New task')}</DrawerTitle>
           <DrawerDescription>{t('Something to do, for you or for a customer.')}</DrawerDescription>
         </DrawerHeader>
         {ready ? (
@@ -121,7 +121,7 @@ function TaskForm({ task, customer: linked, onClose }: { task?: TaskWithAssignee
           <Field label={t('What needs doing')} error={errors.title && t('Write what needs doing.')}>
             <Input placeholder={t('Call back about the order')} {...register('title')} />
           </Field>
-          <Field label={t('Do it on')}>
+          <Field label={t('Due on')}>
             <Input type="date" {...register('due_date')} />
           </Field>
           <Controller
@@ -170,6 +170,11 @@ function TaskForm({ task, customer: linked, onClose }: { task?: TaskWithAssignee
       <DrawerFooter>
         {task && (
           <ConfirmButton className="mr-auto" disabled={saving} onConfirm={() => remove.mutate(task.id, { onSuccess: onClose })} />
+        )}
+        {!task && (
+          <Button variant="secondary" onClick={onClose}>
+            {t('Cancel')}
+          </Button>
         )}
         <Button type="submit" form="task-form" isLoading={create.isPending || update.isPending}>
           {t('Save')}

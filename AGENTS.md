@@ -185,7 +185,8 @@ npm run preview      # Preview production build
 npm run test         # Vitest (unit + integration)
 npx playwright test  # E2E tests
 npm run lint         # Lint
-npx supabase db push          # Apply migrations to linked project
+# Migrations: apply only the missing ones, one at a time, when the owner asks. Never `db push`: it would replay 0001-0003,
+# which write to `public`, shared with other apps.
 npx supabase gen types typescript --linked  # Regenerate types from schema
 ```
 

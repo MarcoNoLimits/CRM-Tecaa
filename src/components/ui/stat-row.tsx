@@ -17,12 +17,21 @@ export function StatRow({ label, stats }: { label: string; stats: Stat[] }) {
         <div
           key={name}
           className={cn(
-            'flex flex-col gap-2 border-b border-r p-5',
+            'flex min-w-0 flex-col gap-2 border-b border-r p-4 sm:p-6',
             main ? 'flex-[2_1_320px] border-accent bg-accent text-on-accent' : 'flex-[1_1_220px] border-border-default',
           )}
         >
           <span>{name}</span>
-          <span className={cn(main ? 'type-amount' : 'type-title', tone === 'error' && 'text-error')}>{value}</span>
+          <span
+            className={cn(
+              main ? 'type-amount' : 'type-title',
+              // Millions would not fit a phone at the full size.
+              main && typeof value === 'string' && value.length > 13 && 'max-sm:[font:700_32px/40px_var(--font-display)]',
+              tone === 'error' && 'text-error',
+            )}
+          >
+            {value}
+          </span>
           {detail && <span className={cn('type-small', !main && 'text-text-tertiary')}>{detail}</span>}
         </div>
       ))}

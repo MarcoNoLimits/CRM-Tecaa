@@ -119,7 +119,7 @@ function Notes({ link }: { link: CustomerLink }) {
     <Section title={t('Notes and activities')}>
       <form onSubmit={save} className="flex flex-wrap items-end gap-3">
         <Field label={t('Add a note')} className="flex-[1_1_240px]">
-          <Input value={text} autoComplete="off" placeholder={t('For example: prefers to be called in the evening')} onChange={(e) => setText(e.target.value)} />
+          <Input value={text} autoComplete="off" placeholder={t('Call in the evening')} onChange={(e) => setText(e.target.value)} />
         </Field>
         <Button type="submit" variant="secondary" isLoading={create.isPending} disabled={!text.trim()}>
           {t('Add')}

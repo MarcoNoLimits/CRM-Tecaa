@@ -1,9 +1,11 @@
 import { Fragment, useEffect, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { useDeliveries, usePayDelivery } from '../../hooks/use-shop';
+import { useSearchParams } from 'react-router-dom';
+import { useDeliveries, useDelivery, usePayDelivery } from '../../hooks/use-shop';
 import { relativeDay } from '../../lib/dates';
 import { quantity } from '../../lib/documents';
 import { money } from '../../lib/format';
+import { errorText } from '../../lib/error-text';
 import { t } from '../../lib/i18n';
 import { cn } from '../../lib/utils';
 import type { DeliveryWithItems } from '../../types/schema';
@@ -11,8 +13,10 @@ import { Button, Message, Section, Segmented, Skeleton, TableBox, Tag } from '..
 
 const PAGE = 10;
 
-/** What suppliers brought lately, and what is still to pay them. */
-export function Deliveries() {
+const buttonId = (delivery: string) => `delivery-button-${delivery}`;
+
+/** What suppliers brought lately, and what is still to pay them. `ready` once the form above has its final height. */
+export function Deliveries({ ready }: { ready: boolean }) {
   const { data, isPending, isError, refetch } = useDeliveries(200);
   const pay = usePayDelivery();
   const [show, setShow] = useState<'all' | 'unpaid'>('all');
@@ -20,6 +24,22 @@ export function Deliveries() {
 
   const unpaid = (data ?? []).filter((delivery) => !delivery.paid);
   const listed = show === 'unpaid' ? unpaid : (data ?? []);
+  const rows = listed.slice(0, shown);
+
+  // /restock?delivery=ID opens that delivery, after the first ones when it is older.
+  const wantedId = useSearchParams()[0].get('delivery');
+  const inList = data?.find(({ id }) => id === wantedId);
+  const lookup = useDelivery(data && !inList ? wantedId : null);
+  const wanted = inList ?? lookup.data;
+  if (wanted && show === 'all' && !rows.some(({ id }) => id === wanted.id)) rows.push(wanted);
+  const found = ready && wanted ? wanted.id : null;
+  useEffect(() => {
+    const button = found && document.getElementById(buttonId(found));
+    if (!button) return;
+    button.scrollIntoView({ block: 'center' });
+    button.focus({ preventScroll: true });
+  }, [found]);
+
   const owed = unpaid.reduce((sum, delivery) => sum + Number(delivery.total), 0);
 
   return (
@@ -33,6 +53,8 @@ export function Deliveries() {
         </Message>
       )}
       {isPending && <Skeleton className="h-40" />}
+      {lookup.isError && <Message tone="error">{t("Couldn't load the deliveries. Check your connection.")}</Message>}
+      {lookup.data === null && <Message tone="error">{t('Delivery not found')}</Message>}
       {data?.length === 0 && <p className="text-text-tertiary">{t('Your deliveries will appear here once you have added one to the stock.')}</p>}
       {data && data.length > 0 && (
         <>
@@ -57,7 +79,7 @@ export function Deliveries() {
               </p>
             )}
           </div>
-          {pay.isError && <Message tone="error">{t((pay.error as Error).message)}</Message>}
+          {pay.isError && <Message tone="error">{errorText(pay.error)}</Message>}
           {listed.length === 0 ? (
             <p className="text-text-tertiary">{t('All your suppliers are paid.')}</p>
           ) : (
@@ -75,10 +97,11 @@ export function Deliveries() {
                   </tr>
                 </thead>
                 <tbody>
-                  {listed.slice(0, shown).map((delivery) => (
+                  {rows.map((delivery) => (
                     <DeliveryRows
                       key={delivery.id}
                       delivery={delivery}
+                      startOpen={delivery.id === wantedId}
                       paying={pay.isPending && pay.variables === delivery.id}
                       disabled={pay.isPending}
                       onPay={() => pay.mutate(delivery.id)}
@@ -101,21 +124,23 @@ export function Deliveries() {
 
 interface DeliveryRowsProps {
   delivery: DeliveryWithItems;
+  startOpen: boolean;
   paying: boolean;
   disabled: boolean;
   onPay: () => void;
 }
 
-function DeliveryRows({ delivery, paying, disabled, onPay }: DeliveryRowsProps) {
-  const [open, setOpen] = useState(false);
+function DeliveryRows({ delivery, startOpen, paying, disabled, onPay }: DeliveryRowsProps) {
+  const [open, setOpen] = useState(startOpen);
   const linesId = `delivery-${delivery.id}`;
   const items = [...delivery.delivery_items].sort((a, b) => a.position - b.position);
   return (
     <Fragment>
       <tr>
-        <th scope="row" className="!py-1">
+        <th scope="row" className="!py-2">
           <button
             type="button"
+            id={buttonId(delivery.id)}
             aria-expanded={open}
             aria-controls={open ? linesId : undefined}
             onClick={() => setOpen(!open)}
@@ -133,7 +158,7 @@ function DeliveryRows({ delivery, paying, disabled, onPay }: DeliveryRowsProps) 
         <td className="whitespace-nowrap">{relativeDay(delivery.created_at)}</td>
         <td className="type-mono">{delivery.supplier_invoice}</td>
         <td className="num type-mono">{money(delivery.total)}</td>
-        <td className="!py-1">{delivery.paid ? <Tag tone="green">{t('Paid')}</Tag> : <PayButton paying={paying} disabled={disabled} onPay={onPay} />}</td>
+        <td className="!py-2">{delivery.paid ? <Tag tone="green">{t('Paid')}</Tag> : <PayButton paying={paying} disabled={disabled} onPay={onPay} />}</td>
       </tr>
       {open && (
         <tr id={linesId}>
@@ -157,14 +182,9 @@ function DeliveryRows({ delivery, paying, disabled, onPay }: DeliveryRowsProps) 
   );
 }
 
-/** Paying cannot be undone, so it takes a second click. */
+/** Paying cannot be undone, so it takes a second click. Leaving the button, or Escape, cancels. */
 function PayButton({ paying, disabled, onPay }: Pick<DeliveryRowsProps, 'paying' | 'disabled' | 'onPay'>) {
   const [armed, setArmed] = useState(false);
-  useEffect(() => {
-    if (!armed) return;
-    const timer = setTimeout(() => setArmed(false), 4000);
-    return () => clearTimeout(timer);
-  }, [armed]);
 
   return (
     <span className="flex items-center gap-3">
@@ -175,10 +195,13 @@ function PayButton({ paying, disabled, onPay }: Pick<DeliveryRowsProps, 'paying'
         className="whitespace-nowrap"
         isLoading={paying}
         disabled={disabled}
-        onClick={() => {
+        onClick={(e) => {
           if (armed) onPay();
+          else e.currentTarget.focus();
           setArmed(!armed);
         }}
+        onBlur={() => setArmed(false)}
+        onKeyDown={(e) => e.key === 'Escape' && setArmed(false)}
       >
         {armed ? t('Click again to confirm') : t('Mark as paid')}
       </Button>

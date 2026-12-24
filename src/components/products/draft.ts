@@ -1,3 +1,4 @@
+import { errorKey } from '../../lib/error-text';
 import { nextReference, roundMoney } from '../../lib/pricing';
 import type { Product, ProductInput } from '../../types/schema';
 
@@ -116,4 +117,4 @@ export function draftToInput(draft: ProductDraft, supplierId: string | null, cur
 
 /** An English text for t(). Postgres answers a broken unique index with a code, not a sentence. */
 export const saveError = (error: unknown) =>
-  (error as { code?: string }).code === '23505' ? 'Two products have the same reference or barcode' : (error as Error).message;
+  (error as { code?: string }).code === '23505' ? 'Two products have the same reference or barcode' : errorKey(error);

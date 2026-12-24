@@ -2,7 +2,7 @@
 // every feature without an account and without touching the real database.
 const FLAG = 'crm-demo';
 /** Raise the number when the sample data changes shape, so open tabs start fresh. */
-export const DEMO_DATA_KEY = 'crm-demo-data-4';
+export const DEMO_DATA_KEY = 'crm-demo-data-5';
 
 function detect(): boolean {
   if (typeof window === 'undefined') return false;

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useDebts, useDocuments } from '../../hooks/use-shop';
 import { dayKey, daysLate } from '../../lib/dates';
-import { formatNumber } from '../../lib/format';
+import { amount } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import { cn } from '../../lib/utils';
 import type { Debts, DocumentWithDetails } from '../../types/schema';
@@ -80,7 +80,7 @@ function DebtorRow({ debtor, invoices, isLoading }: { debtor: Debtor; invoices?:
       ) : (
         <div className="min-w-0 flex-[1_1_140px]">{who}</div>
       )}
-      <span className="type-mono">{formatNumber(Number(debtor.owed), 2)}</span>
+      <span className="type-mono">{amount(debtor.owed)}</span>
       {invoices && invoices.length > 0 ? (
         <RemindButton
           className="w-full sm:w-40"

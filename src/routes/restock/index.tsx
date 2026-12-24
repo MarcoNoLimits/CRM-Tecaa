@@ -21,7 +21,7 @@ export default function RestockPage() {
           </Button>
         </Message>
       )}
-      <Deliveries />
+      <Deliveries ready={!isPending} />
     </Page>
   );
 }

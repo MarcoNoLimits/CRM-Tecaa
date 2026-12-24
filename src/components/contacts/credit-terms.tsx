@@ -45,7 +45,7 @@ export function CreditFields({ value, onChange }: { value: TermsDraft; onChange:
         <AmountInput value={value.limit} onChange={(limit) => onChange({ ...value, limit })} />
       </Field>
       <Field label={t('Usual discount, %')} error={!termsAreValid(value) && t('Enter a percentage from 0 to 100.')}>
-        <NumberInput value={value.discount} onChange={(discount) => onChange({ ...value, discount })} />
+        <NumberInput decimals={2} value={value.discount} onChange={(discount) => onChange({ ...value, discount })} />
       </Field>
     </>
   );

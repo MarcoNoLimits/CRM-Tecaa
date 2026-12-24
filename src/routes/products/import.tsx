@@ -5,6 +5,7 @@ import { StartStep } from '../../components/import/start-step';
 import { Button, Message, Page, PageHeader, Skeleton } from '../../components/ui';
 import { type ImportRow, useImportProducts, useOrg, useProducts, useUndoImport } from '../../hooks/use-shop';
 import { emptyLine, toLines } from '../../lib/import';
+import { errorText, resendText } from '../../lib/error-text';
 import { t } from '../../lib/i18n';
 
 /** Several products at once, in two steps: a list, then a check. Nothing is saved before the last button. */
@@ -13,6 +14,7 @@ export default function ImportProductsPage() {
   const currency = useOrg().data?.currency ?? 'XOF';
   const save = useImportProducts();
   const undo = useUndoImport();
+  const [id, setId] = useState(() => crypto.randomUUID());
   const [draft, setDraft] = useState<Draft | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
 
@@ -24,9 +26,17 @@ export default function ImportProductsPage() {
   };
   const saveRows = (rows: ImportRow[], skipped: number) => {
     undo.reset();
-    save.mutate({ p_rows: rows, p_update_prices: true }, { onSuccess: (saved) => setResult({ ...saved, skipped }) });
+    save.mutate(
+      { p_id: id, p_rows: rows, p_update_prices: true },
+      {
+        onSuccess: (saved) => {
+          setResult({ ...saved, skipped });
+          setId(crypto.randomUUID());
+        },
+      },
+    );
   };
-  const message = (error: Error | null) => error && t(error.message);
+  const message = (error: Error | null) => error && errorText(error);
 
   const subtitle = result
     ? undefined
@@ -64,7 +74,7 @@ export default function ImportProductsPage() {
             products={products.data}
             currency={currency}
             saving={save.isPending}
-            error={message(save.error as Error | null)}
+            error={save.error && resendText(save.error)}
             onSave={saveRows}
             onRestart={restart}
           />

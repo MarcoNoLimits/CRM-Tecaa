@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSaveProduct, useSuppliers } from '../../hooks/use-shop';
 import { money } from '../../lib/format';
 import { t } from '../../lib/i18n';
+import { cn } from '../../lib/utils';
 import type { Product } from '../../types/schema';
 import { Button } from '../ui';
 import { saveError } from './draft';
@@ -48,6 +49,10 @@ function SupplierFact({ product }: { product: Product }) {
   const [picked, setPicked] = useState('');
   const [newName, setNewName] = useState('');
   const [error, setError] = useState('');
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (open) box.current?.querySelector('select')?.focus();
+  }, [open]);
 
   const submit = async () => {
     setError('');
@@ -62,9 +67,9 @@ function SupplierFact({ product }: { product: Product }) {
   };
 
   return (
-    <div className="flex min-w-0 flex-col items-start gap-1 px-5 py-4">
+    <div className={cn('flex min-w-0 flex-col items-start gap-1 px-5 py-4', open && 'col-span-full')}>
       <dt className="type-small text-text-tertiary">{t('Supplier')}</dt>
-      <dd className="flex w-full min-w-0 flex-col items-start gap-2">
+      <dd ref={box} className="flex w-full min-w-0 flex-col items-start gap-2">
         {open ? (
           <>
             <ListOrNew

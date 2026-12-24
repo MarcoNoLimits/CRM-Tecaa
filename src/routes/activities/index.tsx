@@ -23,7 +23,7 @@ export default function ActivitiesIndex() {
       <PageHeader title={t('Activities')}>
         <Button onClick={() => openDrawer('activity')}>
           <Plus size={20} strokeWidth={1.5} aria-hidden />
-          {t('Log Activity')}
+          {t('Log an activity')}
         </Button>
       </PageHeader>
 
@@ -33,7 +33,7 @@ export default function ActivitiesIndex() {
         ) : (
           <>
             <Segmented
-              label={t('Activity Type')}
+              label={t('Type of activity')}
               className="max-w-[720px]"
               value={type}
               onChange={setType}

@@ -1,20 +1,39 @@
+import { getLanguage, type Language } from '../../lib/i18n';
 import type { Table } from '../../lib/import';
 
 /** A list as shops really keep them: short titles, a missing price, a barcode broken by Excel, a product sold at a loss. */
-export const EXAMPLE_LIST: Table = [
-  ['Désignation', 'Réf', 'Code barre', 'PA', 'PV', 'Qté'],
-  ['Riz 25 kg', 'RIZ-001', '6130012004518', '12600', '14800', '10'],
-  ['Tomate concentrée 400 g', '', '6130012011028', '450', '600', '48'],
-  ['Spaghetti 500 g', '', '6130012011035', '350', '500', '60'],
-  ['Café soluble 50 g', 'CAF-050', '6130012011042', '900', '1 200', '24'],
-  ['Mayonnaise 500 ml', '', '6130012011059', '1300', '', '12'],
-  ['Eau minérale 1,5 L', '', '6130012011066', '250', '350', '96'],
-  ['Sucre 1 kg', '', '6130012001180', '540', '675', '20'],
-  ['Sardines 125 g', '', '6130012011073', '400', '550', '72'],
-  ['Biscuits 100 g', '', '6,13001E+12', '120', '150', '100'],
-  ['Dentifrice 75 ml', '', '', '500', '450', '30'],
-  ['Couches taille 4', '', '6130012011097', '4800', '6000', '15'],
-];
+export const EXAMPLE_LISTS: Record<Language, Table> = {
+  fr: [
+    ['Désignation', 'Réf', 'Code barre', 'Type', 'PA', 'PV', 'Qté'],
+    ['Riz 25 kg', 'RIZ-001', '6130012004518', 'Alimentation', '12600', '14800', '10'],
+    ['Tomate concentrée 400 g', '', '6130012011028', 'Alimentation', '450', '600', '48'],
+    ['Spaghetti 500 g', '', '6130012011035', 'Alimentation', '350', '500', '60'],
+    ['Café soluble 50 g', 'CAF-050', '6130012011042', 'Alimentation', '900', '1 200', '24'],
+    ['Mayonnaise 500 ml', '', '6130012011059', 'Alimentation', '1300', '', '12'],
+    ['Eau minérale 1,5 L', '', '6130012011066', 'Boissons', '250', '350', '96'],
+    ['Sucre 1 kg', '', '6130012001180', 'Alimentation', '540', '675', '20'],
+    ['Sardines 125 g', '', '6130012011073', 'Alimentation', '400', '550', '72'],
+    ['Biscuits 100 g', '', '6,13001E+12', 'Alimentation', '120', '150', '100'],
+    ['Dentifrice 75 ml', '', '', '', '500', '450', '30'],
+    ['Couches taille 4', '', '6130012011097', 'Bébé', '4800', '6000', '15'],
+  ],
+  en: [
+    ['Product', 'Ref', 'Barcode', 'Type', 'Buying price', 'Selling price', 'Quantity'],
+    ['Rice 25 kg', 'RIC-001', '6130012004518', 'Food', '12600', '14800', '10'],
+    ['Tomato concentrate 400 g', '', '6130012011028', 'Food', '450', '600', '48'],
+    ['Macaroni 500 g', '', '6130012011035', 'Food', '350', '500', '60'],
+    ['Ground coffee 50 g', 'COF-050', '6130012011042', 'Food', '900', '1,200', '24'],
+    ['Mayonnaise 500 ml', '', '6130012011059', 'Food', '1300', '', '12'],
+    ['Still water 1.5 L', '', '6130012011066', 'Drinks', '250', '350', '96'],
+    ['Sugar 1 kg', '', '6130012001180', 'Food', '540', '675', '20'],
+    ['Sardines 125 g', '', '6130012011073', 'Food', '400', '550', '72'],
+    ['Biscuits 100 g', '', '6.13001E+12', 'Food', '120', '150', '100'],
+    ['Toothpaste 75 ml', '', '', '', '500', '450', '30'],
+    ['Diapers size 4', '', '6130012011097', 'Baby', '4800', '6000', '15'],
+  ],
+};
+
+export const exampleList = () => EXAMPLE_LISTS[getLanguage()];
 
 const escapeXml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 

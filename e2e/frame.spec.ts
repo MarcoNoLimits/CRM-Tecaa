@@ -43,7 +43,7 @@ test.describe('Connexion', () => {
     await expect(page.getByText('Écrivez votre mot de passe')).toBeVisible();
 
     await fill(page, 'awa@example.com', 'secret');
-    await expect(page.getByRole('alert')).toContainText('Impossible de joindre la base de données');
+    await expect(page.getByRole('alert')).toContainText('Pas de connexion');
 
     await page.route(/auth\/v1\/token/, (route) =>
       route.fulfill(json({ error_code: 'invalid_credentials', msg: 'Invalid login credentials' }, 400)),
@@ -87,7 +87,7 @@ test.describe('Accès', () => {
   test('propose de réessayer quand la base est injoignable', async ({ page }) => {
     test.slow();
     await page.goto('/dashboard');
-    await expect(page.getByRole('heading', { name: 'La base de données est injoignable' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('heading', { name: 'L’application ne répond pas' })).toBeVisible({ timeout: 15_000 });
     // It tries again by itself first.
     const retry = page.getByRole('button', { name: 'Réessayer' });
     await expect(retry).toBeEnabled({ timeout: 25_000 });
@@ -149,6 +149,8 @@ test.describe('Raccourcis', () => {
 
     const link = page.getByRole('link', { name: 'Produits' });
     await link.focus();
+    // A letter counts only alone: a barcode reader types several at once.
+    await page.waitForTimeout(300);
     await page.keyboard.press('c');
     const form = page.getByRole('dialog', { name: /client/ });
     await expect(form).toBeVisible();

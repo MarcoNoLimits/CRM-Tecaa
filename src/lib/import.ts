@@ -175,10 +175,10 @@ interface Tag {
   text: string;
 }
 
-/** Walks through the tags once, in order. No DTD is ever read, so entities can't multiply. */
+/** Walks through the tags once, in order. Names are kept short so a hostile file can't slow the search down. No DTD is ever read, so entities can't multiply. */
 function* tags(xml: string): Generator<Tag> {
   if (/<!(?:DOCTYPE|ENTITY)/i.test(xml)) throw fail('unreadable');
-  for (const [, closing, name, attributes, text] of xml.matchAll(/<(\/?)(?:[\w-]+:)?([\w-]+)([^<>]*)>([^<]*)/g)) {
+  for (const [, closing, name, attributes, text] of xml.matchAll(/<(\/?)(?:[\w-]{1,40}:)?([\w-]{1,40})([^<>]*)>([^<]*)/g)) {
     yield { name, closing: closing !== '', single: attributes.endsWith('/'), attributes, text };
   }
 }
@@ -280,7 +280,7 @@ export async function readFile(file: Pick<File, 'size' | 'arrayBuffer'>): Promis
 
 // ── Columns ─────────────────────────────────────────────────────────────────
 
-export const FIELDS = ['name', 'reference', 'barcode', 'cost', 'price', 'quantity'] as const;
+export const FIELDS = ['name', 'reference', 'barcode', 'category', 'cost', 'price', 'quantity'] as const;
 export type ImportField = (typeof FIELDS)[number];
 /** For each field, which column of the list it comes from. */
 export type Columns = Record<ImportField, number | null>;
@@ -289,6 +289,7 @@ const TITLES: Record<ImportField, string[]> = {
   name: ['nom', 'designation', 'produit', 'article', 'libelle', 'nom du produit', 'nom produit', 'description', 'name', 'product', 'nome', 'descricao'],
   reference: ['reference', 'ref', 'code', 'code article', 'code produit', 'sku', 'referencia'],
   barcode: ['code barres', 'code barre', 'codebarre', 'codebarres', 'code a barres', 'ean', 'ean13', 'gtin', 'barcode', 'codigo de barras'],
+  category: ['type', 'categorie', 'category', 'famille', 'rayon'],
   cost: ['prix d achat', 'prix achat', 'pa', 'achat', 'cout', 'cost', 'buying price', 'preco de custo', 'preco fornecedor'],
   price: ['prix de vente', 'prix vente', 'pv', 'vente', 'prix', 'prix unitaire', 'pu', 'price', 'selling price', 'pvp', 'preco'],
   quantity: ['quantite', 'qte', 'stock', 'quantite en stock', 'qty', 'quantity', 'qtd', 'nombre'],
@@ -305,7 +306,7 @@ export const plain = (text: Cell) =>
 
 function recognise(titles: Cell[]): Columns {
   const known = titles.map((title) => plain(title).replace(/(?: (?:en|f|fcfa|cfa|xof|ttc))+$/, ''));
-  const columns: Columns = { name: null, reference: null, barcode: null, cost: null, price: null, quantity: null };
+  const columns: Columns = { name: null, reference: null, barcode: null, category: null, cost: null, price: null, quantity: null };
   const used = new Set<number>();
   for (const field of FIELDS) {
     for (const word of TITLES[field]) {
@@ -390,7 +391,7 @@ function readField(line: Cell[], field: ImportField, column: number | null, curr
   return field === 'reference' ? text.toUpperCase() : text;
 }
 
-export const emptyLine = (id: number): Line => ({ id, source: null, name: '', reference: '', barcode: '', cost: '', price: '', quantity: '' });
+export const emptyLine = (id: number): Line => ({ id, source: null, name: '', reference: '', barcode: '', category: '', cost: '', price: '', quantity: '' });
 
 export function toLines({ lines, columns }: ProductList, currency = 'XOF'): Line[] {
   return lines.map((cells, i) => {
@@ -471,7 +472,7 @@ export function checkLines(lines: Line[], products: KnownProduct[], currency = '
     if (keys.some((key) => seen.has(key))) return fix('duplicate', 'name');
     for (const key of keys) seen.add(key);
 
-    const row: ImportRow = { product_id: product?.id ?? null, name, reference, barcode: barcode || null, cost, price, quantity: product ? null : quantity };
+    const row: ImportRow = { product_id: product?.id ?? null, name, reference, barcode: barcode || null, category: line.category.trim() || null, cost, price, quantity: product ? null : quantity };
     if (product) {
       const changesPrice = price !== Number(product.price) || (cost !== null && cost !== Number(product.cost));
       return { line, status: 'existing', reference, row, changesPrice };

@@ -47,8 +47,10 @@ export const importTexts: Record<string, string> = {
   'Column {number}': 'Colonne {number}',
   'Column {number} ({sample})': 'Colonne {number} ({sample})',
   'No column': 'Aucune',
+  'Choose a column.': 'Choisissez une colonne.',
+  'Check your list': 'Vérifiez votre liste',
   'Excel shortened some barcodes and their digits are lost. Type or scan them again, or in Excel set that column to Text and export the list again.':
-    'Excel a raccourci des codes-barres et leurs chiffres sont perdus. Tapez-les ou scannez-les à nouveau, ou mettez cette colonne au format Texte dans la liste d’origine.',
+    'Excel a raccourci des codes-barres et leurs chiffres sont perdus. Tapez-les ou scannez-les à nouveau ici.',
   'Lines to show': 'Lignes à montrer',
   'All ({count})': 'Tout ({count})',
   'To correct ({count})': 'À corriger ({count})',

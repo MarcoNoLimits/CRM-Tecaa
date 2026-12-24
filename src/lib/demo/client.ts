@@ -60,6 +60,7 @@ const ON_DELETE: Partial<Record<Table, Array<[table: Table, column: string, acti
   pipeline_stages: [['deals', 'stage_id', 'null']],
   products: [
     ['document_items', 'product_id', 'null'],
+    ['document_charges', 'product_id', 'null'],
     ['stock_movements', 'product_id', 'cascade'],
     ['serials', 'product_id', 'cascade'],
     ['delivery_items', 'product_id', 'null'],
@@ -236,7 +237,7 @@ class DemoQuery implements PromiseLike<Result> {
           updated_at: now,
           ...DEFAULTS[this.table],
           ...values,
-          id: crypto.randomUUID(),
+          id: (values.id as string | undefined) ?? crypto.randomUUID(),
         });
         setRows(this.table, [...rows(this.table), row]);
         return row;
@@ -284,6 +285,9 @@ class DemoQuery implements PromiseLike<Result> {
     if (this.table === 'products') return checkProduct(db(), row as unknown as Product) as unknown as Row;
     if (this.table === 'suppliers' && rows('suppliers').some((other) => other.name === row.name && other.id !== row.id)) {
       throw new Error('This supplier already exists');
+    }
+    if (this.table === 'orgs' && rows('documents').length > 0 && rows('orgs').some((org) => org.id === row.id && org.currency !== row.currency)) {
+      throw new Error('The currency can no longer be changed');
     }
     return row;
   }

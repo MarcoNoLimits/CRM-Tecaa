@@ -1,15 +1,14 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { DocumentForm, type Start } from '../../components/new-document/document-form';
-import type { Customer } from '../../components/shop/customer-picker';
+import { type Customer, fromContact } from '../../components/shop/customer-picker';
 import { Button, Message, Page, PageHeader, Skeleton } from '../../components/ui';
 import { useCompany } from '../../hooks/use-companies';
 import { useContact } from '../../hooks/use-contacts';
 import { useDeal } from '../../hooks/use-deals';
-import { useDocument, useOrg, useProducts } from '../../hooks/use-shop';
-import { fullName } from '../../lib/documents';
+import { useDocument, useLeftOn, useOrg, useProducts } from '../../hooks/use-shop';
 import { t } from '../../lib/i18n';
-import { kindFrom } from '../../lib/new-document';
+import { kindFrom, leftType } from '../../lib/new-document';
 
 const customerNamed = (contactId: string | null, companyId: string | null, names: Array<string | null | undefined>): Customer | null =>
   contactId || companyId ? { contactId, companyId, name: names.filter(Boolean).join(', ') } : null;
@@ -30,16 +29,23 @@ export default function NewDocumentPage() {
   const source = useDocument(params.get('source'));
   const copy = useDocument(params.get('copy'));
   const deal = useDeal(params.get('deal') ?? '');
-  const contact = useContact(params.get('contact') ?? '');
+  // The person of a lead is read too: it says which company they buy for.
+  const contactId = params.get('contact') ?? deal.data?.contact_id ?? null;
+  const contact = useContact(contactId ?? '');
   const company = useCompany(params.get('company') ?? '');
+
+  // An order may already be partly delivered or invoiced: what remains depends on the document being made.
+  const remaining = leftType(kind);
+  const left = useLeftOn(params.get('source') && remaining ? [params.get('source')!] : [], remaining ?? 'invoice');
 
   const needed = [
     products,
     org,
     ...(params.get('source') ? [source] : []),
+    ...(params.get('source') && remaining ? [left] : []),
     ...(params.get('copy') ? [copy] : []),
     ...(params.get('deal') ? [deal] : []),
-    ...(params.get('contact') ? [contact] : []),
+    ...(contactId ? [contact] : []),
     ...(params.get('company') ? [company] : []),
   ];
   const failed = needed.filter((query) => query.isError && !query.data);
@@ -49,11 +55,14 @@ export default function NewDocumentPage() {
     const lead = deal.data;
     return {
       customer:
-        customerNamed(contact.data?.id ?? null, company.data?.id ?? null, [company.data?.name, contact.data && fullName(contact.data)]) ??
+        (params.get('contact') && contact.data ? fromContact(contact.data) : null) ??
+        customerNamed(null, company.data?.id ?? null, [company.data?.name]) ??
         (from && customerNamed(from.contact_id, from.company_id, [from.customer_name])) ??
-        (lead && customerNamed(lead.contact_id, lead.company_id, [lead.companies?.name, lead.contacts && fullName(lead.contacts)])) ??
+        (contact.data ? fromContact(contact.data) : null) ??
+        (lead && customerNamed(null, lead.company_id, [lead.companies?.name])) ??
         null,
       source: source.data ?? null,
+      left: (remaining && left.data) ?? null,
       copy: copy.data ?? null,
       request: lead ? { name: lead.title, price: lead.value ? String(Number(lead.value)) : '' } : null,
       lead: lead ?? null,
@@ -73,7 +82,7 @@ export default function NewDocumentPage() {
         </Message>
       ) : needed.every((query) => query.data) ? (
         <DocumentForm
-          key={[round, ...['source', 'copy', 'deal', 'contact', 'company'].map((name) => params.get(name))].join()}
+          key={[round, params.get('source') && remaining, ...['source', 'copy', 'deal', 'contact', 'company'].map((name) => params.get(name))].join()}
           kind={kind}
           onKind={(type) => {
             params.set('type', type);

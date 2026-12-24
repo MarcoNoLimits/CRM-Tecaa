@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Download, MessageSquare, Printer } from 'lucide-react';
 import { useDocument, useOrg } from '../../hooks/use-shop';
 import { documentText, whatsappLink } from '../../lib/documents';
@@ -6,6 +7,7 @@ import { t } from '../../lib/i18n';
 import { documentPdf, downloadFile } from '../../lib/pdf';
 import type { DocumentWithDetails } from '../../types/schema';
 import { Button, DropdownMenuContent, DropdownMenuItem, DropdownMenuRoot, DropdownMenuTrigger } from '../ui';
+import { Receipt } from './receipt';
 
 const icon = { size: 20, strokeWidth: 1.5, className: 'shrink-0', 'aria-hidden': true } as const;
 
@@ -13,14 +15,16 @@ interface DocumentActionsProps {
   doc: DocumentWithDetails;
   /** Two white buttons, for a screen whose green button is something else. */
   quiet?: boolean;
+  /** Other white buttons, beside the one that prints. */
+  children?: React.ReactNode;
 }
 
 /**
  * Send, save or print. Phones can hand the PDF straight to WhatsApp through the share sheet; computers
- * can't, so there the PDF downloads and WhatsApp opens with the text ready. Printing needs a <Receipt>
- * on the page: it is the only thing printed.
+ * can't, so there the PDF downloads and WhatsApp opens with the text ready. Printing gives the
+ * receipt alone: it waits outside the page, which is left out (see app.css).
  */
-export function DocumentActions({ doc, quiet = false }: DocumentActionsProps) {
+export function DocumentActions({ doc, quiet = false, children }: DocumentActionsProps) {
   const { data: org } = useOrg();
   // A credit note names the invoice it cancels.
   const { data: source } = useDocument(doc.type === 'credit_note' ? doc.source_id : null);
@@ -66,12 +70,20 @@ export function DocumentActions({ doc, quiet = false }: DocumentActionsProps) {
     ? sent ? t('Receipt sent') : t('Send receipt on WhatsApp')
     : sent ? t('Sent') : t('Send on WhatsApp');
 
-  const buttons = (
+  const sendButton = (
+    <Button
+      variant={quiet ? 'secondary' : 'primary'}
+      size={quiet ? 'md' : 'lg'}
+      className={quiet ? undefined : 'px-2'}
+      disabled={!org || file === undefined}
+      onClick={send}
+    >
+      <MessageSquare {...icon} />
+      {label}
+    </Button>
+  );
+  const printMenu = (
     <>
-      <Button variant={quiet ? 'secondary' : 'primary'} disabled={!org || file === undefined} onClick={send}>
-        <MessageSquare {...icon} />
-        {label}
-      </Button>
       <DropdownMenuRoot>
         <DropdownMenuTrigger asChild>
           <Button variant="secondary">{t('Print or PDF')}</Button>
@@ -87,7 +99,29 @@ export function DocumentActions({ doc, quiet = false }: DocumentActionsProps) {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenuRoot>
+      {createPortal(
+        <div className="print-alone hidden print:block">
+          <Receipt doc={doc} />
+        </div>,
+        document.body,
+      )}
     </>
   );
-  return quiet ? buttons : <div className="flex flex-col gap-3">{buttons}</div>;
+  if (quiet) {
+    return (
+      <>
+        {sendButton}
+        {printMenu}
+      </>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-3">
+      {sendButton}
+      <div className="flex flex-wrap gap-3 [&>*]:flex-auto">
+        {printMenu}
+        {children}
+      </div>
+    </div>
+  );
 }

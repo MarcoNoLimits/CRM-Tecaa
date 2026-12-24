@@ -489,8 +489,25 @@ export interface ShopDocument {
   /** 'invoiced': a quote, order or delivery note that invoice_id charged for. 'cancelled': an invoice with a credit note. */
   status: 'issued' | 'invoiced' | 'cancelled';
   invoice_id: string | null;
+  /** For a delivery or transport note: the order, quote or first note whose goods it brings. */
+  origin_id?: string | null;
+  /** Tells a retry from another sale with the same id. Only the database and the demo use it. */
+  sent?: string | null;
   created_at: string;
 }
+
+/** How much of a quote, order or note an invoice charged for. */
+export interface DocumentCharge {
+  id: string;
+  invoice_id: string;
+  document_id: string;
+  product_id: string | null;
+  name: string;
+  quantity: number;
+}
+
+/** What a document still has to charge or deliver, one row per product. */
+export type LeftOn = Pick<DocumentCharge, 'document_id' | 'product_id' | 'name' | 'quantity'>;
 
 export type DocumentWithDetails = ShopDocument & {
   contacts: Pick<Contact, 'id' | 'phone' | 'email'> | null;
@@ -526,6 +543,7 @@ export interface Delivery {
   supplier_invoice: string | null;
   total: number;
   paid: boolean;
+  sent?: string | null;
   created_at: string;
 }
 
@@ -586,7 +604,7 @@ export interface ShopSummary {
   owed: number;
   unpaid: number;
   low_stock: number;
-  top: Array<{ name: string; quantity: number; total: number }>;
+  top: Array<{ product_id: string | null; name: string; quantity: number; total: number }>;
 }
 
 export interface ShopReport {
@@ -594,7 +612,7 @@ export interface ShopReport {
   sales: number;
   profit: number;
   /** Best sellers first. */
-  products: Array<{ name: string; reference: string | null; quantity: number; total: number; profit: number }>;
+  products: Array<{ product_id: string | null; name: string; reference: string | null; quantity: number; total: number; profit: number }>;
   /** 'credit' is what is still owed on these sales, so the list adds up to `sold`. */
   methods: Array<{ method: PaymentMethod | 'credit'; total: number }>;
 }

@@ -163,6 +163,10 @@
     overflow: visible !important;
   }
 
+  body:has(> .print-alone) > #root {
+    display: none;
+  }
+
   [role='dialog'] {
     position: static !important;
   }

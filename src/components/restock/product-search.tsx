@@ -8,12 +8,13 @@ import { Field, Input } from '../ui';
 
 interface ProductSearchProps {
   products: Product[];
+  error?: string | false;
   onPick: (product: Product) => void;
   /** Enter on something that looks like a barcode, as a USB scanner does. */
   onCode: (code: string) => void;
 }
 
-export function ProductSearch({ products, onPick, onCode }: ProductSearchProps) {
+export function ProductSearch({ products, error, onPick, onCode }: ProductSearchProps) {
   const [typed, setTyped] = useState('');
   const found = searchProducts(products, typed);
 
@@ -29,7 +30,7 @@ export function ProductSearch({ products, onPick, onCode }: ProductSearchProps) 
 
   return (
     <div className="flex flex-col">
-      <Field label={t('Add a product')}>
+      <Field label={t('Add a product')} error={error}>
         <Input
           type="search"
           autoComplete="off"

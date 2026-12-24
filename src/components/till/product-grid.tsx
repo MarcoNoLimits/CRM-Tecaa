@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { formatNumber } from '../../lib/format';
+import { amount } from '../../lib/format';
 import { quantity } from '../../lib/documents';
 import { t } from '../../lib/i18n';
 import { cn } from '../../lib/utils';
@@ -55,7 +55,7 @@ function ProductCard({ product, inSale, onAdd }: { product: Product; inSale: num
     >
       <span className="line-clamp-3 w-full break-words font-semibold">{product.name}</span>
       <span className="flex w-full flex-wrap items-center justify-between gap-x-2">
-        <span className="type-mono">{formatNumber(Number(product.price), 2)}</span>
+        <span className="type-mono">{amount(product.price)}</span>
         <span className={cn('type-small', level === 'low' && inSale === 0 && 'text-warning')}>{note}</span>
       </span>
     </button>

@@ -10,11 +10,11 @@ export interface PricedLine {
   discount_unit?: DiscountUnit | null;
 }
 
-/** Francs and kwanzas have no cents. Halves round up, as in Postgres. */
+/** Francs and kwanzas have no cents. Halves round away from zero, as in Postgres. */
 export function roundMoney(amount: number, currency = 'XOF'): number {
   const factor = currency === 'EUR' || currency === 'USD' ? 100 : 1;
-  // toFixed removes noise such as 14.499999999999998 before rounding.
-  return Math.round(Number((amount * factor).toFixed(6))) / factor;
+  // toFixed removes noise such as 14.499999999999998 before rounding. Adding 0 turns -0 into 0.
+  return (Math.sign(amount) * Math.round(Number((Math.abs(amount) * factor).toFixed(6)))) / factor + 0;
 }
 
 export const TOO_MUCH_DISCOUNT = 'The discount is larger than the total';
@@ -40,14 +40,15 @@ export interface Totals {
 export function documentTotals(items: PricedLine[], discount = 0, unit: DiscountUnit = 'amount', currency = 'XOF'): Totals {
   let error: string | null = null;
   const lines = items.map((item) => {
-    const gross = roundMoney(item.quantity * item.unit_price, currency);
-    const off = cut(gross, item.discount ?? 0, item.discount_unit ?? 'amount', currency);
+    // A quantity has 3 decimals and a price 2: rounded first, as they are when saved.
+    const gross = roundMoney(Number(item.quantity.toFixed(3)) * roundMoney(item.unit_price, 'EUR'), currency);
+    const off = cut(gross, roundMoney(item.discount ?? 0, 'EUR'), item.discount_unit ?? 'amount', currency);
     error ??= off.error;
     return { gross, discount: off.amount, total: roundMoney(gross - off.amount, currency) };
   });
   const gross = lines.reduce((sum, line) => sum + line.gross, 0);
   const net = lines.reduce((sum, line) => sum + line.total, 0);
-  const off = cut(net, discount, unit, currency);
+  const off = cut(net, roundMoney(discount, 'EUR'), unit, currency);
   return {
     lines,
     gross: roundMoney(gross, currency),

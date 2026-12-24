@@ -1,5 +1,10 @@
+import { useEffect } from 'react';
+
 /** A page outside the app's frame: the login, and what stops someone from getting in. */
 export function PlainPage({ title, text, children }: { title: string; text?: string; children?: React.ReactNode }) {
+  useEffect(() => {
+    document.title = `${title} · CRM Tecaa`;
+  }, [title]);
   return (
     <div className="flex min-h-dvh flex-col bg-bg-primary">
       <div aria-hidden className="h-1 shrink-0 bg-flow" />

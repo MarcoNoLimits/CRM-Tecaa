@@ -29,7 +29,8 @@ export function Checkbox({
       className={cn(
         // The box is 24px; the invisible edge around it makes 44px to tap.
         'relative flex size-6 shrink-0 items-center justify-center border border-border-strong bg-bg-surface transition-colors',
-        "after:absolute after:-inset-2.5 after:content-['']",
+        // Counted from inside the 1px border.
+        "after:absolute after:-inset-[11px] after:content-['']",
         'data-[state=checked]:bg-accent data-[state=checked]:border-accent',
         'data-[state=indeterminate]:bg-accent data-[state=indeterminate]:border-accent',
         'disabled:pointer-events-none disabled:opacity-50',

@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
 import { supabase } from '../lib/supabase';
+import { useSaleStore } from '../components/till/sale-store';
+import { forgetDraft } from '../lib/restock';
 import { useAuthStore } from '../stores/auth-store';
 
 export function useAuth() {
@@ -15,7 +17,12 @@ export function useAuth() {
     // Listen for auth changes
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      // The next person on this computer must not find the customer or the supplier of the last one.
+      if (event === 'SIGNED_OUT') {
+        useSaleStore.getState().reset();
+        forgetDraft();
+      }
       setSession(session);
       setLoading(false);
     });
@@ -38,7 +45,8 @@ export function useAuth() {
   };
 
   const signOut = async () => {
-    const { error } = await supabase.auth.signOut();
+    // Only here: the shop's other phones and tills stay signed in.
+    const { error } = await supabase.auth.signOut({ scope: 'local' });
     if (error) throw error;
   };
 

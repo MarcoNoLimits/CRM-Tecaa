@@ -8,6 +8,7 @@ import type {
   DiscountUnit,
   DocumentType,
   DocumentWithDetails,
+  LeftOn,
   Org,
   PaymentMethod,
   Product,
@@ -97,22 +98,30 @@ export function useProduct(id: string | null | undefined) {
   });
 }
 
-/** Creates or changes a product and returns its id. `stock` is only used for a new product. */
+/**
+ * Creates or changes a product and returns its id. A new product gets `newId`, made when the form opens:
+ * when the first answer was lost, trying again finds the product instead of adding it twice.
+ */
 export function useSaveProduct() {
   return useMutation({
-    mutationFn: async ({ id, stock, ...values }: ProductInput & { id?: string; stock?: number }): Promise<string> => {
-      if (id) {
-        const { error } = await supabase
+    mutationFn: async ({ id, newId, ...values }: ProductInput & { id?: string; newId?: string }): Promise<string> => {
+      const update = (product: string) =>
+        supabase
           .from('products')
           .update({ ...values, updated_at: new Date().toISOString() })
-          .eq('id', id);
+          .eq('id', product)
+          .select('id');
+      if (id) {
+        const { error } = await update(id);
         if (error) throw error;
         return id;
       }
-      const { data, error } = await supabase.from('products').insert(values).select('id').single();
-      if (error) throw error;
-      if (stock) await callShop('adjust_stock', { p_product: data.id, p_change: stock, p_reason: 'restock' });
-      return data.id as string;
+      const { data, error } = await supabase.from('products').insert({ ...values, id: newId }).select('id').single();
+      if (!error) return data.id as string;
+      if (error.code !== '23505' || !newId) throw error;
+      const again = await update(newId);
+      if (again.error || again.data.length === 0) throw error;
+      return newId;
     },
   });
 }
@@ -156,10 +165,10 @@ export interface ImportRow {
   quantity?: number | null;
 }
 
-/** Saves all rows or none. The id returned undoes the import. */
+/** Saves all rows or none. The id undoes the import. Made in the browser, it also makes sure a retry adds nothing twice. */
 export const useImportProducts = () =>
   useMutation({
-    mutationFn: (args: { p_rows: ImportRow[]; p_update_prices: boolean }) =>
+    mutationFn: (args: { p_id: string; p_rows: ImportRow[]; p_update_prices: boolean }) =>
       callShop<{ id: string; added: number; updated: number }>('import_products', args),
   });
 
@@ -189,6 +198,8 @@ export function useStockMovements(productId: string | null | undefined, limit = 
 export const useAdjustStock = () =>
   useMutation({
     mutationFn: (args: {
+      /** One for each change, so a retry never moves the stock twice. */
+      p_id: string;
       p_product: string;
       p_change: number;
       p_reason: 'restock' | 'removal' | 'correction';
@@ -237,6 +248,19 @@ export function useDeliveries(limit = 20) {
         .limit(limit);
       if (error) throw error;
       return data as unknown as DeliveryWithItems[];
+    },
+  });
+}
+
+/** One delivery by its id, null when there is none. For a link to one that is older than the list. */
+export function useDelivery(id: string | null) {
+  return useQuery({
+    queryKey: ['deliveries', 'one', id],
+    enabled: id !== null,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('deliveries').select('*, delivery_items(*)').eq('id', id as string);
+      if (error) throw error;
+      return (data as unknown as DeliveryWithItems[])[0] ?? null;
     },
   });
 }
@@ -371,15 +395,38 @@ export interface NewDocument {
   p_route?: string | null;
 }
 
+/** The document is in the database; only reading it back failed. */
+export class SavedError extends Error {
+  constructor(readonly documentId: string) {
+    super('It was saved, but it cannot be shown right now');
+  }
+}
+
 /** The one door for every sale and document. */
 export const useCreateDocument = () =>
   useMutation({
-    mutationFn: async (doc: NewDocument) => fetchDocument(await callShop<string>('create_document', doc)),
+    mutationFn: async (doc: NewDocument) => {
+      const id = await callShop<string>('create_document', doc);
+      try {
+        return await fetchDocument(id).catch(() => fetchDocument(id));
+      } catch {
+        throw new SavedError(id);
+      }
+    },
   });
+
+/** What is still to invoice or to deliver on these documents. Nothing is asked when there are none. */
+export function useLeftOn(documents: string[], type: 'invoice' | 'delivery_note' | 'transport_note') {
+  return useQuery({
+    queryKey: ['documents', 'left', type, documents],
+    queryFn: () => callShop<LeftOn[]>('left_on', { p_documents: documents, p_type: type }),
+    enabled: documents.length > 0,
+  });
+}
 
 export const useAddPayment = () =>
   useMutation({
-    mutationFn: (args: { p_document: string; p_method: PaymentMethod; p_amount: number }) => callShop('add_payment', args),
+    mutationFn: (args: { p_id: string; p_document: string; p_method: PaymentMethod; p_amount: number }) => callShop('add_payment', args),
   });
 
 export const useChangePaymentMethod = () =>

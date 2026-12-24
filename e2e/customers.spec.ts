@@ -18,10 +18,10 @@ test.describe('Customers', () => {
 
     const form = page.getByRole('complementary', { name: 'Ajouter un client' });
     await form.getByRole('button', { name: 'Enregistrer le client' }).click();
-    await expect(form.getByText('Entrez un nom.')).toBeVisible();
+    await expect(form.getByText('Écrivez un nom.')).toBeVisible();
     await form.getByLabel('Nom').fill('Zuleïca Ben Test');
     await form.getByLabel('Numéro WhatsApp').fill('+223 70 11 22 33');
-    await form.getByRole('button', { name: 'Ajouter crédit et remise' }).click();
+    await form.getByRole('button', { name: 'Ajouter un crédit ou une remise' }).click();
     await form.getByLabel('Délai de paiement').selectOption('15');
     await form.getByLabel('Peut devoir jusqu’à').fill('250000');
     await form.getByLabel('Remise habituelle').fill('5');
@@ -29,7 +29,7 @@ test.describe('Customers', () => {
     await expect(page.getByText('Zuleïca Ben Test est enregistré.')).toBeVisible();
     await expect(page.getByText('241 clients')).toBeVisible();
 
-    await page.getByRole('searchbox', { name: 'Rechercher un client…' }).fill('test zuleica');
+    await page.getByRole('searchbox', { name: 'Chercher un client' }).fill('test zuleica');
     const row = page.getByRole('row', { name: /Zuleïca/ });
     await expect(row).toContainText('Ne doit rien');
     await expect(row).toContainText(/15\sjours/);
@@ -76,7 +76,7 @@ test.describe('Customers', () => {
     const name = await link.innerText();
     await link.click();
     const popup = page.waitForEvent('popup');
-    await page.getByRole('button', { name: `Relancer ${name}` }).click();
+    await page.getByRole('button', { name: new RegExp(`^Relancer.*${name}`) }).click();
     await popup;
     await expect(page.getByText(/^Dernière relance/)).toBeVisible();
     await page.getByRole('button', { name: 'Supprimer le client' }).click();

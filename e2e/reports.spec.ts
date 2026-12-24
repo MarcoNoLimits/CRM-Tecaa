@@ -16,7 +16,7 @@ test.describe('Rapports', () => {
     await page.getByRole('button', { name: 'Ce mois' }).click();
     await expect(figures).not.toHaveText(today, { useInnerText: true });
     await expect(page.getByRole('heading', { name: 'Meilleures ventes' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Modes de paiement' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Comment ces ventes ont été payées' })).toBeVisible();
 
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Exporter vers Excel' }).click();

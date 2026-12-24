@@ -35,7 +35,7 @@ export default function ContactsPage() {
               <CustomerList
                 label={t('Customers')}
                 column={t('Customer')}
-                searchLabel={t('Search customers…')}
+                searchLabel={t('Find a customer')}
                 rows={customerRows(contacts.data, companies.data, debts.data)}
               />
             ) : (

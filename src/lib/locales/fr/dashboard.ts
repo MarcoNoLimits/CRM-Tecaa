@@ -14,7 +14,6 @@ export const dashboard: Record<string, string> = {
   'Sales per week, {currency}': 'Ventes par semaine, {currency}',
   'Best sellers, {currency}': 'Meilleures ventes, {currency}',
   'No sales in this period.': 'Aucune vente sur cette période.',
-  'Tod.': 'Auj.',
   'Today, so far': 'Aujourd’hui, jusqu’ici',
   '{from} to {to}': '{from} au {to}',
   'From {from} to {to}': 'Du {from} au {to}',

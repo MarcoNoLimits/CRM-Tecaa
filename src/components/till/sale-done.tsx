@@ -1,11 +1,12 @@
-import { Check, MessageCircle } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useChangePaymentMethod, useDocument, useOrg } from '../../hooks/use-shop';
-import { documentNumber, documentSums, documentText, METHOD_NAMES, quantity, whatsappLink } from '../../lib/documents';
-import { formatNumber, money } from '../../lib/format';
+import { useChangePaymentMethod, useDocument } from '../../hooks/use-shop';
+import { documentNumber, documentSums, METHOD_NAMES, quantity } from '../../lib/documents';
+import { amount, money } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import type { DocumentWithDetails, PaymentMethod } from '../../types/schema';
+import { DocumentActions } from '../shop/document-actions';
 import { PaymentMethods } from '../shop/payment-methods';
 import { dueStatus } from '../shop/status';
 import { Button, Message, PersonBadge } from '../ui';
@@ -21,10 +22,8 @@ const paidText = (method: PaymentMethod) =>
 
 /** After the payment. On a phone it takes the whole screen and lists what was sold. */
 export function SaleDone({ sale, change, onNext }: { sale: DocumentWithDetails; change: number; onNext: () => void }) {
-  const { data: org } = useOrg();
   // Follows a payment method corrected below.
   const doc = useDocument(sale.id).data ?? sale;
-  const [sent, setSent] = useState(false);
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
 
@@ -55,23 +54,12 @@ export function SaleDone({ sale, change, onNext }: { sale: DocumentWithDetails; 
         </Link>
       </div>
       <SoldLines doc={doc} />
-      <div className="sticky bottom-0 -mx-4 flex flex-col gap-3 border-t bg-bg-surface px-4 py-4 sm:-mx-10 sm:px-10 lg:static lg:m-0 lg:border-0 lg:p-0">
-        <Button
-          size="lg"
-          className="px-2"
-          disabled={!org}
-          onClick={() => {
-            if (!org) return;
-            window.open(whatsappLink(phone, documentText(doc, org)), '_blank', 'noopener');
-            setSent(true);
-          }}
-        >
-          <MessageCircle size={20} strokeWidth={1.5} className="shrink-0" aria-hidden />
-          {sent ? t('Receipt sent') : t('Send the receipt on WhatsApp')}
-        </Button>
-        <Button variant="secondary" onClick={onNext}>
-          {t('New sale')}
-        </Button>
+      <div className="sticky bottom-0 -mx-4 border-t bg-bg-surface px-4 py-4 sm:-mx-10 sm:px-10 lg:static lg:m-0 lg:border-0 lg:p-0">
+        <DocumentActions doc={doc}>
+          <Button variant="secondary" onClick={onNext}>
+            {t('New sale')}
+          </Button>
+        </DocumentActions>
       </div>
     </>
   );
@@ -87,22 +75,22 @@ function SoldLines({ doc }: { doc: DocumentWithDetails }) {
           <div className="min-w-0">
             <p className="break-words font-semibold">{item.name}</p>
             <p className="type-small text-text-tertiary">
-              {quantity(Number(item.quantity))} × {formatNumber(Number(item.unit_price), 2)}
+              {quantity(Number(item.quantity))} × {amount(item.unit_price)}
             </p>
             {item.serials && <p className="type-small break-words text-text-tertiary">{item.serials.join(', ')}</p>}
           </div>
-          <span className="type-mono">{formatNumber(Number(item.total), 2)}</span>
+          <span className="type-mono">{amount(item.total)}</span>
         </div>
       ))}
       {Number(doc.discount) > 0 && (
         <div className={line}>
           <span>{t('Discount')}</span>
-          <span className="type-mono">−{formatNumber(Number(doc.discount), 2)}</span>
+          <span className="type-mono">−{amount(doc.discount)}</span>
         </div>
       )}
       <div className="flex items-center justify-between gap-3 border-t border-text-primary pt-3 font-semibold">
         <span>{t('Total')}</span>
-        <span className="type-mono">{formatNumber(Number(doc.total), 2)}</span>
+        <span className="type-mono">{amount(doc.total)}</span>
       </div>
       {tax && (
         <div className="type-small flex justify-between gap-3 text-text-tertiary">

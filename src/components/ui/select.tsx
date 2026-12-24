@@ -68,7 +68,8 @@ export function SelectItem({ value, children, className }: SelectItemProps) {
         'relative flex min-h-11 cursor-default select-none items-center gap-2 py-2 pl-9 pr-3',
         'text-base',
         'hover:bg-bg-hover hover:text-text-primary',
-        'focus:bg-bg-hover focus:text-text-primary outline-none',
+        'focus:bg-bg-hover focus:text-text-primary',
+        'focus:outline focus:outline-2 focus:-outline-offset-2 focus:outline-accent',
         'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
         className,
       )}

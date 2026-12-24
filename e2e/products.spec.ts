@@ -29,6 +29,25 @@ test.describe('Produits', () => {
     await expect(page.getByText('Aucun produit trouvé.')).toBeVisible();
   });
 
+  test('dit ce qui manque avant d’enregistrer', async ({ page }) => {
+    await page.goto('/products/new');
+    const save = page.getByRole('button', { name: 'Enregistrer le produit' });
+    await save.click();
+    await expect(page.getByText('Écrivez le nom du produit')).toBeVisible();
+    await expect(page.getByLabel('Nom', { exact: true })).toBeFocused();
+    await page.getByLabel('Nom', { exact: true }).fill('Bougies');
+    await save.click();
+    await expect(page.getByText('Écrivez le prix de vente')).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Prix de vente' })).toBeFocused();
+  });
+
+  test('sur un téléphone, montre le prix et la quantité juste après le nom', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByRole('columnheader').nth(1)).toHaveText('Prix, FCFA');
+    await expect(page.getByRole('columnheader').nth(2)).toHaveText('Quantité');
+    await expect(page.getByRole('columnheader').nth(2)).toBeInViewport({ ratio: 1 });
+  });
+
   test('ajoute un produit scanné, change son stock, le modifie et le supprime', async ({ page }) => {
     await page.getByRole('button', { name: 'Scanner pour ajouter' }).click();
     const scanner = page.getByRole('dialog');

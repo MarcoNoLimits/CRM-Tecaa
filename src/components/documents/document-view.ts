@@ -1,5 +1,4 @@
-import { formatNumber } from '../../lib/format';
-import { documentName, documentNumber, TYPE_NAMES } from '../../lib/documents';
+import { documentName, documentNumber, signedAmount, TYPE_NAMES } from '../../lib/documents';
 import { t } from '../../lib/i18n';
 import type { DocumentType, DocumentWithDetails, Payment, ShopDocument } from '../../types/schema';
 
@@ -23,11 +22,19 @@ export const FILTER_QUERIES: Record<Filter, { unpaid?: boolean; paid?: boolean; 
 export const canInvoice = (doc: Pick<ShopDocument, 'type' | 'status'>) =>
   doc.status === 'issued' && doc.type !== 'invoice' && doc.type !== 'credit_note';
 
+/**
+ * An invoice for goods that already left with their delivery or transport notes. A note made from the invoice
+ * itself, or from the order it charges for, does not count: some of the goods may still have to go.
+ */
+export const madeFromNotes = (doc: Pick<ShopDocument, 'id' | 'source_id'>, linked: Array<Pick<ShopDocument, 'id' | 'type' | 'source_id' | 'invoice_id'>>) =>
+  linked.some(
+    (other) =>
+      (other.type === 'delivery_note' || other.type === 'transport_note') &&
+      (doc.source_id ? other.id === doc.source_id : other.invoice_id === doc.id && other.source_id !== doc.id),
+  );
+
 /** "−6 500": a credit note takes money back. */
-export function signedNumber(doc: Pick<ShopDocument, 'type' | 'total'>): string {
-  const total = Number(doc.total);
-  return `${doc.type === 'credit_note' && total > 0 ? '\u2212' : ''}${formatNumber(total, 2)}`;
-}
+export const signedNumber = (doc: Pick<ShopDocument, 'type' | 'total'>) => signedAmount(doc, doc.total);
 
 type Kind = Pick<ShopDocument, 'type' | 'owed' | 'status' | 'created_at'> & { payments: Array<Pick<Payment, 'created_at'>> };
 

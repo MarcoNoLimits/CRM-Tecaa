@@ -8,6 +8,7 @@ export const fieldLabels = (): Record<ImportField, string> => ({
   name: t('Name'),
   reference: t('Reference'),
   barcode: t('Barcode'),
+  category: t('Type'),
   cost: t('Buying price'),
   price: t('Selling price'),
   quantity: t('Quantity'),
@@ -31,7 +32,7 @@ function status({ status, problem }: CheckedLine): [Tone, string] {
   return ['grey', t('Empty')];
 }
 
-const WIDTHS: Record<ImportField, string> = { name: 'w-[22%]', reference: 'w-[11%]', barcode: 'w-[16%]', cost: 'w-[10%]', price: 'w-[10%]', quantity: 'w-[8%]' };
+const WIDTHS: Record<ImportField, string> = { name: 'w-[19%]', reference: 'w-[11%]', barcode: 'w-[14%]', category: 'w-[12%]', cost: 'w-[8.5%]', price: 'w-[8.5%]', quantity: 'w-[8%]' };
 const isNumber = (field: ImportField) => field === 'cost' || field === 'price' || field === 'quantity';
 
 interface LinesTableProps {
@@ -68,8 +69,8 @@ export function LinesTable({ rows, focusId, onEdit, onRemove, onNext }: LinesTab
                 {field === 'cost' ? t('Buying') : field === 'price' ? t('Selling') : labels[field]}
               </th>
             ))}
-            <th scope="col" className="w-[15%]">{t('State')}</th>
-            <th scope="col" className="relative w-[8%]">
+            <th scope="col" className="w-[12%]">{t('State')}</th>
+            <th scope="col" className="relative w-[7%]">
               <span className="sr-only">{t('Remove')}</span>
             </th>
           </tr>
@@ -98,7 +99,7 @@ export function LinesTable({ rows, focusId, onEdit, onRemove, onNext }: LinesTab
                         e.preventDefault();
                         goDown(index, field);
                       }}
-                      className={cn('border-border-default px-2 text-sm', isNumber(field) && 'text-right')}
+                      className={cn('px-2 text-sm', isNumber(field) && 'text-right')}
                     />
                   </td>
                 ))}

@@ -4,15 +4,15 @@ import { type Cell, type Table, ImportError, IMPORT_ERRORS, parseText, readFile,
 import { t } from '../../lib/i18n';
 import { cn } from '../../lib/utils';
 import { Button, Message, TableBox, Textarea } from '../ui';
-import { EXAMPLE_LIST, makeWorkbook } from './example';
+import { exampleList, makeWorkbook } from './example';
 
 const card = 'flex flex-col gap-4 px-6 py-8';
 
 function downloadTemplate() {
   const rows: Cell[][] = [
-    [t('Name'), t('Reference'), t('Barcode'), t('Buying price'), t('Selling price'), t('Quantity')],
-    ['Spaghetti 500 g', 'SPA-001', '6130012011035', 350, 500, 60],
-    ['Eau minérale 1,5 L', '', '6130012011066', 250, 350, 96],
+    [t('Name'), t('Reference'), t('Barcode'), t('Type'), t('Buying price'), t('Selling price'), t('Quantity')],
+    ['Spaghetti 500 g', 'SPA-001', '6130012011035', t('Food'), 350, 500, 60],
+    ['Eau minérale 1,5 L', '', '6130012011066', t('Drinks'), 250, 350, 96],
   ];
   const type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   const url = URL.createObjectURL(new Blob([makeWorkbook(t('Products'), rows) as BlobPart], { type }));
@@ -116,27 +116,28 @@ export function StartStep({ onList, onEmptyTable }: StartStepProps) {
 
       <section className="flex flex-col gap-4">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
+          <div className="min-w-0 lg:flex-1">
             <h2 className="type-title">{t('What a good list looks like')}</h2>
             <p className="type-small text-text-tertiary">{t('Only the name and the selling price are needed. The order of the columns does not matter.')}</p>
           </div>
-          <div className="flex flex-wrap gap-3">
-            <Button variant="secondary" disabled={reading} onClick={() => load(t('Example'), () => EXAMPLE_LIST)}>
+          <div className="flex flex-wrap gap-3 lg:shrink-0">
+            <Button variant="secondary" disabled={reading} onClick={() => load(t('Example'), exampleList)}>
               {t('Try with an example')}
             </Button>
-            <Button variant="ghost" className="sm:order-first" onClick={downloadTemplate}>
+            <Button variant="ghost" className="max-lg:px-0 sm:order-first" onClick={downloadTemplate}>
               <Download size={20} strokeWidth={1.5} aria-hidden />
               {t('Download a model')}
             </Button>
           </div>
         </div>
-        <TableBox label={t('What a good list looks like')} minWidth={720}>
+        <TableBox label={t('What a good list looks like')} minWidth={800}>
           <table className="data-table">
             <thead>
               <tr>
                 <th scope="col">{t('Name')}</th>
                 <th scope="col">{t('Reference')}</th>
                 <th scope="col">{t('Barcode')}</th>
+                <th scope="col">{t('Type')}</th>
                 <th scope="col" className="num">{t('Buying price')}</th>
                 <th scope="col" className="num">{t('Selling price')}</th>
                 <th scope="col" className="num">{t('Quantity')}</th>
@@ -147,6 +148,7 @@ export function StartStep({ onList, onEmptyTable }: StartStepProps) {
                 <th scope="row">Spaghetti 500 g</th>
                 <td className="type-mono">SPA-001</td>
                 <td className="type-mono">6130012011035</td>
+                <td>{t('Food')}</td>
                 <td className="num type-mono">350</td>
                 <td className="num type-mono">500</td>
                 <td className="num type-mono">60</td>
@@ -155,6 +157,7 @@ export function StartStep({ onList, onEmptyTable }: StartStepProps) {
                 <th scope="row">Eau minérale 1,5 L</th>
                 <td className="text-text-tertiary">{t('Created for you')}</td>
                 <td className="type-mono">6130012011066</td>
+                <td>{t('Drinks')}</td>
                 <td className="num type-mono">250</td>
                 <td className="num type-mono">350</td>
                 <td className="num type-mono">96</td>

@@ -86,7 +86,7 @@ function MovementRow({ movement }: { movement: StockMovementWithLinks }) {
     ? { to: `/documents/${doc.id}`, text: `${name} ${documentNumber(doc)}`, detail: doc.customer_name || t('Walk-in customer') }
     : delivery
       ? {
-          to: '/restock',
+          to: `/restock?delivery=${delivery.id}`,
           text: `${name} ${delivery.year}/${String(delivery.number).padStart(4, '0')}`,
           detail: delivery.supplier_name || t('No supplier chosen'),
         }

@@ -1,19 +1,29 @@
 import { Link, useNavigate } from 'react-router-dom';
 import type { BoughtProduct } from '../../lib/customers';
 import { shortDate } from '../../lib/dates';
-import { documentName, quantity } from '../../lib/documents';
-import { formatNumber } from '../../lib/format';
+import { documentName, quantity, signedAmount } from '../../lib/documents';
+import { amount } from '../../lib/format';
 import { t } from '../../lib/i18n';
+import { isNote } from '../../lib/new-document';
 import type { DocumentWithDetails } from '../../types/schema';
 import { ShowMore } from '../contacts/show-more';
-import { Section, TableBox } from '../ui';
+import { ButtonLink, Section, TableBox } from '../ui';
 import { DocumentStatus } from './status';
 
-/** Everything issued to a customer, newest first. A company's list also says who bought. */
-export function CustomerDocuments({ documents, withName }: { documents: DocumentWithDetails[]; withName?: boolean }) {
+/** Everything issued to a customer, newest first. A company's list also says who bought. `invoiceAt` groups their deliveries on one invoice. */
+export function CustomerDocuments({ documents, withName, invoiceAt }: { documents: DocumentWithDetails[]; withName?: boolean; invoiceAt: string }) {
   const navigate = useNavigate();
   return (
-    <Section title={t('Documents')}>
+    <Section
+      title={t('Documents')}
+      action={
+        documents.some(isNote) && (
+          <ButtonLink variant="secondary" to={invoiceAt}>
+            {t('Invoice the deliveries')}
+          </ButtonLink>
+        )
+      }
+    >
       {documents.length === 0 ? (
         <p>{t('No documents yet. Make a sale or a quote to start.')}</p>
       ) : (
@@ -38,14 +48,14 @@ export function CustomerDocuments({ documents, withName }: { documents: Document
                         <Link
                           to={`/documents/${doc.id}`}
                           onClick={(e) => e.stopPropagation()}
-                          className="text-text-primary no-underline hover:underline"
+                          className="text-text-primary underline underline-offset-2 hover:text-accent"
                         >
                           {documentName(doc)}
                         </Link>
                         {withName && <div className="font-normal text-text-tertiary [overflow-wrap:anywhere]">{doc.customer_name}</div>}
                       </th>
                       <td className="whitespace-nowrap">{shortDate(doc.created_at)}</td>
-                      <td className="num type-mono">{formatNumber(Number(doc.total), 2)}</td>
+                      <td className="num type-mono">{signedAmount(doc, doc.total)}</td>
                       <td>
                         <DocumentStatus doc={doc} />
                       </td>
@@ -83,7 +93,7 @@ export function CustomerProducts({ products }: { products: BoughtProduct[] }) {
                   <tr key={product.key}>
                     <th scope="row" className="[overflow-wrap:anywhere]">
                       {product.productId ? (
-                        <Link to={`/products/${product.productId}`} className="text-text-primary no-underline hover:underline">
+                        <Link to={`/products/${product.productId}`} className="-my-3 inline-block py-3 text-text-primary no-underline hover:underline">
                           {product.name}
                         </Link>
                       ) : (
@@ -91,7 +101,7 @@ export function CustomerProducts({ products }: { products: BoughtProduct[] }) {
                       )}
                     </th>
                     <td className="num type-mono">{quantity(product.quantity)}</td>
-                    <td className="num type-mono">{formatNumber(product.lastPrice, 2)}</td>
+                    <td className="num type-mono">{amount(product.lastPrice)}</td>
                     <td className="whitespace-nowrap">{shortDate(product.lastDate)}</td>
                   </tr>
                 ))}

@@ -25,17 +25,26 @@ export const quantityFieldId = (productId: string) => `restock-quantity-${produc
 
 export function LineCard({ product, line, reading, checked, onChange, onRemove }: LineCardProps) {
   return (
-    <section aria-label={product.name} className="flex flex-col gap-3 border px-4 pb-3 pt-4 sm:px-5">
+    <section aria-label={product.name} className="flex flex-col gap-3 border px-4 pb-4 pt-4 sm:px-5">
       <div className="flex justify-between gap-3">
         <div className="min-w-0">
           <h2 className="type-label break-words">{product.name}</h2>
           <span className="type-mono text-text-tertiary">{product.reference}</span>
         </div>
-        <div className="shrink-0 text-right">
+        <div className="flex shrink-0 flex-col items-end">
           <p className="type-label whitespace-nowrap">{money(reading.total)}</p>
           <p className="type-small text-text-tertiary">
             {t('{before} in stock, then {after}', { before: quantity(reading.stock), after: quantity(reading.stockAfter) })}
           </p>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-mb-3 -mr-3 font-normal text-text-tertiary"
+            aria-label={t('Remove {name}', { name: product.name })}
+            onClick={onRemove}
+          >
+            {t('Remove')}
+          </Button>
         </div>
       </div>
       {/* Leaving "55 000" for "55000" on focus drops the browser's selection, and typing would add to the old price. */}
@@ -51,12 +60,7 @@ export function LineCard({ product, line, reading, checked, onChange, onRemove }
         </Field>
       </div>
       {product.has_serials && <SerialsField product={product} line={line} reading={reading} checked={checked} onChange={onChange} />}
-      <div className="flex items-center justify-between gap-4">
-        <PriceNote reading={reading} />
-        <Button variant="ghost" size="sm" className="-mr-3 ml-auto shrink-0" aria-label={t('Remove {name}', { name: product.name })} onClick={onRemove}>
-          {t('Remove')}
-        </Button>
-      </div>
+      <PriceNote reading={reading} />
     </section>
   );
 }

@@ -103,7 +103,7 @@ export function Combobox({ query, onQuery, options, empty, inputRef, ...input }:
               aria-selected={i === active}
               onClick={() => choose(option)}
               onMouseMove={() => i !== active && setAt(i)}
-              className={cn('flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2', i === active && 'bg-accent-soft')}
+              className={cn('flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2', i === active && 'bg-accent-soft outline outline-2 -outline-offset-2 outline-accent')}
             >
               {option.content}
             </div>
