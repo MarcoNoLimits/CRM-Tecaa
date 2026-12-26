@@ -86,7 +86,7 @@ describe('onShortcut', () => {
   });
 
   it('is never set off by a barcode reader', () => {
-    for (const code of ['THE-001', 'caf-001', '123C', 'D', 'A1A']) {
+    for (const code of ['TON-001', 'cas-001', '123C', 'D', 'A1A']) {
       type(['Shift', ...code, 'Enter'], 15);
       vi.advanceTimersByTime(1000);
     }

@@ -35,7 +35,7 @@ it('exports the whole report', async () => {
       sold: 87000,
       sales: 6,
       profit: -400,
-      products: [{ product_id: 'p1', name: '=Riz; 25 kg', reference: 'RIZ-001', quantity: 1.5, total: 87000, profit: -400 }],
+      products: [{ product_id: 'p1', name: '=Clé; 64 Go', reference: 'CLE-001', quantity: 1.5, total: 87000, profit: -400 }],
       methods: [{ method: 'cash', total: 50000 }, { method: 'credit', total: 37000 }],
     },
     '2026-12-21',
@@ -49,6 +49,6 @@ it('exports the whole report', async () => {
     reader.readAsText(file);
   });
   expect(text).toContain('Bénéfice (FCFA);-400\r\n');
-  expect(text).toContain(`"'=Riz; 25 kg";RIZ-001;1,5;87000;-400\r\n`);
+  expect(text).toContain(`"'=Clé; 64 Go";CLE-001;1,5;87000;-400\r\n`);
   expect(text).toContain('Espèces;50000\r\nÀ crédit;37000\r\n');
 });

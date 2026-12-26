@@ -22,7 +22,7 @@ export const leads: Record<string, string> = {
   'No lost leads.': 'Aucun prospect perdu.',
   'Now a customer': 'Devenu client',
   Request: 'Demande',
-  'Rice for a wedding': 'Riz pour un mariage',
+  'Three computers for an office': 'Trois ordinateurs pour un bureau',
   'Send a quote': 'Envoyer un devis',
   'Someone who asks for a price or plans to buy.': 'Une personne qui demande un prix ou pense acheter.',
   'Start again': 'Reprendre',
@@ -54,7 +54,7 @@ export const leads: Record<string, string> = {
     'Notez ce que vous ne devez pas oublier\u00a0: un appel, une livraison, un paiement à encaisser.',
   'Write what needs doing.': 'Écrivez ce qu’il faut faire.',
   // Activities
-  'Asked for the price of rice': 'A demandé le prix du riz',
+  'Asked for the price of a printer': 'A demandé le prix d’une imprimante',
   'Choose a date and a time.': 'Choisissez une date et une heure.',
   'Choose a date to come to plan it.': 'Choisissez une date à venir pour la prévoir.',
   'Keep track of what you said to a customer.': 'Gardez une trace de vos échanges avec un client.',

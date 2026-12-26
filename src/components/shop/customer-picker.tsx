@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { useCompanies } from '../../hooks/use-companies';
 import { useContacts, useCreateContact } from '../../hooks/use-contacts';
@@ -18,6 +18,10 @@ export interface Customer {
 interface CustomerPickerProps {
   value: Customer | null;
   onChange: (customer: Customer | null) => void;
+  /** Told while the form for a new customer is open. */
+  onAdding?: (open: boolean) => void;
+  /** Asks to finish that form first. */
+  unfinished?: boolean;
   /** Given by <Field>, whose label then names the search field. */
   id?: string;
   'aria-invalid'?: boolean;
@@ -32,7 +36,7 @@ export const fromContact = (contact: Pick<ContactWithCompany, 'id' | 'first_name
 });
 
 /** Find a person or company by name or number, or add one with just a name and a WhatsApp number. */
-export function CustomerPicker({ value, onChange, ...field }: CustomerPickerProps) {
+export function CustomerPicker({ value, onChange, onAdding, unfinished = false, ...field }: CustomerPickerProps) {
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
   // Choosing and changing swap the field for the name and back: the focus follows, but not on the first display.
@@ -69,6 +73,8 @@ export function CustomerPicker({ value, onChange, ...field }: CustomerPickerProp
       <NewCustomer
         name={search.trim()}
         phoneRef={focusOnce}
+        onAdding={onAdding}
+        unfinished={unfinished}
         onAdded={(contact) => choose(fromContact(contact))}
         onCancel={() => {
           moveFocus.current = true;
@@ -142,11 +148,23 @@ function useCustomerOptions(search: string, choose: (customer: Customer) => void
 interface NewCustomerProps {
   name: string;
   phoneRef: (element: HTMLElement | null) => void;
+  onAdding?: (open: boolean) => void;
+  unfinished: boolean;
   onAdded: (contact: ContactWithCompany) => void;
   onCancel: () => void;
 }
 
-function NewCustomer({ name: typed, phoneRef, onAdded, onCancel }: NewCustomerProps) {
+function NewCustomer({ name: typed, phoneRef, onAdding, unfinished, onAdded, onCancel }: NewCustomerProps) {
+  const tell = useRef(onAdding);
+  useEffect(() => {
+    const told = tell.current;
+    told?.(true);
+    return () => told?.(false);
+  }, []);
+  const addButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (unfinished) addButton.current?.focus();
+  }, [unfinished]);
   const [name, setName] = useState(typed);
   const [phone, setPhone] = useState('');
   const create = useCreateContact();
@@ -169,8 +187,9 @@ function NewCustomer({ name: typed, phoneRef, onAdded, onCancel }: NewCustomerPr
         <Input ref={phoneRef} type="tel" autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)} onKeyDown={saveOnEnter} />
       </Field>
       {create.isError && <Message tone="error">{t('The customer was not saved. Check your connection, then try again.')}</Message>}
+      {unfinished && !create.isError && <Message tone="error">{t('Add this customer or cancel, then continue.')}</Message>}
       <div className="flex flex-wrap gap-3">
-        <Button variant="secondary" disabled={!name.trim()} isLoading={create.isPending} onClick={save}>
+        <Button ref={addButton} variant="secondary" disabled={!name.trim()} isLoading={create.isPending} onClick={save}>
           {t('Add')}
         </Button>
         <Button variant="ghost" onClick={onCancel}>

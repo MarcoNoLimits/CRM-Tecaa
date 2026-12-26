@@ -5,7 +5,7 @@ import { useLanguageStore } from './i18n';
 
 const org = { name: 'Quincaillerie du Fleuve', receipt_note: null } as Org;
 const line = (values: Partial<DocumentItem> = {}) =>
-  ({ name: 'Riz 25 kg', quantity: 2, unit_price: 14500, discount: 0, discount_value: 0, discount_unit: 'amount', total: 29000, ...values }) as DocumentItem;
+  ({ name: 'Clé USB 64 Go', quantity: 2, unit_price: 14500, discount: 0, discount_value: 0, discount_unit: 'amount', total: 29000, ...values }) as DocumentItem;
 const doc = (values: Partial<DocumentWithDetails> = {}) =>
   ({
     type: 'invoice', year: 2026, number: 42, status: 'issued', created_at: '2026-12-01T12:00:00Z', due_date: '2026-12-16', gross: 29000, total: 29000,
@@ -27,7 +27,7 @@ describe('documentText', () => {
 Facture FA 2026/0042
 1er décembre 2026
 
-2 × Riz 25 kg : 27 550 FCFA (remise 5 %)
+2 × Clé USB 64 Go : 27 550 FCFA (remise 5 %)
 
 Avant remise : 29 000 FCFA
 Remises : −3 000 FCFA
@@ -52,7 +52,7 @@ Merci et à bientôt`);
 
   it('shortens long lists', () => {
     const text = documentText(doc({ document_items: Array.from({ length: 80 }, () => line()) }), org);
-    expect(text.match(/Riz 25 kg/g)).toHaveLength(29);
+    expect(text.match(/Clé USB 64 Go/g)).toHaveLength(29);
     expect(text).toContain('et 51 autres lignes');
   });
 });

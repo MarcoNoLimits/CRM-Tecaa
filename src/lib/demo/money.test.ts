@@ -9,8 +9,8 @@ import { checkProduct, NEW_PRODUCT, runShopFunction } from './shop';
 // orders taken in parts, credit notes, answers lost on the way, and amounts the currency does not have.
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const RICE = id(901);
-const OIL = id(902);
+const KEY = id(901);
+const INK = id(902);
 const AWA = id(903);
 const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -22,14 +22,14 @@ beforeEach(async () => {
   await pg.db.exec(`
     TRUNCATE crm.documents, crm.products, crm.contacts, crm.deliveries, crm.product_imports, crm.day_closings CASCADE;
     INSERT INTO crm.products (id, org_id, name, price, cost) SELECT v.id::UUID, o.id, v.name, v.price, v.cost FROM crm.orgs o,
-      (VALUES ('${RICE}', 'Riz', 1000, 600), ('${OIL}', 'Huile', 333, 200)) v (id, name, price, cost) WHERE o.name = 'TECAA';
+      (VALUES ('${KEY}', 'Clé', 1000, 600), ('${INK}', 'Encre', 333, 200)) v (id, name, price, cost) WHERE o.name = 'TECAA';
   `);
   await pg.as(USERS.shop, `INSERT INTO crm.contacts (id, first_name, last_name) VALUES ('${AWA}', 'Awa', 'Traoré')`);
   const now = new Date().toISOString();
   demo = Object.fromEntries(Object.keys(createDemoData()).map((table) => [table, []])) as unknown as DemoData;
   demo.orgs = [{ id: 'org', name: 'TECAA', currency: 'XOF', phone: null, address: null, tax_id: null, tax_rate: 18, receipt_note: null }];
   demo.contacts = [{ id: AWA, first_name: 'Awa', last_name: 'Traoré', company_id: null, payment_days: null, credit_limit: null, usual_discount: 0 } as Contact];
-  for (const [product, name, price, cost] of [[RICE, 'Riz', 1000, 600], [OIL, 'Huile', 333, 200]] as const) {
+  for (const [product, name, price, cost] of [[KEY, 'Clé', 1000, 600], [INK, 'Encre', 333, 200]] as const) {
     demo.products.push(checkProduct(demo, { ...NEW_PRODUCT, id: product, name, price, cost, created_at: now, updated_at: now }));
   }
 });
@@ -49,9 +49,9 @@ async function both<T = unknown>(name: string, args: Record<string, unknown>): P
   return { ...real, copy: copy.value };
 }
 
-const rice = (quantity: number, extra: object = {}) => ({ product_id: RICE, name: 'Riz', quantity, unit_price: 1000, ...extra });
+const key = (quantity: number, extra: object = {}) => ({ product_id: KEY, name: 'Clé', quantity, unit_price: 1000, ...extra });
 const make = (n: number, p_type: string, quantity: number, extra: object = {}) =>
-  both('create_document', { p_id: id(n), p_type, p_items: [rice(quantity)], p_contact: AWA, ...extra });
+  both('create_document', { p_id: id(n), p_type, p_items: [key(quantity)], p_contact: AWA, ...extra });
 const cancel = async (n: number) => {
   // Each side gives the credit note its own id.
   expect((await both('cancel_invoice', { p_document: id(n), p_reason: 'Retour' })).error).toBeUndefined();
@@ -69,8 +69,8 @@ async function left(p_type: string, ...numbers: number[]) {
   return counts(value);
 }
 async function stock() {
-  const [row] = await pg.as(USERS.shop, 'SELECT stock FROM crm.products WHERE id = $1', [RICE]);
-  expect(demo.products.find((product) => product.id === RICE)?.stock).toBe(Number(row.stock));
+  const [row] = await pg.as(USERS.shop, 'SELECT stock FROM crm.products WHERE id = $1', [KEY]);
+  expect(demo.products.find((product) => product.id === KEY)?.stock).toBe(Number(row.stock));
   return Number(row.stock);
 }
 
@@ -130,11 +130,11 @@ describe('an answer lost on the way', () => {
   });
 
   it('changes the stock and imports a list once', async () => {
-    const change = { p_id: id(60), p_product: RICE, p_change: 7, p_reason: 'restock' };
+    const change = { p_id: id(60), p_product: KEY, p_change: 7, p_reason: 'restock' };
     await both('adjust_stock', change);
     await both('adjust_stock', change);
     expect(await stock()).toBe(7);
-    const list = { p_id: id(61), p_rows: [{ name: 'Savon', price: 500, quantity: 3 }] };
+    const list = { p_id: id(61), p_rows: [{ name: 'Souris', price: 500, quantity: 3 }] };
     const first = await both('import_products', list);
     expect((await both('import_products', list)).value).toEqual(first.value);
     expect(demo.products).toHaveLength(3);
@@ -160,22 +160,22 @@ describe('what the shop refuses', () => {
   });
 
   it('the same product twice in a list, and undoing an older import', async () => {
-    const row = { product_id: RICE, name: 'Riz', price: 1100 };
+    const row = { product_id: KEY, name: 'Clé', price: 1100 };
     expect((await both('import_products', { p_rows: [row, { ...row, price: 1200 }] })).error).toBe('The same product is there twice');
     await both('import_products', { p_id: id(70), p_rows: [row] });
     await both('import_products', { p_id: id(71), p_rows: [{ ...row, price: 1200 }] });
     expect((await both('undo_import', { p_import: id(70) })).error).toBe('Only the latest import can be undone');
     await both('undo_import', { p_import: id(71) });
     await both('undo_import', { p_import: id(70) });
-    expect(demo.products.find((product) => product.id === RICE)?.price).toBe(1000);
+    expect(demo.products.find((product) => product.id === KEY)?.price).toBe(1000);
   });
 });
 
 it('reports a renamed product on one line and two namesakes on two', async () => {
   await make(1, 'invoice', 1);
-  await make(2, 'invoice', 2, { p_items: [rice(2, { name: 'Riz long' }), { product_id: OIL, name: 'Riz', quantity: 3, unit_price: 333 }] });
+  await make(2, 'invoice', 2, { p_items: [key(2, { name: 'Clé longue' }), { product_id: INK, name: 'Clé', quantity: 3, unit_price: 333 }] });
   const [{ day }] = await pg.as(USERS.shop, 'SELECT (NOW() AT TIME ZONE $1)::DATE::TEXT AS day', [ZONE]);
   const { value, copy } = await both<ShopReport>('shop_report', { p_from: day, p_to: day, p_timezone: ZONE });
   expect(copy).toEqual(value);
-  expect(value?.products.map((product) => [product.product_id, Number(product.quantity)]).sort()).toEqual([[RICE, 3], [OIL, 3]].sort());
+  expect(value?.products.map((product) => [product.product_id, Number(product.quantity)]).sort()).toEqual([[KEY, 3], [INK, 3]].sort());
 });

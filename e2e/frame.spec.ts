@@ -58,7 +58,7 @@ test.describe('Connexion', () => {
     await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Français' }).click();
     await page.getByRole('button', { name: 'Essayer la démo, sans compte' }).click();
-    await expect(page.getByText('Ceci est une démo')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Quitter la démo' })).toBeVisible();
     await page.getByRole('button', { name: 'Recommencer' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await page.getByRole('button', { name: 'Quitter la démo' }).click();
@@ -108,8 +108,8 @@ test.describe('Recherche', () => {
     await expect(opener).toBeFocused();
 
     await page.keyboard.press('Control+k');
-    await search.fill('riz 25');
-    await expect(page.getByRole('group', { name: 'Produits' }).getByRole('option').first()).toContainText('Riz 25 kg');
+    await search.fill('cle usb 64');
+    await expect(page.getByRole('group', { name: 'Produits' }).getByRole('option').first()).toContainText('Clé USB 64 Go');
     await search.fill('zzzz');
     await expect(page.getByText('Rien trouvé pour')).toBeVisible();
 
@@ -129,7 +129,7 @@ test.describe('Recherche', () => {
 test('la recherche ouvre un prospect, puis rend le clavier à la page', async ({ page }) => {
   await openDemo(page);
   await page.keyboard.press('Control+k');
-  await page.getByRole('combobox', { name: 'Rechercher' }).fill('riz 25');
+  await page.getByRole('combobox', { name: 'Rechercher' }).fill('cle usb 32');
   await page.getByRole('group', { name: 'Prospects' }).getByRole('option').first().click();
   await expect(page).toHaveURL(/pipeline/);
   await expect(page.getByRole('dialog')).toBeVisible();

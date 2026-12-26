@@ -13,12 +13,12 @@ export function PhoneScan({ notice, current, onCharge }: { notice: React.ReactNo
         <h2 className="type-title">{t('New sale')}</h2>
         {current.lines.length === 0 && <p className="border-t pt-3 text-text-tertiary">{t('Point the camera at the barcode')}</p>}
         <ul>
-          {current.lines.map(({ product, quantity: count }, i) => (
-            <li key={product.id} className="flex items-center justify-between gap-3 border-t py-3">
+          {current.lines.map((line, i) => (
+            <li key={line.key} className="flex items-center justify-between gap-3 border-t py-3">
               <div className="min-w-0">
-                <p className="break-words font-semibold">{product.name}</p>
+                <p className="break-words font-semibold">{line.name}</p>
                 <p className="type-small text-text-tertiary">
-                  {quantity(count)} × {amount(product.price)}
+                  {quantity(line.quantity)} × {amount(line.unitPrice)}
                 </p>
               </div>
               <span className="type-mono">{amount(current.price.lines[i].gross)}</span>

@@ -65,10 +65,10 @@ const FIRST_PRIVATE = 48;
 const TEAM = ['Awa Diarra', 'Nadia Traoré', 'Seydou Sangaré', 'Fanta Koné'];
 
 const COMPANIES: Array<[name: string, industry: string, size: string]> = [
-  ['Restaurant Badala', 'Other', '11-50'],
+  ['Cybercafé Badala', 'Technology', '1-10'],
   ['Hôtel Djoliba', 'Other', '51-200'],
   ['Kora Logistique', 'Logistics', '51-200'],
-  ['Alimentation du Fleuve', 'Retail', '1-10'],
+  ['Comptabilité du Fleuve', 'Consulting', '1-10'],
   ['Sahel Solaire', 'Technology', '11-50'],
   ['Clinique Bon Espoir', 'Healthcare', '51-200'],
   ['Textiles du Niger', 'Manufacturing', '201-1000'],
@@ -87,31 +87,31 @@ const COMPANIES: Array<[name: string, industry: string, size: string]> = [
   ['Studio Balafon', 'Media', '1-10'],
   ['Transports Kayes', 'Logistics', '51-200'],
   ['Assurances Savane', 'Finance', '201-1000'],
-  ['Salle de sport Énergie', 'Healthcare', '1-10'],
+  ['Salle de jeux Énergie', 'Media', '1-10'],
   ['Fret Dakar Bamako', 'Logistics', '201-1000'],
   ['Éditions Griot', 'Media', '11-50'],
   ['Marbres de Koulikoro', 'Manufacturing', '51-200'],
   ['Mandé Conseil', 'Consulting', '11-50'],
   ['Cabinet dentaire Sourire', 'Healthcare', '1-10'],
   ['Énergie Harmattan', 'Technology', '51-200'],
-  ['Marché Frais', 'Retail', '11-50'],
+  ['Imprimerie du Marché', 'Media', '11-50'],
   ['Parc Artisanal', 'Real Estate', '51-200'],
   ['Crèche Les Baobabs', 'Education', '11-50'],
-  ['Poteries de Ségou', 'Retail', '1-10'],
-  ['Maquis Chez Tanti', 'Other', '1-10'],
-  ['Campement Dogon', 'Other', '11-50'],
+  ['Photocopie de la Gare', 'Retail', '1-10'],
+  ['Secrétariat Chez Tanti', 'Other', '1-10'],
+  ['Formation Avenir Plus', 'Education', '11-50'],
   ['Meubles Ébène', 'Retail', '11-50'],
   ['Teranga Télécom', 'Technology', '1001-5000'],
   ['Fret du Sahel', 'Logistics', '51-200'],
-  ['Moringa Bien-être', 'Healthcare', '1-10'],
-  ['Boulangerie Moderne', 'Retail', '11-50'],
+  ['Auto-école Moringa', 'Education', '1-10'],
+  ['Librairie du Savoir', 'Retail', '11-50'],
   ['Outillage du Port', 'Manufacturing', '51-200'],
   ['Azalaï Paiements', 'Finance', '51-200'],
-  ['Couture Nyeleni', 'Retail', '1-10'],
-  ['Laiterie de Kati', 'Manufacturing', '51-200'],
+  ['Studio photo Lumière', 'Media', '1-10'],
+  ['Comptoir de Kati', 'Retail', '51-200'],
   ['Optique Claire', 'Healthcare', '1-10'],
   ['Architectes de Djenné', 'Consulting', '11-50'],
-  ['Fêtes et Cérémonies', 'Media', '1-10'],
+  ['Sono et Cérémonies', 'Media', '1-10'],
   ['Hydro Sélingué', 'Technology', '51-200'],
 ];
 
@@ -132,79 +132,138 @@ interface SampleProduct {
   category: string;
   price: number;
   cost: number;
-  /** How often it sells. 0 is never sold at random. */
-  weight?: number;
+  /** How often it sells, compared with the others. */
+  weight: number;
   unit?: string;
-  /** Ends the month with only this many left. */
+  /** What the serial numbers of its pieces start with. Without it, the pieces have none. */
+  serials?: string;
+  /** Bought once, at the start of the month, and sold until only `left` remain. */
+  stocked?: number;
   left?: number;
-  serials?: boolean;
+  /** Warns when this many remain, if not the usual number for its price. */
+  low?: number;
 }
 
-/** What the demo shop sells, in FCFA. */
-const PRODUCTS: SampleProduct[] = [
-  { name: 'Rice 25 kg', category: 'Food', price: 14500, cost: 12600, weight: 9, unit: 'bag' },
-  { name: 'Basmati rice 5 kg', category: 'Food', price: 5900, cost: 4900, weight: 3, unit: 'bag' },
-  { name: 'Cooking oil 5 L', category: 'Food', price: 6500, cost: 5400, weight: 7, unit: 'can' },
-  { name: 'Cooking oil 1 L', category: 'Food', price: 1400, cost: 1150, weight: 4, unit: 'bottle' },
-  { name: 'Sugar 1 kg', category: 'Food', price: 650, cost: 540, weight: 6, left: 6 },
-  { name: 'Milk powder 400 g', category: 'Food', price: 2750, cost: 2250, weight: 5, left: 4 },
-  { name: 'Green tea 250 g', category: 'Food', price: 1100, cost: 820, weight: 6 },
-  { name: 'Tomato paste 400 g', category: 'Food', price: 600, cost: 430, weight: 4 },
-  { name: 'Spaghetti 500 g', category: 'Food', price: 450, cost: 330, weight: 4 },
-  { name: 'Flour 1 kg', category: 'Food', price: 600, cost: 470, weight: 3 },
-  { name: 'Instant coffee 50 g', category: 'Food', price: 1200, cost: 900, weight: 3 },
-  { name: 'Sardines', category: 'Food', price: 500, cost: 360, weight: 4 },
-  { name: 'Mineral water 1.5 L', category: 'Drinks', price: 500, cost: 320, weight: 4 },
-  { name: 'Mineral water, pack of 6', category: 'Drinks', price: 2700, cost: 1900, weight: 3 },
-  { name: 'Orange juice 1 L', category: 'Drinks', price: 1000, cost: 740, weight: 2 },
-  { name: 'Ginger juice 50 cl', category: 'Drinks', price: 500, cost: 280, weight: 2 },
-  { name: 'Hibiscus juice 50 cl', category: 'Drinks', price: 500, cost: 260, weight: 2 },
-  { name: 'Laundry soap 400 g', category: 'Home', price: 500, cost: 360, weight: 6 },
-  { name: 'Washing powder 1 kg', category: 'Home', price: 1500, cost: 1150, weight: 3 },
-  { name: 'Bleach 1 L', category: 'Home', price: 800, cost: 560, weight: 2 },
-  { name: 'Toilet paper, pack of 4', category: 'Home', price: 1000, cost: 720, weight: 2 },
-  { name: 'Plastic bucket 15 L', category: 'Home', price: 1750, cost: 1200 },
-  { name: 'Broom', category: 'Home', price: 1000, cost: 600 },
-  { name: 'LED bulb 9 W', category: 'Home', price: 1000, cost: 600, weight: 3, left: 0 },
-  { name: 'AA batteries ×4', category: 'Home', price: 750, cost: 480, weight: 3 },
-  { name: 'Toothpaste', category: 'Care', price: 750, cost: 520, weight: 2 },
-  { name: 'Shampoo 400 ml', category: 'Care', price: 1800, cost: 1300 },
-  { name: 'Body lotion 500 ml', category: 'Care', price: 2500, cost: 1800 },
-  { name: 'Baby diapers, pack of 30', category: 'Care', price: 5500, cost: 4500, weight: 2, left: 2 },
-  { name: 'Extension lead, 4 sockets', category: 'Electrical', price: 3500, cost: 2300 },
-  { name: 'Phone charger USB-C', category: 'Electrical', price: 3000, cost: 1700 },
-  { name: 'Earphones', category: 'Electrical', price: 2500, cost: 1300 },
-  { name: 'Table fan', category: 'Electrical', price: 18500, cost: 14000 },
-  { name: 'Rechargeable lamp', category: 'Electrical', price: 7500, cost: 5200 },
-  { name: '4G phone 64 GB', category: 'Electrical', price: 68000, cost: 55000, weight: 0, serials: true },
-  { name: '14-inch laptop', category: 'Electrical', price: 245000, cost: 205000, weight: 0, serials: true },
-  { name: 'Exercise book 96 pages', category: 'School', price: 300, cost: 180, weight: 3 },
-  { name: 'Ballpoint pens, pack of 10', category: 'School', price: 1000, cost: 600, weight: 2 },
-  { name: 'School bag', category: 'School', price: 9000, cost: 6000 },
-  { name: 'Calculator', category: 'School', price: 3500, cost: 2200 },
-];
+/** What the demo shop sells, in FCFA. The rest of this file calls a product by its key here. */
+const PRODUCTS = {
+  usb64: { name: 'USB key 64 GB', category: 'Accessories', price: 6000, cost: 4300, weight: 4 },
+  usb32: { name: 'USB key 32 GB', category: 'Accessories', price: 4000, cost: 2700, weight: 5, stocked: 40, left: 6, low: 10 },
+  memoryCard: { name: 'Memory card 64 GB', category: 'Accessories', price: 5500, cost: 3800, weight: 5, stocked: 35, left: 0 },
+  mouse: { name: 'USB mouse', category: 'Accessories', price: 2500, cost: 1400, weight: 5 },
+  wirelessMouse: { name: 'Wireless mouse', category: 'Accessories', price: 5000, cost: 3000, weight: 4 },
+  keyboard: { name: 'USB keyboard, AZERTY', category: 'Accessories', price: 5000, cost: 3200, weight: 3 },
+  keyboardSet: { name: 'Wireless keyboard and mouse', category: 'Accessories', price: 12500, cost: 8500, weight: 1 },
+  phoneCharger: { name: 'USB-C charger 25 W', category: 'Accessories', price: 5000, cost: 2900, weight: 8 },
+  laptopCharger: { name: 'Laptop charger 65 W', category: 'Accessories', price: 12500, cost: 8000, weight: 3, stocked: 14, left: 2 },
+  usbCable: { name: 'USB-C cable 1 m', category: 'Accessories', price: 1500, cost: 650, weight: 9 },
+  microCable: { name: 'Micro-USB cable 1 m', category: 'Accessories', price: 1000, cost: 400, weight: 5 },
+  hdmiCable: { name: 'HDMI cable 2 m', category: 'Accessories', price: 3000, cost: 1600, weight: 4 },
+  phoneCase: { name: 'Phone case', category: 'Accessories', price: 2000, cost: 750, weight: 7 },
+  screenGlass: { name: 'Screen protector', category: 'Accessories', price: 1500, cost: 450, weight: 7 },
+  earphones: { name: 'Wired earphones, USB-C', category: 'Accessories', price: 2500, cost: 1300, weight: 6 },
+  headset: { name: 'Bluetooth headset', category: 'Accessories', price: 12500, cost: 8000, weight: 2 },
+  laptopBag: { name: 'Laptop bag 15.6 inches', category: 'Accessories', price: 9000, cost: 5800, weight: 2 },
+  refurbishedLaptop: { name: 'Refurbished laptop 8/256 GB', category: 'Computers', price: 145000, cost: 120000, weight: 6, serials: 'PCR' },
+  laptop: { name: '14-inch laptop, 8/256 GB', category: 'Computers', price: 245000, cost: 215000, weight: 6, serials: 'PCP' },
+  bigLaptop: { name: '15.6-inch laptop, 16/512 GB', category: 'Computers', price: 395000, cost: 352000, weight: 1, serials: 'PCP' },
+  desktop: { name: 'Desktop computer, 8/256 GB', category: 'Computers', price: 185000, cost: 160000, weight: 2, serials: 'PCB' },
+  monitor: { name: '22-inch monitor, Full HD', category: 'Computers', price: 65000, cost: 54000, weight: 2, serials: 'ECR' },
+  bigMonitor: { name: '27-inch monitor, Full HD', category: 'Computers', price: 115000, cost: 98000, weight: 1, serials: 'ECR' },
+  phone: { name: '4G phone 64 GB', category: 'Phones and tablets', price: 68000, cost: 59000, weight: 8, serials: 'TEL' },
+  bigPhone: { name: '4G phone 128 GB', category: 'Phones and tablets', price: 95000, cost: 83000, weight: 5, serials: 'TEL' },
+  fastPhone: { name: '5G phone 256 GB', category: 'Phones and tablets', price: 165000, cost: 147000, weight: 2, serials: 'TEL' },
+  keypadPhone: { name: 'Keypad phone, 2 SIM', category: 'Phones and tablets', price: 12500, cost: 9800, weight: 6, serials: 'TEL' },
+  smallTablet: { name: '7-inch tablet 32 GB', category: 'Phones and tablets', price: 42500, cost: 35500, weight: 2, serials: 'TAB' },
+  tablet: { name: '10-inch 4G tablet 64 GB', category: 'Phones and tablets', price: 98000, cost: 85000, weight: 2, serials: 'TAB' },
+  ssd256: { name: 'SSD 256 GB SATA', category: 'Components and storage', price: 22500, cost: 17500, weight: 2 },
+  ssd512: { name: 'SSD 512 GB SATA', category: 'Components and storage', price: 37500, cost: 30000, weight: 2 },
+  ssd1000: { name: 'SSD 1 TB NVMe', category: 'Components and storage', price: 75000, cost: 63000, weight: 1 },
+  externalDisk: { name: 'External hard drive 1 TB', category: 'Components and storage', price: 42500, cost: 35000, weight: 1 },
+  laptopMemory: { name: 'Laptop RAM 8 GB DDR4', category: 'Components and storage', price: 22500, cost: 17500, weight: 2 },
+  desktopMemory: { name: 'Desktop RAM 16 GB DDR4', category: 'Components and storage', price: 42500, cost: 35000, weight: 1 },
+  powerSupply: { name: 'PC power supply 500 W', category: 'Components and storage', price: 22500, cost: 16500, weight: 1 },
+  inkPrinter: { name: '3-in-1 inkjet printer', category: 'Printers and ink', price: 75000, cost: 64000, weight: 2, serials: 'IMP' },
+  laserPrinter: { name: 'Black and white laser printer', category: 'Printers and ink', price: 115000, cost: 99000, weight: 2, serials: 'IMP' },
+  blackInk: { name: 'Black ink bottle 70 ml', category: 'Printers and ink', price: 6500, cost: 4300, weight: 4, unit: 'bottle' },
+  colourInk: { name: 'Colour ink bottle 70 ml', category: 'Printers and ink', price: 6500, cost: 4300, weight: 3, unit: 'bottle' },
+  toner: { name: 'Compatible black toner', category: 'Printers and ink', price: 17500, cost: 12000, weight: 3, stocked: 14, left: 4, low: 5 },
+  paper: { name: 'A4 paper, 500 sheets', category: 'Printers and ink', price: 3500, cost: 2900, weight: 5, unit: 'ream' },
+  router4g: { name: '4G Wi-Fi router', category: 'Network', price: 35000, cost: 28500, weight: 3, serials: 'RTR' },
+  router: { name: 'Dual-band Wi-Fi router', category: 'Network', price: 27500, cost: 21500, weight: 2, serials: 'RTR' },
+  switch8: { name: '8-port Gigabit switch', category: 'Network', price: 17500, cost: 13000, weight: 1 },
+  networkCable: { name: 'Network cable RJ45 5 m', category: 'Network', price: 2500, cost: 1300, weight: 3 },
+  cableReel: { name: 'Network cable Cat 6, 305 m reel', category: 'Network', price: 75000, cost: 62000, weight: 1, unit: 'reel' },
+  wifiAdapter: { name: 'USB Wi-Fi adapter', category: 'Network', price: 6500, cost: 4100, weight: 2 },
+  ups: { name: 'UPS 650 VA', category: 'Power', price: 42500, cost: 35000, weight: 4, serials: 'OND' },
+  bigUps: { name: 'UPS 1500 VA', category: 'Power', price: 105000, cost: 89000, weight: 1, serials: 'OND' },
+  surgeProtector: { name: 'Surge protector, 6 sockets', category: 'Power', price: 8500, cost: 5600, weight: 3 },
+  powerBank: { name: 'Power bank 20,000 mAh', category: 'Power', price: 15000, cost: 10500, weight: 3 },
+} satisfies Record<string, SampleProduct>;
+
+type ProductKey = keyof typeof PRODUCTS;
+const KEYS = Object.keys(PRODUCTS) as ProductKey[];
+const sampleOf = (key: ProductKey): SampleProduct => PRODUCTS[key];
+
+/** Cheap things are bought by the box and expensive ones by a few: when to warn, when to buy again, and how many. */
+function habits({ price, serials, low }: SampleProduct): { low: number; reorder: number; lot: [min: number, max: number] } {
+  if (serials) return { low: low ?? 1, reorder: 3, lot: [3, 5] };
+  if (price <= 3000) return { low: low ?? 10, reorder: 25, lot: [40, 80] };
+  if (price <= 10_000) return { low: low ?? 5, reorder: 12, lot: [15, 30] };
+  return { low: low ?? 2, reorder: 6, lot: [6, 12] };
+}
 
 const SUPPLIERS: Array<[name: string, categories: string[]]> = [
-  ['Grossiste du Marché Rose', ['Food']],
-  ['Boissons du Mali', ['Drinks']],
-  ['Dépôt Hamdallaye', ['Home', 'Care']],
-  ['Électro Import', ['Electrical']],
-  ['Papeterie Centrale', ['School']],
+  ['Sahel Micro Distribution', ['Computers', 'Components and storage']],
+  ['Grossiste Mobile du Mandé', ['Phones and tablets']],
+  ['Comptoir des Accessoires', ['Accessories']],
+  ['Bureautique du Fleuve', ['Printers and ink']],
+  ['Réseaux et Énergie Import', ['Network', 'Power']],
 ];
 
-/** What leads ask for: products by number in the list above, and how many. */
-const REQUESTS: Array<[product: number, quantities: number[]]> = [
-  [0, [5, 10, 20]],
-  [2, [10, 20, 30]],
-  [6, [50, 100]],
-  [13, [20, 40]],
-  [17, [100, 200]],
-  [29, [10, 20]],
-  [32, [4, 6, 10]],
-  [33, [10, 15]],
-  [36, [200, 400]],
-  [38, [15, 30]],
+/** What leads ask for, and how many. */
+const REQUESTS: Array<[product: ProductKey, quantities: number[]]> = [
+  ['laptop', [2]],
+  ['refurbishedLaptop', [2, 3, 4]],
+  ['desktop', [2, 3]],
+  ['monitor', [3, 4, 6]],
+  ['phone', [3, 5]],
+  ['tablet', [2, 4]],
+  ['laserPrinter', [2, 3]],
+  ['ups', [3, 5, 8]],
+  ['router4g', [2, 3]],
+  ['usb32', [30, 50]],
+  ['toner', [10, 15]],
 ];
+
+/** What people take home and pay later. */
+const CREDIT_BASKETS: Array<Array<[product: ProductKey, quantity: number]>> = [
+  [['phone', 1], ['phoneCase', 1], ['screenGlass', 1]],
+  [['blackInk', 2], ['colourInk', 1], ['paper', 2]],
+  [['ssd256', 1], ['laptopMemory', 1]],
+  [['router4g', 1], ['networkCable', 2]],
+];
+
+/** Customers' open orders: days ago, and what they wait for. */
+const ORDERS: Record<number, Array<[product: ProductKey, quantity: number]>> = {
+  7: [['desktop', 3], ['monitor', 3]],
+  3: [['switch8', 2], ['networkCable', 20]],
+  1: [['router', 2], ['ups', 2]],
+};
+
+/** What often leaves the shop with a machine. */
+const EXTRAS: Partial<Record<ProductKey, ProductKey[]>> = {
+  laptop: ['laptopBag', 'wirelessMouse'],
+  refurbishedLaptop: ['laptopBag', 'mouse'],
+  bigLaptop: ['laptopBag', 'wirelessMouse'],
+  desktop: ['keyboard', 'mouse'],
+  monitor: ['hdmiCable'],
+  bigMonitor: ['hdmiCable'],
+  phone: ['phoneCase', 'screenGlass'],
+  bigPhone: ['phoneCase', 'screenGlass'],
+  fastPhone: ['phoneCase', 'phoneCharger'],
+  inkPrinter: ['blackInk', 'paper'],
+  laserPrinter: ['paper'],
+};
 
 const STAGES: Array<[name: string, color: string, probability: number, count: number, outcome: PipelineStage['outcome']]> = [
   ['New', '#7d40c8', 10, 26, 'open'],
@@ -217,14 +276,14 @@ const STAGES: Array<[name: string, color: string, probability: number, count: nu
 const SUBJECTS: Record<Activity['type'], Array<[subject: string, description: string]>> = {
   call: [
     ['First call', 'Went through what they need and when.'],
-    ['Follow-up call on the proposal', 'They like the scope and want a clearer delivery date.'],
+    ['Follow-up call on the proposal', 'They like the models and want a clearer delivery date.'],
     ['Pricing call', 'Asked whether payment can be split in two parts.'],
     ['Check-in call', 'Happy with the last order. Will buy again next month.'],
     ['Missed call, left a message', 'Try again in the morning.'],
   ],
   email: [
     ['Sent quote and price list', 'Included three options and delivery.'],
-    ['Sent photos of the products', 'They asked for two more colours.'],
+    ['Sent photos of the products', 'They asked for a model with more memory.'],
     ['Sent contract for signature', 'Waiting for the finance director.'],
     ['Answered questions', 'Warranty, delivery and payment.'],
     ['Introduction email', 'Referred by an existing client.'],
@@ -232,24 +291,24 @@ const SUBJECTS: Record<Activity['type'], Array<[subject: string, description: st
   meeting: [
     ['Visit to the shop', 'They looked at the models on display.'],
     ['Order meeting', 'Agreed on quantities and delivery dates.'],
-    ['On-site visit', 'Measured the rooms for the installation.'],
+    ['On-site visit', 'Counted the desks and the network sockets.'],
     ['Contract review', 'Two small changes to the payment terms.'],
     ['Yearly review', 'Discussed what they will need next year.'],
   ],
   note: [
-    ['Budget approved', 'Confirmed by the director. Wants to start next month.'],
+    ['Budget approved', 'Confirmed by the director. Wants the computers next month.'],
     ['Prefers WhatsApp to email', 'Usually answers in the afternoon.'],
-    ['Comparing us with one competitor', 'Price is close. Support will decide it.'],
-    ['New decision maker', 'Operations manager now owns this project.'],
+    ['Comparing us with one competitor', 'Price is close. The warranty will decide it.'],
+    ['New decision maker', 'The IT manager now follows this order.'],
     ['Second address', 'Half of the order goes to the other office.'],
   ],
 };
 
 const PLANNED: Array<[type: Activity['type'], subject: string, description: string]> = [
-  ['meeting', 'Show the products', 'Bring the samples.'],
+  ['meeting', 'Show the products', 'Bring a laptop and a printer to show.'],
   ['meeting', 'Contract meeting', 'Final questions before signing.'],
-  ['meeting', 'Site visit', 'Measure before the installation.'],
-  ['call', 'Follow-up call', 'Confirm the start date.'],
+  ['meeting', 'Site visit', 'Count the desks and the network sockets.'],
+  ['call', 'Follow-up call', 'Confirm the installation date.'],
   ['call', 'Pricing call', 'Go through the three options.'],
   ['email', 'Send updated quote', 'Add the delivery cost.'],
 ];
@@ -261,10 +320,10 @@ const TASKS: Array<[title: string, description: string]> = [
   ['Call back about pricing', 'They asked for a call after lunch.'],
   ['Send the invoice', 'First half of the order.'],
   ['Check the stock', 'Before confirming the order.'],
-  ['Check in after delivery', 'Ask for a short testimonial.'],
+  ['Check in after delivery', 'Ask if every computer works.'],
   ['Confirm the driver', 'Delivery in the morning.'],
   ['Update contact details', 'New phone number and job title.'],
-  ['Prepare the order', 'Pack and label.'],
+  ['Prepare the order', 'Install the system and note the serial numbers.'],
   ['Review contract changes', 'Payment terms only.'],
   ['Ask for a referral', 'Client is very happy with the result.'],
 ];
@@ -303,7 +362,11 @@ export function createDemoData(now = Date.now()): DemoData {
     date.setHours(int(8, 17), pick([0, 15, 30, 45]), 0, 0);
     return date.toISOString();
   };
-  const past = (min: number, max: number) => at(-int(min, max));
+  /** Never later than now: early in the morning, "today at 10:00" is yesterday's. */
+  const past = (min: number, max: number) => {
+    const when = at(-int(min, max));
+    return Date.parse(when) <= now ? when : new Date(Date.parse(when) - DAY).toISOString();
+  };
 
   const profiles: Profile[] = TEAM.map((full_name, i) => ({
     id: `demo-profile-${i + 1}`,
@@ -380,11 +443,13 @@ export function createDemoData(now = Date.now()): DemoData {
     updated_at: at(-400),
   }));
 
+  const buyers = contacts.filter((contact) => contact.company_id);
   const deals: Deal[] = [];
-  const requests = new Map<string, [product: number, quantity: number]>();
+  const requests = new Map<string, [product: ProductKey, quantity: number]>();
   STAGES.forEach(([, , , count, status], stageIndex) => {
     for (let i = 0; i < count; i++) {
-      const contact = pick(contacts);
+      // Mostly businesses and schools: they are the ones that buy several at once.
+      const contact = pick(random() < 0.8 ? buyers : contacts);
       const [product, quantities] = pick(REQUESTS);
       const quantity = pick(quantities);
       const created = status === 'open' ? past(1, 75) : past(40, 300);
@@ -464,7 +529,7 @@ export function createDemoData(now = Date.now()): DemoData {
   const orgs: Org[] = [
     {
       id: 'demo-org',
-      name: 'Djigui Commerce',
+      name: 'Sanfè Informatique',
       currency: 'XOF',
       phone: '+000 20 00 00 00',
       address: 'Hamdallaye ACI, Bamako',
@@ -484,7 +549,8 @@ export function createDemoData(now = Date.now()): DemoData {
     products: [], serials: [], documents: [], document_items: [], document_charges: [], payments: [], reminders: [], stock_movements: [],
     deliveries: [], delivery_items: [], product_imports: [], product_import_rows: [], day_closings: [],
   };
-  PRODUCTS.forEach((sample, i) => {
+  KEYS.forEach((key, i) => {
+    const sample = sampleOf(key);
     data.products.push(
       checkProduct(data, {
         ...NEW_PRODUCT,
@@ -495,7 +561,7 @@ export function createDemoData(now = Date.now()): DemoData {
         barcode: withCheckDigit(`20000000${String(i + 1).padStart(4, '0')}`),
         price: sample.price,
         cost: sample.cost,
-        low_stock: sample.serials ? 1 : sample.left === 6 ? 10 : 5,
+        low_stock: habits(sample).low,
         unit: sample.unit ? t(sample.unit) : null,
         supplier_id: suppliers[SUPPLIERS.findIndex(([, categories]) => categories.includes(sample.category))].id,
         has_serials: Boolean(sample.serials),
@@ -511,31 +577,53 @@ export function createDemoData(now = Date.now()): DemoData {
     clock.now = new Date(when);
     return runShopFunction(data, name, args, clock);
   };
-  const product = (index: number) => data.products[index];
-  const line = (index: number, quantity: number, extra: object = {}) => ({
-    product_id: product(index).id,
-    name: product(index).name,
+  const idOf = Object.fromEntries(KEYS.map((key, i) => [key, data.products[i].id])) as Record<ProductKey, string>;
+  const product = (key: ProductKey) => data.products.find((p) => p.id === idOf[key]) as Product;
+  const line = (key: ProductKey, quantity: number, extra: object = {}) => ({
+    product_id: idOf[key],
+    name: product(key).name,
     quantity,
-    unit_price: product(index).price,
+    unit_price: product(key).price,
     ...extra,
   });
-  const deliver = (when: number, wanted: Array<[index: number, quantity: number, serials?: string[]]>, paid = true) => {
+  /** A line that takes its pieces out of the shop, with their serial numbers. */
+  const sold = (key: ProductKey, quantity: number) => {
+    if (!sampleOf(key).serials) return line(key, quantity);
+    const pieces = data.serials.filter((s) => s.product_id === idOf[key] && !s.document_id).slice(0, quantity);
+    return line(key, quantity, { serials: pieces.map((s) => s.serial) });
+  };
+  const totalOf = (items: Array<{ quantity: number; unit_price: number }>) => items.reduce((sum, item) => sum + item.quantity * item.unit_price, 0);
+
+  const numbered: Record<string, number> = {};
+  /** The next serial numbers of a product that has them, such as TEL-26-0001. */
+  const newSerials = (key: ProductKey, quantity: number) => {
+    const prefix = sampleOf(key).serials;
+    if (!prefix) return undefined;
+    return Array.from({ length: quantity }, () => {
+      numbered[prefix] = (numbered[prefix] ?? 0) + 1;
+      return `${prefix}-26-${String(numbered[prefix]).padStart(4, '0')}`;
+    });
+  };
+  const deliver = (when: number, wanted: Array<[key: ProductKey, quantity: number]>, paid = true) => {
     for (const supplier of suppliers) {
-      const items = wanted.filter(([index]) => product(index).supplier_id === supplier.id);
+      const items = wanted.filter(([key]) => product(key).supplier_id === supplier.id);
       if (items.length === 0) continue;
       run(when, 'receive_delivery', {
         p_supplier: supplier.id,
         p_supplier_invoice: String(int(1000, 9999)),
         p_paid: paid,
-        p_items: items.map(([index, quantity, serials]) => ({ product_id: product(index).id, quantity, unit_cost: product(index).cost, serials })),
+        p_items: items.map(([key, quantity]) => ({ product_id: idOf[key], quantity, unit_cost: product(key).cost, serials: newSerials(key, quantity) })),
       });
     }
   };
   const customer = (contact: Contact) => ({ p_contact: contact.id, p_company: contact.company_id });
-  const serial = (index: number, n: number) => `${index === 34 ? 'TEL' : 'ORD'}-26-${String(n).padStart(4, '0')}`;
 
   const methods: PaymentMethod[] = ['cash', 'cash', 'cash', 'cash', 'orange_money', 'orange_money', 'wave', 'moov_money', 'card'];
-  const often = PRODUCTS.flatMap(({ weight = 1 }, index) => Array<number>(weight).fill(index));
+  const repeated = (keys: ProductKey[]) => keys.flatMap((key) => Array<ProductKey>(sampleOf(key).weight).fill(key));
+  const small = repeated(KEYS.filter((key) => !sampleOf(key).serials));
+  const machines = repeated(KEYS.filter((key) => sampleOf(key).serials));
+  /** How many can be sold before the shelf looks empty, or before what must be left at the end of the month. */
+  const spare = (key: ProductKey) => product(key).stock - (sampleOf(key).left ?? habits(sampleOf(key)).low + 1);
   const quoted = deals.filter((deal) => deal.stage_id === pipeline_stages[2].id);
   const won = deals.filter((deal) => deal.status === 'won');
   const private_ = contacts.slice(FIRST_PRIVATE, FIRST_PRIVATE + 24).filter((contact) => !contact.company_id);
@@ -564,37 +652,48 @@ export function createDemoData(now = Date.now()): DemoData {
     const at = (when: number, action: () => void) => plan.push({ when, action });
 
     if (back === 30) {
-      deliver(from - 2 * HOUR, PRODUCTS.flatMap(({ serials, left }, i) => (serials ? [] : [[i, left === undefined ? int(40, 90) : 50] as [number, number]])));
+      deliver(from - 2 * HOUR, KEYS.map((key) => [key, sampleOf(key).stocked ?? int(...habits(sampleOf(key)).lot)]));
     } else if (back > 0) {
-      const low = PRODUCTS.flatMap(({ serials, left }, i) =>
-        serials || left !== undefined || product(i).stock >= 20 ? [] : [[i, int(4, 9) * 10] as [number, number]],
-      );
+      const low = KEYS.flatMap((key) => {
+        const { reorder, lot } = habits(sampleOf(key));
+        return sampleOf(key).stocked !== undefined || product(key).stock >= reorder ? [] : [[key, int(...lot)] as [ProductKey, number]];
+      });
       deliver(from - 30 * 60_000, low, back % 7 !== 3);
     }
-    if (back === 20) deliver(from - 20 * 60_000, [34, 35].map((i) => [i, 5, [1, 2, 3, 4, 5].map((n) => serial(i, n))]));
     for (const { action } of later.filter((item) => item.back === back)) action(from + 60_000);
 
-    const sales = back === 0 ? 9 : new Date(opening).getDay() === 0 ? 6 : int(10, 17);
+    const sunday = new Date(opening).getDay() === 0;
+    const sales = back === 0 ? 9 : sunday ? 6 : int(10, 17);
+    // A phone, a computer or a printer leaves the shop on most days: with an order, or one by one.
+    const withMachine = new Set(Array.from({ length: back === 0 ? 1 : sunday || back % 2 === 0 ? 0 : pick([1, 2, 2]) }, () => int(0, sales - 1)));
     for (let i = 0; i < sales; i++) {
       const when = from + Math.floor((span * (i + 1)) / (sales + 2));
       at(when, () => {
-      const wanted = new Map<number, number>();
-      for (let n = int(1, 4); n > 0; n--) {
-        const index = pick(often);
-        // Products that must end the month low are left alone on the last days.
-        const free = product(index).stock - (PRODUCTS[index].left ?? 0);
-        const quantity = Math.min(product(index).price > 5000 ? int(1, 2) : int(1, 4), free);
-        if (quantity > 0 && (back > 1 || PRODUCTS[index].left === undefined)) wanted.set(index, quantity);
+      const wanted = new Map<ProductKey, number>();
+      const take = (key: ProductKey, quantity: number) => {
+        const free = Math.min(quantity, spare(key));
+        if (free > 0) wanted.set(key, free);
+      };
+      const machine = withMachine.has(i) ? pick(machines) : null;
+      if (machine) {
+        take(machine, 1);
+        for (const extra of EXTRAS[machine] ?? []) if (random() < 0.5) take(extra, 1);
+      } else {
+        for (let n = int(1, 3); n > 0; n--) {
+          const key = pick(small);
+          const { price } = PRODUCTS[key];
+          take(key, price <= 3000 ? int(1, 3) : price <= 7000 ? int(1, 2) : 1);
+        }
       }
-      if (wanted.size === 0) wanted.set(0, 1);
-      const items = [...wanted].map(([index, quantity]) => line(index, quantity));
-      const total = items.reduce((sum, item) => sum + item.quantity * item.unit_price, 0);
+      if (wanted.size === 0) take('usbCable', 1);
+      const items = [...wanted].map(([key, quantity]) => sold(key, quantity));
       run(when, 'create_document', {
         p_type: 'invoice',
         p_items: items,
-        p_paid: total,
+        p_paid: totalOf(items),
         p_method: pick(methods),
-        ...(random() < 0.3 ? customer(pick(contacts)) : {}),
+        // The name is often written down for the warranty of a machine.
+        ...(random() < (machine ? 0.7 : 0.2) ? customer(pick(contacts)) : {}),
       });
       });
     }
@@ -603,9 +702,9 @@ export function createDemoData(now = Date.now()): DemoData {
       if (CREDIT[n][0] !== back) continue;
       at(from + span * 0.4, () => {
       const person = private_[n % private_.length];
-      const items = [line(0, int(1, 2)), line(2, 1), ...(n % 2 ? [line(6, 3)] : [])];
-      const total = items.reduce((sum, item) => sum + item.quantity * item.unit_price, 0);
-      const paid = n % 4 === 0 ? 10_000 : 0;
+      const items = CREDIT_BASKETS[n % CREDIT_BASKETS.length].map(([key, quantity]) => sold(key, quantity));
+      const total = totalOf(items);
+      const paid = n % 4 === 0 ? 25_000 : 0;
       const id = run(from + span * 0.4, 'create_document', {
         p_type: 'invoice',
         p_items: items,
@@ -624,11 +723,11 @@ export function createDemoData(now = Date.now()): DemoData {
 
     // Bigger orders from leads: a quote, then for the ones that were won an invoice and a delivery.
     if (back > 0) {
-      const sold = back % 2 === 0;
-      const deal = (sold ? won : quoted)[Math.floor(back / 2) % quoted.length];
+      const isWon = back % 2 === 0;
+      const deal = (isWon ? won : quoted)[Math.floor(back / 2) % quoted.length];
       const contact = contacts.find((c) => c.id === deal.contact_id) as Contact;
-      const [index, quantity] = requests.get(deal.id) as [number, number];
-      const order = { p_items: [line(index, quantity)], p_deal: deal.id, p_discount: quantity >= 20 ? 5 : 0, p_discount_unit: 'percent', ...customer(contact) };
+      const [key, quantity] = requests.get(deal.id) as [ProductKey, number];
+      const order = { p_items: [line(key, quantity)], p_deal: deal.id, p_discount: quantity >= 5 ? 5 : 0, p_discount_unit: 'percent', ...customer(contact) };
       const when = from + span * 0.7;
       at(when, () => {
       const quote = run(when, 'create_document', {
@@ -636,12 +735,14 @@ export function createDemoData(now = Date.now()): DemoData {
         p_type: back % 5 === 0 ? 'proforma' : 'quote',
         p_due_date: localDay(new Date(when + 15 * DAY)),
       });
-      if (sold) {
-        deliver(when + 20_000, [[index, quantity]]);
+      if (isWon) {
+        deliver(when + 20_000, [[key, quantity]]);
+        const pieces = [sold(key, quantity)];
         const total = data.documents[data.documents.length - 1].total;
         const credit = back % 10 === 4;
         const invoice = run(when + 40_000, 'create_document', {
           ...order,
+          p_items: pieces,
           p_type: 'invoice',
           p_source: quote,
           p_due_date: localDay(new Date(when + 30 * DAY)),
@@ -651,6 +752,7 @@ export function createDemoData(now = Date.now()): DemoData {
         if (back % 6 === 0) {
           run(when + 60_000, 'create_document', {
             ...order,
+            p_items: pieces,
             p_type: back % 12 === 0 ? 'transport_note' : 'delivery_note',
             p_source: invoice,
             p_deliver_to: 'Badalabougou, Bamako',
@@ -661,27 +763,18 @@ export function createDemoData(now = Date.now()): DemoData {
       });
     }
 
-    // Delivered three times to the same restaurant, to charge on one invoice.
+    // Delivered three times to the same internet café, to charge on one invoice.
     if ([6, 4, 2].includes(back)) {
       at(from + span * 0.5, () => run(from + span * 0.5, 'create_document', {
         p_type: 'delivery_note',
-        p_items: [line(0, 2), line(2, 3)],
+        p_items: [line('paper', 2), line('blackInk', 3)],
         p_deliver_to: 'Badalabougou, Bamako',
         ...customer(contacts[0]),
       }));
     }
-    if ([7, 3, 1].includes(back)) {
-      at(from + span * 0.6, () => run(from + span * 0.6, 'create_document', { p_type: 'order', p_items: [line(13, 10), line(0, 4)], p_deliver_to: 'Kalaban Coura, Bamako', ...customer(contacts[back]) }));
-    }
-    if (back === 12 || back === 4) {
-      const index = back === 12 ? 34 : 35;
-      at(from + span * 0.3, () => run(from + span * 0.3, 'create_document', {
-        p_type: 'invoice',
-        p_items: [line(index, 1, { serials: [serial(index, 1)] })],
-        p_paid: product(index).price,
-        p_method: 'orange_money',
-        ...customer(contacts[back + 10]),
-      }));
+    const ordered = ORDERS[back];
+    if (ordered) {
+      at(from + span * 0.6, () => run(from + span * 0.6, 'create_document', { p_type: 'order', p_items: ordered.map(([key, quantity]) => line(key, quantity)), p_deliver_to: 'Kalaban Coura, Bamako', ...customer(contacts[back]) }));
     }
     if (back === 9 || back === 1) {
       const when = from + span * 0.85;
@@ -689,23 +782,24 @@ export function createDemoData(now = Date.now()): DemoData {
       const last = data.documents
         .filter((doc) => doc.type === 'invoice' && doc.status === 'issued' && doc.owed === 0 && !doc.source_id)
         .pop();
-      run(when, 'cancel_invoice', { p_document: last?.id, p_reason: t('The customer changed their mind') });
+      run(when, 'cancel_invoice', { p_document: last?.id, p_reason: back === 9 ? t('Does not fit the customer’s device') : t('The customer changed their mind') });
       });
     }
-    if (back === 11) at(from + span * 0.2, () => run(from + span * 0.2, 'adjust_stock', { p_product: product(9).id, p_change: -2, p_reason: 'removal', p_note: t('Bags torn') }));
-    if (back === 8) at(from + span * 0.2, () => run(from + span * 0.2, 'count_stock', { p_product: product(0).id, p_counted: product(0).stock - 1, p_note: t('Monthly count') }));
+    if (back === 11) at(from + span * 0.2, () => run(from + span * 0.2, 'adjust_stock', { p_product: idOf.screenGlass, p_change: -2, p_reason: 'removal', p_note: t('Broken in the box') }));
+    if (back === 8) at(from + span * 0.2, () => run(from + span * 0.2, 'count_stock', { p_product: idOf.usbCable, p_counted: product('usbCable').stock - 1, p_note: t('Monthly count') }));
 
     if (back === 1) {
       // Whatever is above the planned quantity leaves in one last sale; anything below arrives.
       at(from + span * 0.95, () => {
       const extra: ReturnType<typeof line>[] = [];
-      PRODUCTS.forEach(({ left }, i) => {
+      KEYS.forEach((key) => {
+        const { left } = sampleOf(key);
         if (left === undefined) return;
-        if (product(i).stock > left) extra.push(line(i, product(i).stock - left));
-        else if (product(i).stock < left) run(from + span * 0.95, 'adjust_stock', { p_product: product(i).id, p_change: left - product(i).stock, p_reason: 'restock' });
+        if (product(key).stock > left) extra.push(line(key, product(key).stock - left));
+        else if (product(key).stock < left) run(from + span * 0.95, 'adjust_stock', { p_product: idOf[key], p_change: left - product(key).stock, p_reason: 'restock' });
       });
       if (extra.length > 0) {
-        run(from + span * 0.96, 'create_document', { p_type: 'invoice', p_items: extra, p_paid: extra.reduce((sum, item) => sum + item.quantity * item.unit_price, 0), p_method: 'orange_money' });
+        run(from + span * 0.96, 'create_document', { p_type: 'invoice', p_items: extra, p_paid: totalOf(extra), p_method: 'orange_money' });
       }
       });
     }

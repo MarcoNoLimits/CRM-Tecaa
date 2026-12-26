@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Download, MessageSquare, Printer } from 'lucide-react';
 import { useDocument, useOrg } from '../../hooks/use-shop';
-import { documentText, whatsappLink } from '../../lib/documents';
+import { canReceive, documentText, whatsappLink } from '../../lib/documents';
 import { t } from '../../lib/i18n';
 import { documentPdf, downloadFile } from '../../lib/pdf';
 import type { DocumentWithDetails } from '../../types/schema';
@@ -15,6 +15,10 @@ interface DocumentActionsProps {
   doc: DocumentWithDetails;
   /** Two white buttons, for a screen whose green button is something else. */
   quiet?: boolean;
+  /** Typed for this message only, when the customer has no number of their own. */
+  phone?: string;
+  /** That number is too short to be one: nothing is sent. */
+  onBadPhone?: () => void;
   /** Other white buttons, beside the one that prints. */
   children?: React.ReactNode;
 }
@@ -24,7 +28,7 @@ interface DocumentActionsProps {
  * can't, so there the PDF downloads and WhatsApp opens with the text ready. Printing gives the
  * receipt alone: it waits outside the page, which is left out (see app.css).
  */
-export function DocumentActions({ doc, quiet = false, children }: DocumentActionsProps) {
+export function DocumentActions({ doc, quiet = false, phone, onBadPhone, children }: DocumentActionsProps) {
   const { data: org } = useOrg();
   // A credit note names the invoice it cancels.
   const { data: source } = useDocument(doc.type === 'credit_note' ? doc.source_id : null);
@@ -49,9 +53,11 @@ export function DocumentActions({ doc, quiet = false, children }: DocumentAction
 
   const send = async () => {
     if (!org) return;
+    if (phone && !canReceive(phone)) return onBadPhone?.();
     const text = documentText(doc, org);
     const onPhone = window.matchMedia('(pointer: coarse)').matches;
-    if (file && onPhone && navigator.canShare?.({ files: [file] })) {
+    // The share sheet can't open the chat of a number that is not in the phone's contacts.
+    if (file && onPhone && !phone && navigator.canShare?.({ files: [file] })) {
       try {
         await navigator.share({ files: [file], text });
       } catch {
@@ -60,7 +66,7 @@ export function DocumentActions({ doc, quiet = false, children }: DocumentAction
       }
     } else {
       if (file) downloadFile(file);
-      window.open(whatsappLink(doc.contacts?.phone ?? doc.companies?.phone, text), '_blank', 'noopener');
+      window.open(whatsappLink(phone || (doc.contacts?.phone ?? doc.companies?.phone), text), '_blank', 'noopener');
     }
     setSent(true);
   };

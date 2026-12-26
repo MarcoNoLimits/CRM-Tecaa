@@ -5,7 +5,7 @@ const line = (...cells: Parameters<typeof toCsv>[0][number]) => toCsv([cells]).s
 
 describe('toCsv', () => {
   it('starts with a UTF-8 mark and ends each line the Windows way', () => {
-    expect(toCsv([['Thé', 1], ['Riz', 2]])).toBe('\ufeffThé;1\r\nRiz;2\r\n');
+    expect(toCsv([['Câble', 1], ['Clé', 2]])).toBe('\ufeffCâble;1\r\nClé;2\r\n');
   });
 
   it('writes numbers with a decimal comma, and leaves negative ones as numbers', () => {
@@ -24,6 +24,6 @@ describe('toCsv', () => {
     for (const text of ['=1+1', '+33', '-5', '@SUM(A1)', ' =1+1', '\t=1+1']) expect(line(text)).toBe(`'${text}`);
     expect(line('\r=1')).toBe(`"'\r=1"`);
     expect(line('=HYPERLINK("http://x";"y")')).toBe(`"'=HYPERLINK(""http://x"";""y"")"`);
-    expect(line('Riz -5 %', 'a=b')).toBe('Riz -5 %;a=b');
+    expect(line('Clé -5 %', 'a=b')).toBe('Clé -5 %;a=b');
   });
 });

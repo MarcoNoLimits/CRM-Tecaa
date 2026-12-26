@@ -100,7 +100,7 @@ function ActivityForm({ onClose }: { onClose: () => void }) {
             )}
           />
           <Field label={t('Subject')} error={errors.subject && t('Write in a few words what it was about.')}>
-            <Input placeholder={t('Asked for the price of rice')} {...register('subject')} />
+            <Input placeholder={t('Asked for the price of a printer')} {...register('subject')} />
           </Field>
           <Field
             label={t('When')}

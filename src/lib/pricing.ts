@@ -58,7 +58,7 @@ export function documentTotals(items: PricedLine[], discount = 0, unit: Discount
   };
 }
 
-/** What a reference starts with: "Riz 25 kg" gives RIZ. */
+/** What a reference starts with: "Clé USB 64 Go" gives CLE. */
 export const referencePrefix = (name: string) =>
   name.normalize('NFD').replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || 'PRO';
 

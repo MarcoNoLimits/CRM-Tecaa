@@ -127,7 +127,7 @@ export function StockPanel({ product }: { product: Product }) {
           </Field>
           )}
           <Field label={t('Reason')}>
-            <Input value={reason} placeholder={t('For example: 2 torn bags')} onChange={(e) => setReason(e.target.value)} />
+            <Input value={reason} placeholder={t('For example: 2 broken on the way')} onChange={(e) => setReason(e.target.value)} />
           </Field>
           {error && <Message tone="error">{resendText(error)}</Message>}
           {isSuccess && <Message tone="success">{t('The stock is up to date')}</Message>}

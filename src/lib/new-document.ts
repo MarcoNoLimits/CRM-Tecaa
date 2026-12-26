@@ -264,6 +264,8 @@ type Terms = Pick<Contact | Company, 'payment_days' | 'credit_limit' | 'usual_di
 export interface Debt {
   owed: number;
   limit: number | null;
+  /** How many invoices should have been paid by now. */
+  late?: number;
 }
 
 /** A person's own terms come before those of their company, as in create_document(). */

@@ -1,0 +1,67 @@
+/* Shared by the three samples. Same rules as design/crm/README.md. */
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Sora:wght@400;600&family=Tomorrow:ital,wght@0,600;0,700;1,800&display=swap');
+:root {
+  color-scheme: light;
+  --panel: #f8f8f8; --line: #d7d7d7; --strong: #767676; --grey: #555;
+  --green: #00791b; --green-dark: #005f15; --green-soft: #e6f4e8;
+  --amber: #7a4a00; --amber-soft: #fff1d6; --red: #a81c12; --red-soft: #fdecea;
+  --people: #6c33b0; --people-soft: #f3ebfd;
+  --display: Tomorrow, Sora, system-ui, sans-serif; --mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: #fff; color: #000; font: 400 16px/24px Sora, system-ui, sans-serif; overflow-x: clip; }
+h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+h1, .title { font: 600 24px/32px var(--display); }
+.amount { font: 700 40px/48px var(--display); white-space: nowrap; }
+.small { font-size: 14px; line-height: 20px; }
+.grey { color: var(--grey); }
+.mono { font: 400 13px/20px var(--mono); white-space: nowrap; }
+.strong, b { font-weight: 600; }
+.right { text-align: right; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+button, input, select { font: 400 16px/24px Sora, system-ui, sans-serif; color: inherit; border-radius: 0; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; color: var(--grey); background: #ebebeb; border-color: #ebebeb; }
+:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+/* Buttons: .btn white, .btn.main green (one per screen), .link plain green text */
+.btn, .link { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; gap: 8px; padding: 9px 20px; font-weight: 600; text-decoration: none; }
+.btn { background: #fff; border: 1px solid var(--strong); }
+.btn:hover:enabled { background: #ebebeb; }
+.btn.main { background: var(--green); border-color: var(--green); color: #fff; min-height: 56px; width: 100%; }
+.btn.main:disabled { background: #ebebeb; border-color: #ebebeb; color: var(--grey); }
+.btn.main:hover:enabled { background: var(--green-dark); }
+.link { background: none; border: 0; padding: 9px 0; color: var(--green); }
+.link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.link.danger { color: var(--red); }
+.input { width: 100%; min-height: 44px; padding: 9px 12px; border: 1px solid var(--strong); background: #fff; }
+.input::placeholder { color: var(--grey); }
+.input[aria-invalid=true] { border-color: var(--red); }
+.tag { display: inline-block; padding: 2px 8px; border-radius: 2px; font-size: 14px; line-height: 20px; white-space: nowrap; }
+.tag.green { background: var(--green-soft); color: var(--green); } .tag.amber { background: var(--amber-soft); color: var(--amber); }
+.tag.red { background: var(--red-soft); color: var(--red); } .tag.people { background: var(--people-soft); color: var(--people); }
+.note { padding: 12px 16px; } .note.amber { background: var(--amber-soft); color: var(--amber); } .note.red { background: var(--red-soft); color: var(--red); } .note.green { background: var(--green-soft); color: var(--green); }
+.initials { flex: none; width: 40px; height: 40px; display: grid; place-items: center; background: var(--people-soft); color: var(--people); font-weight: 600; font-size: 14px; }
+/* Joined boxes for 2 to 8 choices: buttons with aria-pressed */
+.choices { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); gap: 0; padding: 0 1px 1px 0; }
+.choices button { margin: 0 -1px -1px 0; min-height: 44px; padding: 6px 8px; background: #fff; border: 1px solid var(--strong); font-size: 14px; line-height: 20px; }
+.choices button[aria-pressed=true] { position: relative; z-index: 1; background: var(--green-soft); border-color: var(--green); color: var(--green); font-weight: 600; }
+.stepper { display: inline-grid; grid-template-columns: 44px 36px 44px; border: 1px solid var(--strong); align-items: center; text-align: center; background: #fff; }
+.stepper button { height: 44px; border: 0; background: none; font-size: 20px; } .stepper button:hover { background: #ebebeb; }
+svg.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+/* The app around the page */
+.app { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100dvh; border-top: 4px solid; border-image: linear-gradient(60deg, #8c34e9, #1aa0c4 42%, #2dd047 80%) 1; }
+.menu { background: var(--panel); border-right: 1px solid var(--line); padding: 24px 16px; }
+.menu img { display: block; width: 148px; margin: 0 12px 32px; }
+.menu a { display: flex; gap: 12px; align-items: center; min-height: 44px; margin-bottom: 4px; padding: 0 12px; color: #000; text-decoration: none; }
+.menu a[aria-current] { background: var(--green-soft); color: var(--green); font-weight: 600; }
+.page { padding: 32px 40px; }
+@media (max-width: 900px) {
+  .app { display: block; padding-bottom: 64px; }
+  .menu { position: fixed; z-index: 5; inset: auto 0 0; padding: 0; border: 0; border-top: 1px solid var(--line); background: #fff; }
+  .menu img, .menu .wide { display: none; }
+  .menu nav { display: grid; grid-template-columns: repeat(5, 1fr); }
+  .menu a { flex-direction: column; justify-content: center; gap: 2px; min-height: 60px; margin: 0; padding: 0; font-size: 12px; line-height: 16px; }
+  .page { padding: 20px 16px; }
+}
+@media (prefers-reduced-motion: no-preference) { button, .btn { transition: background-color .12s, border-color .12s; } }

@@ -5,6 +5,8 @@ export const newDocument: Record<string, string> = {
   'Add a service or something else': 'Ajouter un service ou autre chose',
   'Add at least one product or service.': 'Ajoutez au moins un produit ou un service.',
   'Already owes {owed}.': 'Doit déjà {owed}.',
+  'Already owes {owed}, with {count} late invoice.|Already owes {owed}, with {count} late invoices.':
+    'Doit déjà {owed}, dont {count}\u00a0facture en retard.|Doit déjà {owed}, dont {count}\u00a0factures en retard.',
   'As delivered': 'Quantité livrée',
   'At most 100 pieces at a time for this product': 'Au plus 100 pièces à la fois pour ce produit',
   'Back to the normal price': 'Remettre le prix normal',

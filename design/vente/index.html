@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trois idées pour Vendre</title>
+<meta name="claude:search" content="Three clickable samples of the sale screen of a French invoicing and stock app for a computer and phone shop: Comptoir, Liste and Client d’abord. A switch changes the sample, another shows it as a computer or a phone. White page, green buttons, made-up products and customers.">
+<link rel="stylesheet" href="base.css">
+<style>
+body { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+header { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 12px 24px; border-bottom: 1px solid var(--strong); }
+h1 { font-size: 20px; line-height: 28px; }
+#samples { flex: 0 1 420px; } #size { flex: 0 1 240px; }
+#about { flex: 1 1 280px; }
+main { flex: 1; min-height: 0; display: grid; justify-content: center; align-content: start; grid-template: 100% / 100%; background: #ebebeb; }
+iframe { border: 0; width: 100%; height: 100%; background: #fff; }
+main.phone { grid-template-columns: 390px; padding: 16px 0; } main.phone iframe { height: min(100%, 844px); outline: 1px solid var(--strong); }
+@media (max-width: 700px) { header { padding: 8px 12px; } h1, #about, #size { display: none; } #samples { flex: 1; } main.phone { grid-template-columns: 100%; padding: 0; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Vendre, trois idées</h1>
+  <div class="choices" id="samples" role="group" aria-label="Idée"></div>
+  <div class="choices" id="size" role="group" aria-label="Écran" style="--cols:2"><button type="button" aria-pressed="true">Ordinateur</button><button type="button" aria-pressed="false">Téléphone</button></div>
+  <p class="small grey" id="about" aria-live="polite"></p>
+</header>
+<main><iframe title="Idée choisie" src="comptoir.html"></iframe></main>
+<script>
+{
+  const samples = [
+    ['comptoir', 'Comptoir', 'Le plus rapide au comptoir : les produits à gauche, la vente à droite, le paiement ensuite. Boutique et clients inventés.'],
+    ['liste', 'Liste', 'La vente au centre : une grande recherche, les prix se changent dans la ligne. Boutique et clients inventés.'],
+    ['client', 'Client d’abord', 'La page connaît le client : ce qu’il doit, ses achats, ses prix. Boutique et clients inventés.'],
+  ];
+  const box = document.getElementById('samples'), frame = document.querySelector('iframe'), main = document.querySelector('main');
+  box.innerHTML = samples.map(([, name]) => `<button type="button">${name}</button>`).join('');
+  const show = (i, load) => {
+    [...box.children].forEach((b, n) => b.setAttribute('aria-pressed', n === i));
+    document.getElementById('about').textContent = samples[i][2];
+    if (load) frame.src = `${samples[i][0]}.html`;
+  };
+  [...box.children].forEach((b, i) => b.addEventListener('click', () => { show(i, true); history.replaceState(null, '', `#${samples[i][0]}`); }));
+  const start = Math.max(0, samples.findIndex(([id]) => location.hash === `#${id}`));
+  show(start, start > 0);
+  const sizes = [...document.getElementById('size').children];
+  sizes.forEach((b, i) => b.addEventListener('click', () => { sizes.forEach((s, n) => s.setAttribute('aria-pressed', n === i)); main.classList.toggle('phone', i === 1); }));
+}
+</script>
+</body>
+</html>

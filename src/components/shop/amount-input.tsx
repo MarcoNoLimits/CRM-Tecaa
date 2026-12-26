@@ -12,6 +12,7 @@ interface AmountInputProps {
   /** Left out for a price; currencyDecimals() for money that changes hands. */
   decimals?: number;
   className?: string;
+  autoFocus?: boolean;
   'aria-invalid'?: boolean;
   'aria-describedby'?: string;
 }

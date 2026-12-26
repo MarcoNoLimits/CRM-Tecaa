@@ -5,7 +5,7 @@ import { groupByStage, inStage, leadName, nextStep, quotePath, stageAfterQuote, 
 const stage = (id: string, outcome: PipelineStage['outcome'] = 'open') => ({ id, name: id, outcome }) as PipelineStage;
 const stages = [stage('new'), stage('talking'), stage('quoted'), stage('Victoire', 'won'), stage('Abandon', 'lost')];
 const lead = (values: Partial<DealWithRelations>) =>
-  ({ id: 'a', title: 'Riz', status: 'open', stage_id: 'new', contacts: null, companies: null, updated_at: '2026-12-01T00:00:00Z', ...values }) as DealWithRelations;
+  ({ id: 'a', title: 'Clé', status: 'open', stage_id: 'new', contacts: null, companies: null, updated_at: '2026-12-01T00:00:00Z', ...values }) as DealWithRelations;
 
 describe('leads', () => {
   it('takes the status from the outcome of the stage, not from its name', () => {
@@ -50,7 +50,7 @@ describe('leads', () => {
     const person = { id: 'c', first_name: 'Mariam', last_name: 'Cissé' };
     expect(leadName(lead({ contacts: person, companies: { id: 'e', name: 'Hôtel du Fleuve' } }))).toBe('Hôtel du Fleuve');
     expect(leadName(lead({ contacts: person }))).toBe('Mariam Cissé');
-    expect(leadName(lead({}))).toBe('Riz');
+    expect(leadName(lead({}))).toBe('Clé');
     expect(quotePath({ id: 'a', contact_id: 'c', company_id: null })).toBe('/documents/new?type=quote&deal=a&contact=c');
   });
 });

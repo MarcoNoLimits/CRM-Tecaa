@@ -25,14 +25,14 @@ test.describe('Arrivage', () => {
   });
 
   test('ajoute un arrivage à payer plus tard, puis le marque payé', async ({ page }) => {
-    await addByName(page, 'Sucre 1 kg');
-    const sugar = card(page, 'Sucre 1 kg');
-    const before = Number(/(\d+) en stock/.exec(plain(await sugar.innerText()))![1]);
-    await sugar.getByLabel('Quantité').fill('30');
-    await sugar.getByLabel('Prix d’achat unitaire').fill('580');
-    await sugar.getByLabel('Prix de vente').fill('700');
-    await expect(sugar).toContainText(`${before} en stock, puis ${before + 30}`);
-    await expect(sugar).toContainText(/Vous gagnez 120\sFCFA par pièce/);
+    await addByName(page, 'Souris USB');
+    const mouse = card(page, 'Souris USB');
+    const before = Number(/(\d+) en stock/.exec(plain(await mouse.innerText()))![1]);
+    await mouse.getByLabel('Quantité').fill('30');
+    await mouse.getByLabel('Prix d’achat unitaire').fill('1500');
+    await mouse.getByLabel('Prix de vente').fill('2700');
+    await expect(mouse).toContainText(`${before} en stock, puis ${before + 30}`);
+    await expect(mouse).toContainText(/Vous gagnez 1\s200\sFCFA par pièce/);
 
     await page.getByRole('button', { name: 'Payer plus tard' }).click();
     await page.getByRole('button', { name: 'Ajouter au stock' }).click();
@@ -46,7 +46,7 @@ test.describe('Arrivage', () => {
     await page.getByRole('button', { name: 'Ajouter au stock' }).click();
 
     await expect(page.getByText(/1\sproduit ajouté au stock/)).toBeVisible();
-    await expect(page.getByText(/Vous devez 17\s400\sFCFA à Grossiste Sogoniko/)).toBeVisible();
+    await expect(page.getByText(/Vous devez 45\s000\sFCFA à Grossiste Sogoniko/)).toBeVisible();
     await expect(page.getByRole('region', { name: 'Ce qui a changé' })).toContainText(String(before + 30));
 
     const row = page.getByRole('row', { name: /Grossiste Sogoniko/ });
@@ -54,7 +54,7 @@ test.describe('Arrivage', () => {
     await row.getByRole('button', { name: 'Cliquez encore pour confirmer' }).click();
     await expect(row.getByText('Payé', { exact: true })).toBeVisible();
     await row.getByRole('button', { name: /Grossiste Sogoniko/ }).click();
-    await expect(page.getByText('30 × Sucre 1 kg')).toBeVisible();
+    await expect(page.getByText('30 × Souris USB')).toBeVisible();
 
     await page.getByRole('button', { name: 'Ajouter un autre arrivage' }).click();
     await expect(page.getByText('Aucun produit dans cet arrivage.')).toBeVisible();
@@ -76,13 +76,13 @@ test.describe('Arrivage', () => {
   });
 
   test('garde les lignes quand un code-barres est inconnu', async ({ page }) => {
-    await addByName(page, 'Sucre 1 kg');
+    await addByName(page, 'Souris USB');
     await page.keyboard.type('12');
     await page.getByLabel('Ajouter un produit').fill('6009999999999');
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/products\/new\?barcode=6009999999999$/);
     await page.goto('/restock');
-    await expect(card(page, 'Sucre 1 kg').getByLabel('Quantité')).toHaveValue('12');
+    await expect(card(page, 'Souris USB').getByLabel('Quantité')).toHaveValue('12');
   });
 
   test('taper dans un prix le remplace', async ({ page }) => {
@@ -101,7 +101,7 @@ test.describe('Arrivage', () => {
   });
 
   test('ouvre l’arrivage choisi dans l’historique d’un produit', async ({ page }) => {
-    await page.goto('/products/demo-product-1');
+    await page.goto('/products/demo-product-19');
     const link = page.getByRole('link', { name: /^Arrivage \d{4}\/\d+$/ }).first();
     await link.click();
     await expect(page).toHaveURL(/\/restock\?delivery=/);
@@ -109,7 +109,7 @@ test.describe('Arrivage', () => {
     await expect(opened).toHaveCount(1);
     await expect(opened).toBeFocused();
     await expect(opened).toBeInViewport();
-    await expect(page.getByRole('listitem').filter({ hasText: 'Riz 25 kg' })).toBeVisible();
+    await expect(page.getByRole('listitem').filter({ hasText: 'PC portable 14 pouces' })).toBeVisible();
   });
 
   test('ouvre aussi un arrivage plus ancien que les premiers', async ({ page }) => {

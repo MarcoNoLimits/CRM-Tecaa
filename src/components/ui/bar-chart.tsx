@@ -16,6 +16,8 @@ export function BarChart({ title, bars }: { title: string; bars: Bar[] }) {
   const at = Math.min(chosen ?? bars.length - 1, bars.length - 1);
   const top = Math.max(1, ...bars.map((bar) => bar.value));
   const millions = top >= 1_000_000;
+  /** 1 104 000 is written 1,1 M above its bar; the detail has the full amount. */
+  const short = (value: number) => (millions ? `${formatNumber(Math.round(value / 10_000) / 100)}\u00a0M` : formatNumber(value));
   // When the bars don't all fit, start on the latest ones.
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -30,12 +32,9 @@ export function BarChart({ title, bars }: { title: string; bars: Bar[] }) {
         </p>
       </div>
       <div ref={box} className="overflow-x-auto">
-        {/* A week fits on a phone: there, only the chosen bar has its amount above it, and millions are read in the detail. */}
+        {/* A week fits on a phone: there, only the chosen bar has its amount above it. */}
         <div
-          className={cn(
-            'grid grid-flow-col auto-cols-[minmax(40px,1fr)]',
-            millions ? 'sm:auto-cols-[minmax(76px,1fr)]' : 'sm:auto-cols-[minmax(56px,1fr)]',
-          )}
+          className="grid grid-flow-col auto-cols-[minmax(40px,1fr)] sm:auto-cols-[minmax(56px,1fr)]"
         >
           {bars.map((bar, i) => (
             <button
@@ -53,11 +52,11 @@ export function BarChart({ title, bars }: { title: string; bars: Bar[] }) {
                   className={cn(
                     'type-mono',
                     i !== at && 'text-text-tertiary',
-                    (i !== at || millions) && 'max-sm:hidden',
+                    i !== at && 'max-sm:hidden',
                     i === 0 && 'max-sm:self-start',
                     i === bars.length - 1 && 'max-sm:self-end',
                   )}
-                >{formatNumber(bar.value)}</span>
+                >{short(bar.value)}</span>
                 <span
                   className={cn('w-6 transition-colors', i === at ? 'bg-accent' : 'bg-chart')}
                   style={{ height: Math.round((bar.value / top) * 172) }}

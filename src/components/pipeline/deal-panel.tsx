@@ -122,7 +122,7 @@ function LeadForm({ lead, stages, onClose }: { lead?: DealWithRelations; stages:
         </div>
         <form id="lead-form" onSubmit={handleSubmit(save)} noValidate className="flex flex-col gap-5">
           <Field label={t('What they want')} error={errors.title && t('Write what the customer wants.')}>
-            <Input placeholder={t('Rice for a wedding')} {...register('title')} />
+            <Input placeholder={t('Three computers for an office')} {...register('title')} />
           </Field>
           <Controller
             name="value"

@@ -86,7 +86,7 @@ export const products: Record<string, string> = {
   'How many?': 'Combien\u00a0?',
   'How many did you count?': 'Combien avez-vous compté\u00a0?',
   'Write a quantity': 'Écrivez une quantité',
-  'For example: 2 torn bags': 'Ex.\u00a0: 2 sacs déchirés',
+  'For example: 2 broken on the way': 'Ex.\u00a0: 2 pièces cassées en route',
   'Update stock': 'Mettre à jour le stock',
   'The stock is up to date': 'Le stock est à jour',
   'Each piece has its own serial number. Add the pieces that arrived in Restock, with their numbers.':

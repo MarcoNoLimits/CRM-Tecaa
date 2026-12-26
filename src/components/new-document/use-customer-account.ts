@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useCompany } from '../../hooks/use-companies';
 import { useContact } from '../../hooks/use-contacts';
+import { daysLate } from '../../lib/dates';
 import { type Debt, paymentDays, usualDiscount } from '../../lib/new-document';
 import { supabase } from '../../lib/supabase';
 
@@ -8,9 +9,13 @@ function useOwed(column: 'contact_id' | 'company_id', id: string | null) {
   return useQuery({
     queryKey: ['documents', 'owed', column, id],
     queryFn: async () => {
-      const { data, error } = await supabase.from('documents').select('owed').eq(column, id!).gt('owed', 0);
+      const { data, error } = await supabase.from('documents').select('owed, due_date').eq(column, id!).gt('owed', 0);
       if (error) throw error;
-      return (data as Array<{ owed: number | string }>).reduce((sum, doc) => sum + Number(doc.owed), 0);
+      const unpaid = data as Array<{ owed: number | string; due_date: string | null }>;
+      return {
+        owed: unpaid.reduce((sum, doc) => sum + Number(doc.owed), 0),
+        late: unpaid.filter((doc) => doc.due_date && daysLate(doc.due_date) > 0).length,
+      };
     },
     enabled: Boolean(id),
   });
@@ -24,8 +29,8 @@ export function useCustomerAccount(contactId: string | null, companyId: string |
   const byCompany = useOwed('company_id', companyId);
 
   const debts: Debt[] = [];
-  const add = (terms: { credit_limit: number | null } | undefined, owed: number | undefined) => {
-    if (terms && owed !== undefined) debts.push({ owed, limit: terms.credit_limit === null ? null : Number(terms.credit_limit) });
+  const add = (terms: { credit_limit: number | null } | undefined, unpaid: { owed: number; late: number } | undefined) => {
+    if (terms && unpaid) debts.push({ ...unpaid, limit: terms.credit_limit === null ? null : Number(terms.credit_limit) });
   };
   add(contact, byContact.data);
   add(company, byCompany.data);

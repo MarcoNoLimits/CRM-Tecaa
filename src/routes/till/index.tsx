@@ -1,67 +1,97 @@
 import { ScanBarcode } from 'lucide-react';
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { productSearch } from '../../components/products/search';
 import { somethingIsOpen } from '../../components/layout/shortcuts';
 import { Scanner } from '../../components/shop/scanner';
+import { AllProducts } from '../../components/till/all-products';
+import { BestSellers, useSold } from '../../components/till/best-sellers';
+import { FreeLine } from '../../components/till/free-line';
+import { HeldSales } from '../../components/till/held-sales';
 import { Notice, type SaleNotice } from '../../components/till/notice';
 import { PhoneScan } from '../../components/till/phone-scan';
-import { ProductGrid } from '../../components/till/product-grid';
+import { ProductSearch } from '../../components/till/product-search';
 import { SaleDone } from '../../components/till/sale-done';
 import { SalePanel } from '../../components/till/sale-panel';
 import { useSaleStore } from '../../components/till/sale-store';
-import { useSale } from '../../components/till/use-sale';
-import { Button, EmptyState, Field, Input, Message, NativeSelect, Page, PageHeader, Skeleton } from '../../components/ui';
-import { useProducts } from '../../hooks/use-shop';
-import { mostOf, quantityIn, setQuantity } from '../../lib/cart';
+import { SaleTable } from '../../components/till/sale-table';
+import { type SoldSale, useSale } from '../../components/till/use-sale';
+import { Button, DrawerContent, DrawerHeader, DrawerRoot, DrawerTitle, EmptyState, Message, Page, PageHeader, Skeleton } from '../../components/ui';
+import { useWide } from '../../hooks/use-phone';
+import { findSerial, useProducts, useSerialsInStock } from '../../hooks/use-shop';
+import { addFree, addSerial, mostOf, quantityIn, setQuantity } from '../../lib/cart';
 import { quantity } from '../../lib/documents';
+import { pieceOf, productFinder } from '../../lib/find-product';
 import { money } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import { focusIfLost } from '../../lib/keep-focus';
 import { cn } from '../../lib/utils';
-import type { DocumentWithDetails, Product } from '../../types/schema';
+import type { Product } from '../../types/schema';
 
 const NO_PRODUCTS: Product[] = [];
-/** Below this the panel drops under the products and the scanner fills the screen (Tailwind's lg). */
-const isWide = () => window.matchMedia('(min-width: 1024px)').matches;
+/** How long the line just added stays green. */
+const HIGHLIGHT = 1500;
+const DOUBLE_CLICK = 500;
 
 export default function TillPage() {
   const navigate = useNavigate();
+  const wide = useWide();
   const { data: products = NO_PRODUCTS, isLoading, isError, refetch } = useProducts();
   const current = useSale(products);
-  const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('');
   const [scanning, setScanning] = useState<'computer' | 'phone' | null>(null);
   const [notice, setNotice] = useState<SaleNotice | null>(null);
-  const [done, setDone] = useState<{ doc: DocumentWithDetails; change: number } | null>(null);
-  const field = useRef<HTMLInputElement>(null);
-  const panel = useRef<HTMLElement>(null);
-  const [panelSeen, setPanelSeen] = useState(false);
-
-  // The phone's "See the sale" bar goes away once the sale and its own green button are there.
+  const [done, setDone] = useState<SoldSale | null>(null);
+  // The second click of a double click on "Charge" must not press a button of the receipt, which takes its place.
+  const [justDone, setJustDone] = useState(false);
   useEffect(() => {
-    const seen = new IntersectionObserver(([entry]) => setPanelSeen(entry.isIntersecting));
-    seen.observe(panel.current!);
-    return () => seen.disconnect();
-  }, []);
+    if (!justDone) return;
+    const timer = setTimeout(() => setJustDone(false), DOUBLE_CLICK);
+    return () => clearTimeout(timer);
+  }, [justDone]);
+  const [seeAll, setSeeAll] = useState(false);
+  /** The payment, which a phone shows over the sale. */
+  const [paying, setPaying] = useState(false);
+  /** Something that is not in the products, named in the search and waiting for its price. */
+  const [free, setFree] = useState<string | null>(null);
+  const [highlight, setHighlight] = useState<string | null>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const adding = useRef(false);
+  const [unfinished, setUnfinished] = useState(false);
+  const sold = useSold();
 
-  const categories = useMemo(() => [...new Set(products.flatMap((p) => p.category ?? []))].sort((a, b) => a.localeCompare(b)), [products]);
-  const find = useMemo(() => productSearch(products), [products]);
-  const inCategory = (found: Product[]) => (category ? found.filter((p) => p.category === category) : found);
-  const typed = useDeferredValue(search);
-  const shown = inCategory(find(typed));
+  const numbered = useMemo(() => products.filter((p) => p.has_serials).map((p) => p.id), [products]);
+  const { data: numbers } = useSerialsInStock(numbered);
+  const find = useMemo(() => productFinder(products, { sold, numbers }), [products, sold, numbers]);
+  const pieceFor = (typed: string) => {
+    const piece = pieceOf(numbers, typed);
+    const product = products.find((p) => p.id === piece?.productId);
+    // "4G64" may be in a number, but is first of all a name.
+    if (!piece || !product || find(typed).some((other) => other !== product)) return undefined;
+    return { product, serial: piece.serial };
+  };
+  const quantityOf = (id: string) => quantityIn(current.sale.lines, id);
+
+  useEffect(() => {
+    if (!highlight) return;
+    const timer = setTimeout(() => setHighlight(null), HIGHLIGHT);
+    return () => clearTimeout(timer);
+  }, [highlight]);
+
+  const added = (product: Product) => {
+    setDone(null);
+    setHighlight(product.id);
+    setNotice({ tone: 'success', text: t('{name} added', { name: product.name }) });
+  };
 
   /** Returns the quantity kept in the sale. */
   const setCount = (product: Product, wanted: number): number => {
     // Read from the store: two scans can come before the screen is drawn again.
     const before = useSaleStore.getState().sale.lines;
-    if (current.saving) return quantityIn(before, product.id);
+    if (current.isSaving()) return quantityIn(before, product.id);
     const lines = setQuantity(before, product, wanted);
     const kept = quantityIn(lines, product.id);
     current.change({ lines });
-    if (wanted <= kept) {
-      setNotice(wanted > quantityIn(before, product.id) ? { tone: 'success', text: t('{name} added', { name: product.name }) } : null);
-    } else {
+    if (wanted <= kept) setNotice(null);
+    else {
       setNotice({
         tone: 'warning',
         text:
@@ -74,122 +104,166 @@ export default function TillPage() {
     return kept;
   };
   const add = (product: Product) => {
-    setDone(null);
-    setCount(product, quantityIn(useSaleStore.getState().sale.lines, product.id) + 1);
+    const before = quantityIn(useSaleStore.getState().sale.lines, product.id);
+    if (setCount(product, before + 1) > before) added(product);
   };
 
-  /** Adds the product with this barcode or reference, or offers to create it. */
-  const readCode = (code: string): boolean => {
-    const match = products.find((p) => p.barcode === code) ?? products.find((p) => p.reference?.toLowerCase() === code.toLowerCase());
-    if (match) add(match);
-    else {
-      setNotice({
-        tone: 'warning',
-        text: t('No product has the code {code}', { code }),
-        link: { to: `/products/new?barcode=${encodeURIComponent(code)}`, label: t('Add a product') },
-      });
+  /** Adds this very piece. A phone's 15-digit IMEI that was never registered goes to the phone still waiting for its number. */
+  const readSerial = async (typed: string): Promise<boolean> => {
+    const saleId = useSaleStore.getState().sale.id;
+    const known = pieceOf(numbers, typed);
+    const code = known?.serial ?? typed;
+    const owners = known ? [known.productId] : await findSerial(code).catch((): string[] => []);
+    const { id, lines } = useSaleStore.getState().sale;
+    const waiting = current.waiting ? [] : current.lines.filter((line) => line.missing > 0);
+    // Between two models both waiting, only the shopkeeper knows.
+    const waits = waiting.length === 1 && /^\d{15}$/.test(code) ? waiting[0].productId : null;
+    const product = products.find((p) => owners.includes(p.id) || (owners.length === 0 && p.id === waits));
+    if (!product) return false;
+    if (id !== saleId || current.isSaving()) {
+      setNotice({ tone: 'warning', text: t('{name} was not added: another sale had started. Scan it again.', { name: product.name }) });
+      return true;
     }
-    return Boolean(match);
+    if (lines.some((line) => line.productId === product.id && line.serials.includes(code))) {
+      setNotice({ tone: 'warning', text: t('This piece is already in the sale: {number}', { number: code }) });
+      return true;
+    }
+    const next = addSerial(lines, product, code);
+    if (next.some((line) => line.serials.includes(code))) {
+      current.change({ lines: next });
+      added(product);
+      if (quantityIn(next, product.id) === quantityIn(lines, product.id)) {
+        setNotice({
+          tone: 'warning',
+          text: t('{name}: number {number} is now the one sold. For one more, raise the quantity.', { name: product.name, number: code }),
+        });
+      }
+    } else setCount(product, quantityIn(lines, product.id) + 1);
+    return true;
   };
 
-  // USB barcode readers type the code, then press Enter.
-  const enter = (text: string) => {
-    const code = text.trim();
-    if (!code || isLoading) return;
-    const found = inCategory(find(code));
-    const isCode = /^\d{6,}$/.test(code) || products.some((p) => p.barcode === code || p.reference?.toLowerCase() === code.toLowerCase());
-    if (isCode) readCode(code);
-    else if (found.length === 1) add(found[0]);
-    else return;
-    setSearch('');
+  /** Adds the product with this barcode, reference or serial number, or offers to create it. */
+  const readCode = async (typed: string): Promise<boolean> => {
+    const code = typed.trim();
+    const match = products.find((p) => p.barcode === code) ?? products.find((p) => p.reference?.toLowerCase() === code.toLowerCase());
+    if (match) {
+      add(match);
+      return true;
+    }
+    if (await readSerial(code)) return true;
+    setNotice({
+      tone: 'warning',
+      text: t('No product has the code {code}', { code }),
+      link: { to: `/products/new?barcode=${encodeURIComponent(code)}`, label: t('Add a product') },
+    });
+    return false;
   };
 
   // A code read while a button has the focus goes to the search field; otherwise its Enter would press that button.
-  // Letters too: references have some.
+  // Letters too: references have some. F2 charges, from anywhere on the page.
+  const keys = useRef({ charge: () => {} });
   useEffect(() => {
     if (scanning) return;
-    const toField = (e: KeyboardEvent) => {
+    const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
+      if (somethingIsOpen()) return;
+      if (e.key === 'F2') {
+        e.preventDefault();
+        // A quantity or a price still being typed counts: leaving the field saves it.
+        if (target.matches('input')) target.blur();
+        setTimeout(() => keys.current.charge());
+        return;
+      }
       if (!/^[\p{L}\d]$/u.test(e.key) || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (target.closest('input, textarea, select, [contenteditable], [role="dialog"]') || somethingIsOpen()) return;
+      if (target.closest('input, textarea, select, [contenteditable], [role="dialog"]')) return;
       field.current?.focus();
       field.current?.select();
     };
-    window.addEventListener('keydown', toField, true);
-    return () => window.removeEventListener('keydown', toField, true);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, [scanning]);
 
   // After "New sale", "Empty the sale" or the last line: ready for the next product.
   const nothing = !done && current.lines.length === 0;
+  const wasNothing = useRef(nothing);
+  const ready = !isLoading && !isError;
   useEffect(() => {
-    if (nothing && isWide()) focusIfLost(field.current);
-  }, [nothing]);
+    if (!ready) return;
+    if (nothing && wide) focusIfLost(field.current);
+    else if (nothing && !wasNothing.current) {
+      // On a phone the search is above: back to it, without opening the keyboard.
+      const content = document.getElementById('content');
+      content?.focus({ preventScroll: true });
+      content?.scrollTo(0, 0);
+    }
+    if (nothing) setPaying(false);
+    wasNothing.current = nothing;
+  }, [nothing, wide, ready]);
 
-  const charge = async () => {
+  /** On a phone the keyboard would come back up. */
+  const nextProduct = () => {
+    if (wide) field.current?.focus();
+  };
+
+  const finish = async (save: () => ReturnType<typeof current.charge>) => {
+    // A customer typed but not added yet would be lost with the sale.
+    if (adding.current && current.lines.length > 0) {
+      setUnfinished(true);
+      return;
+    }
     if (current.lines.length === 0) {
       setNotice({ tone: 'warning', text: t('Add at least one product to the sale.') });
       if (!scanning) field.current?.focus();
       return;
     }
-    const sold = await current.charge();
-    setScanning(null);
-    if (!sold) {
-      // Once the red field is on screen, and the phone's scanner has given the focus back.
-      setTimeout(() => panel.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(), 100);
+    const result = await save();
+    // Not saved: the panel says why.
+    if (!result) {
+      if (scanning && !current.waiting) {
+        setScanning(null);
+        setPaying(!wide);
+      }
       return;
     }
+    setScanning(null);
+    if ('where' in result) {
+      // On a phone the lines are behind the payment; the customer and the amount are in it.
+      setPaying(!wide && result.where !== 'serial' && result.where !== 'price');
+      // Once the red field is on screen, and the layer that closed has given the focus back.
+      setTimeout(() => {
+        const wrong = document.querySelector<HTMLElement>('[role="dialog"] [aria-invalid="true"], #content [aria-invalid="true"]');
+        wrong?.focus();
+        wrong?.scrollIntoView({ block: 'center' });
+      }, 100);
+      return;
+    }
+    setPaying(false);
     setNotice(null);
-    setSearch('');
-    setDone(sold);
-    if (!isWide()) document.getElementById('content')?.scrollTo(0, 0);
+    setFree(null);
+    setDone(result);
+    setJustDone(true);
+    document.getElementById('content')?.scrollTo(0, 0);
   };
+  const charge = () => finish(current.charge);
+  keys.current.charge = charge;
+
+  const hold = () => {
+    current.hold();
+    setNotice({ tone: 'success', text: t('The sale is on hold.') });
+  };
+  const onAdding = (open: boolean) => {
+    adding.current = open;
+    setUnfinished(false);
+  };
+  const panel = <SalePanel current={current} onCharge={charge} onQuote={() => finish(current.quote)} onHold={hold} onAdding={onAdding} unfinished={unfinished} />;
 
   return (
     <Page>
       {/* The title below is hidden on a phone once the sale is done. */}
       {done && <h1 className="sr-only lg:hidden">{t('New sale')}</h1>}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-10">
-        <div className={cn('flex min-w-0 flex-col gap-6', done && 'hidden lg:flex')}>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] min-[1200px]:grid-cols-[minmax(0,1fr)_352px] min-[1200px]:gap-8">
+        <div className={cn('flex min-w-0 flex-col gap-4', done && 'hidden lg:flex')}>
           <PageHeader title={t('New sale')} />
-          <div className="flex flex-wrap items-end gap-3">
-            <Field label={t('Find a product')} className="flex-[1_1_180px] sm:flex-[1_1_320px]">
-              <Input
-                ref={field}
-                type="search"
-                autoFocus={isWide()}
-                autoComplete="off"
-                enterKeyHint="done"
-                placeholder={t('Product name')}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) enter(e.currentTarget.value);
-                }}
-              />
-            </Field>
-            <Button variant="secondary" disabled={isLoading || isError} onClick={() => setScanning(isWide() ? 'computer' : 'phone')}>
-              <ScanBarcode size={20} strokeWidth={1.5} aria-hidden />
-              {t('Scan')}
-            </Button>
-            {categories.length > 1 && (
-              <NativeSelect
-                aria-label={t('Type')}
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="sm:w-64"
-              >
-                <option value="">{t('All types')}</option>
-                {categories.map((name) => (
-                  <option key={name}>{name}</option>
-                ))}
-              </NativeSelect>
-            )}
-          </div>
-          {notice?.tone === 'warning' && !scanning && <Notice notice={notice} />}
-          <p role="status" className="sr-only">
-            {notice?.tone === 'success' && !scanning && notice.text}
-          </p>
-
           {isLoading ? (
             <Skeletons />
           ) : isError ? (
@@ -199,55 +273,114 @@ export default function TillPage() {
                 {t('Try again')}
               </Button>
             </div>
-          ) : products.length === 0 ? (
-            <EmptyState
-              title={t('Add your first product to start selling.')}
-              action={{ label: t('Add a product'), onClick: () => navigate('/products/new') }}
-            />
-          ) : shown.length === 0 ? (
-            <EmptyState title={t('No product matches.')} description={t('Check the spelling, or add it in Products.')} />
           ) : (
-            <ProductGrid key={`${typed}|${category}`} products={shown} quantityOf={(id) => quantityIn(current.sale.lines, id)} onAdd={add} />
+            <>
+              <ProductSearch
+                products={products}
+                find={find}
+                pieceFor={pieceFor}
+                quantityOf={quantityOf}
+                onPick={add}
+                onEnter={readCode}
+                onFree={setFree}
+                inputRef={field}
+                action={
+                  <Button variant="secondary" onClick={() => setScanning(wide ? 'computer' : 'phone')}>
+                    <ScanBarcode size={20} strokeWidth={1.5} aria-hidden />
+                    {/* Where the page is narrow, the search needs the room. */}
+                    <span className="sr-only sm:max-lg:not-sr-only min-[1200px]:not-sr-only">{t('Scan')}</span>
+                  </Button>
+                }
+              />
+              {notice?.tone === 'warning' && !scanning && <Notice notice={notice} />}
+              <p role="status" className="sr-only">
+                {notice?.tone === 'success' && !scanning && notice.text}
+              </p>
+              {current.noNumbers && (
+                <Message tone="warning" className="flex flex-wrap items-center justify-between gap-3">
+                  {t("Couldn't load the serial numbers. Check your connection.")}
+                  <Button variant="secondary" onClick={current.retryNumbers}>
+                    {t('Try again')}
+                  </Button>
+                </Message>
+              )}
+              {free !== null && (
+                <div className="[container-type:inline-size]">
+                  <FreeLine
+                    key={free}
+                    name={free}
+                    onAdd={(name, price) => {
+                      setDone(null);
+                      current.change({ lines: addFree(useSaleStore.getState().sale.lines, name, price) });
+                      setFree(null);
+                      nextProduct();
+                    }}
+                    onCancel={() => setFree(null)}
+                  />
+                </div>
+              )}
+              {products.length === 0 ? (
+                <EmptyState
+                  title={t('Add your first product to start selling.')}
+                  action={{ label: t('Add a product'), onClick: () => navigate('/products/new') }}
+                />
+              ) : (
+                <BestSellers products={products} sold={sold} quantityOf={quantityOf} onPick={add} onSeeAll={() => setSeeAll(true)} />
+              )}
+              <SaleTable current={current} onQuantity={setCount} highlight={highlight} onDone={nextProduct} />
+              <HeldSales current={current} products={products} />
+            </>
           )}
-
-          {current.lines.length > 0 && !panelSeen && (
-            // Takes no room of its own, so nothing moves when it goes away.
-            <div className="sticky bottom-0 -mx-4 -mt-6 h-0 sm:-mx-10 lg:hidden">
-              <div className="absolute inset-x-0 bottom-0 border-t bg-bg-surface px-4 py-3 sm:px-10">
-                <Button size="lg" className="w-full justify-between" onClick={() => {
-                  panel.current?.scrollIntoView({ block: 'start' });
-                  panel.current?.focus({ preventScroll: true });
-                }}>
-                  <span>{t('See the sale')}</span>
-                  <span>{money(current.price.total)}</span>
-                </Button>
+          {!wide && current.lines.length > 0 && (
+            <div className="sticky bottom-0 z-10 -mx-4 flex items-center justify-between gap-4 border-t bg-bg-surface px-4 py-3 sm:-mx-10 sm:px-10">
+              <div>
+                <p className="type-small text-text-tertiary">{t('Total')}</p>
+                <p className="type-title whitespace-nowrap">{money(current.price.total)}</p>
               </div>
+              <Button size="lg" onClick={() => setPaying(true)}>
+                {t('Charge')}
+              </Button>
             </div>
           )}
         </div>
 
-        <aside
-          ref={panel}
-          tabIndex={-1}
-          aria-label={t('Current sale')}
-          className={cn(
-            'flex min-w-0 flex-col self-start outline-none lg:sticky lg:top-4 lg:max-h-[calc(100dvh-9rem)] lg:overflow-y-auto lg:border',
-            done ? 'gap-6 lg:p-6' : 'border p-4 sm:p-6 lg:p-0',
-          )}
-        >
-          {done ? (
-            <SaleDone key={done.doc.id} sale={done.doc} change={done.change} onNext={() => setDone(null)} />
-          ) : (
-            <SalePanel current={current} onQuantity={setCount} onCharge={charge} />
-          )}
-        </aside>
+        {(done || wide) && (
+          <aside
+            aria-label={t('Current sale')}
+            className={cn(
+              'flex min-w-0 flex-col self-start lg:sticky lg:top-4 lg:border',
+              // Once the sale is done the page scrolls, not the box.
+              !done && 'lg:max-h-[calc(100dvh-10rem)]',
+              justDone && 'pointer-events-none',
+              done && 'gap-6 lg:gap-4 lg:p-4',
+            )}
+          >
+            {done ? <SaleDone key={done.doc.id} sale={done.doc} change={done.change} onNext={() => setDone(null)} /> : panel}
+          </aside>
+        )}
       </div>
 
+      <DrawerRoot open={paying && !wide} onOpenChange={setPaying}>
+        <DrawerContent
+          aria-describedby={undefined}
+          // The first field is the customer, who is optional: it would only bring the keyboard up.
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            (e.currentTarget as HTMLElement).focus();
+          }}
+        >
+          <DrawerHeader>
+            <DrawerTitle>{t('Charge')}</DrawerTitle>
+          </DrawerHeader>
+          {panel}
+        </DrawerContent>
+      </DrawerRoot>
+      <AllProducts open={seeAll} onOpenChange={setSeeAll} products={products} find={find} quantityOf={quantityOf} onPick={add} />
       {scanning === 'computer' && (
         <Scanner
           continuous
           message={notice?.tone === 'warning' && <Notice notice={notice} className="-mx-5 -my-3 px-5" />}
-          onCode={(code) => readCode(code) && setScanning(null)}
+          onCode={async (code) => (await readCode(code)) && setScanning(null)}
           onClose={() => setScanning(null)}
         />
       )}
@@ -261,13 +394,12 @@ export default function TillPage() {
 }
 
 const Skeletons = () => (
-  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+  <div className="flex flex-col gap-4">
     <p role="status" className="sr-only">
       {t('Loading…')}
     </p>
-    {Array.from({ length: 9 }, (_, i) => (
-      // biome-ignore lint/suspicious/noArrayIndexKey: these boxes never change
-      <Skeleton key={i} className="h-32" />
-    ))}
+    <Skeleton className="h-14" />
+    <Skeleton className="h-24" />
+    <Skeleton className="h-40" />
   </div>
 );

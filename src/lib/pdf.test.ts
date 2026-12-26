@@ -8,7 +8,7 @@ const org: Org = {
   tax_id: null, tax_rate: 18, receipt_note: 'Merci et à bientôt',
 };
 const item = (values: Partial<DocumentItem> = {}): DocumentItem => ({
-  id: 'i', document_id: 'd', position: 1, product_id: null, name: 'Riz 25 kg', reference: 'RIZ-001', list_price: 14500, quantity: 2,
+  id: 'i', document_id: 'd', position: 1, product_id: null, name: 'Clé USB 64 Go', reference: 'CLE-001', list_price: 14500, quantity: 2,
   unit_price: 14500, discount_value: 0, discount_unit: 'amount', discount: 0, total: 29000, unit_cost: 0, serials: null, ...values,
 });
 const doc = (values: Partial<DocumentWithDetails> = {}): DocumentWithDetails => ({
@@ -42,7 +42,7 @@ describe('pdfText', () => {
   it('replaces what they cannot', () => {
     expect(pdfText('14\u202f500\u00a0FCFA')).toBe('14 500 FCFA');
     expect(pdfText('Fɔlɔ Ŋɛɲɛ')).toBe('Folo Ngenye');
-    expect(pdfText('Thé 🍵 50 °C\u200b')).toBe('Thé  50 °C');
+    expect(pdfText('Clé 🍵 50 °C\u200b')).toBe('Clé  50 °C');
     expect(pdfText('Škoda ą ﬁ 茶')).toBe('Škoda a fi ?');
   });
 });
@@ -62,7 +62,7 @@ describe('documentPdf', () => {
     );
     expect(file.name).toBe('Facture-FA-2026-0042.pdf');
     const text = (await pagesOf(file)).join('\n');
-    for (const part of ['1er décembre 2026', '16 décembre 2026', 'RIZ-001', 'Numéros de série : A1, B2', '5 %', '27 550', 'Avant remise', '29 000 FCFA', '-3 000 FCFA', 'dont TVA (18 %)', '3 966 FCFA', 'Payé : Espèces', '6 000 FCFA', 'Reste à payer', '20 000 FCFA', 'Merci et à bientôt'])
+    for (const part of ['1er décembre 2026', '16 décembre 2026', 'CLE-001', 'Numéros de série : A1, B2', '5 %', '27 550', 'Avant remise', '29 000 FCFA', '-3 000 FCFA', 'dont TVA (18 %)', '3 966 FCFA', 'Payé : Espèces', '6 000 FCFA', 'Reste à payer', '20 000 FCFA', 'Merci et à bientôt'])
       expect(text).toContain(part);
   });
 

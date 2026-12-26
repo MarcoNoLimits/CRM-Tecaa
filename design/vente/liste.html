@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Liste</title>
+<meta name="claude:search" content="Sample of the “Vendre” screen for a computer and phone shop, built around one search field and the sale as a clear table. Products are added with the keyboard, a barcode reader or a tap, prices are changed in place, and payment stays on the same screen.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="base.css">
+<style>
+/* Frame: the sale on the left, a narrow summary on the right */
+.vente { display: grid; grid-template-columns: minmax(0, 1fr) 336px; align-items: start; padding: 0; }
+.left { padding: 32px; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 32px; margin-bottom: 16px; }
+.top h1 { flex: none; }
+.status { display: flex; align-items: center; gap: 12px; }
+.status > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status .link { flex: none; }
+.status:not(:empty):not(.sr) + .hint { display: none; }
+.status .link { min-height: 44px; margin: -12px 0; font-size: 14px; }
+.side { position: sticky; top: 0; max-height: 100dvh; min-height: calc(100dvh - 4px); overflow-y: auto; padding: 32px 24px 0; border-left: 1px solid var(--line); background: #fff; }
+.side > * + * { margin-top: 24px; }
+@media (min-width: 901px) { .side > .only-phone + * { margin-top: 0; } }
+.label { display: block; font-weight: 600; }
+.between { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.num { font: 400 15px/24px var(--mono); white-space: nowrap; }
+.only-phone { display: none; }
+.gap8 { margin-top: 8px; } .gap12 { margin-top: 12px; } .gap16 { margin-top: 16px; }
+div.gap8:empty { display: none; }
+
+/* Search: the heart of the page */
+.combo { position: relative; }
+.search { position: relative; }
+.search > svg { position: absolute; left: 16px; top: 18px; pointer-events: none; }
+.search .input { min-height: 56px; padding: 15px 52px 15px 48px; font-size: 18px; }
+.search .input { text-overflow: ellipsis; }
+.search .input:focus { outline: 2px solid var(--green); outline-offset: -1px; border-color: var(--green); }
+.search button { position: absolute; right: 6px; top: 6px; }
+.icon { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; }
+.icon:hover { background: #ebebeb; }
+.drop { position: absolute; z-index: 4; inset: calc(100% + 4px) 0 auto; max-height: min(440px, 56dvh); overflow-y: auto; background: #fff; border: 1px solid var(--strong); }
+.drop li { cursor: pointer; }
+.drop li + li { border-top: 1px solid var(--line); }
+.drop li[aria-selected=true] { background: var(--green-soft); }
+.hit { display: grid; grid-template-columns: minmax(0, 1fr) 72px 84px; gap: 16px; align-items: center; min-height: 60px; padding: 8px 16px; }
+.hit .small { display: block; }
+.off { color: var(--grey); }
+.none { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.offer { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 12px 16px; color: var(--green); font-weight: 600; overflow-wrap: anywhere; }
+
+/* Best sellers: one row */
+.bests { margin-top: 8px; }
+.bests h2 { font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bests ul { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding-left: 1px; }
+.bests li { display: flex; margin-left: -1px; }
+.bests li button { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; width: 100%; padding: 8px 10px; text-align: left; background: #fff; border: 1px solid var(--line); font-size: 14px; line-height: 20px; }
+.bests li button:hover { background: var(--panel); }
+.bests li button.in { position: relative; background: var(--green-soft); border-color: var(--green); }
+.bests .link { flex: none; font-size: 14px; }
+
+/* The sale */
+.sale { container-type: inline-size; margin-top: 16px; }
+.cols, .row { display: grid; grid-template-columns: minmax(0, 1fr) 126px 108px 92px; column-gap: 16px; }
+.cols { padding: 8px 0; border-bottom: 1px solid var(--strong); font-size: 14px; line-height: 20px; color: var(--grey); }
+.cols :nth-child(2) { text-align: center; }
+.cols :nth-child(3) { padding-right: 13px; }
+.row { scroll-margin: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.row .what { padding-top: 10px; }
+.row .what .strong { display: block; }
+.row .what .link { display: flex; justify-content: flex-start; gap: 6px; min-height: 44px; margin: -4px 0 -10px; padding: 0; color: var(--grey); font-weight: 400; }
+.row .what .link:hover { color: #000; }
+.row .what .link svg { width: 16px; height: 16px; }
+.row .sum { padding-top: 10px; text-align: right; }
+.row .price .input { padding: 9px 12px; text-align: right; border-color: var(--line); }
+.row .price .input:hover { border-color: var(--strong); }
+.row .price s { display: block; padding: 4px 13px 0 0; text-align: right; color: var(--grey); }
+.row .wide { grid-column: 1 / -1; margin-top: 12px; }
+.row .stepper { width: 126px; border-color: var(--line); }
+.row .stepper button { display: grid; place-items: center; padding: 0; }
+.row .stepper button:disabled { background: none; color: #aaa; }
+.row .stepper svg { width: 18px; height: 18px; }
+.serials .choices { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); margin-top: 8px; }
+.serials .choices button { font-family: var(--mono); font-size: 13px; }
+.bad { color: var(--red); }
+.flash-a { animation: flash-a 1.2s ease-out; } .flash-b { animation: flash-b 1.2s ease-out; }
+@keyframes flash-a { from { background: var(--green-soft); } } @keyframes flash-b { from { background: var(--green-soft); } }
+.empty { padding: 32px 0; border-bottom: 1px solid var(--line); }
+.last { min-height: 60px; }
+.link.quiet { color: var(--grey); font-weight: 400; }
+.free { display: grid; grid-template-columns: minmax(0, 1fr) 140px auto; gap: 16px; align-items: end; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.free .end { display: flex; gap: 16px; }
+.free .wide { grid-column: 1 / -1; }
+.held { margin-top: 32px; }
+.held button { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto auto; gap: 16px; align-items: center; width: 100%; min-height: 56px; padding: 8px 0; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); }
+.held button:hover { background: var(--panel); }
+.held button .small { display: block; }
+.held h2 { font: 600 16px/24px Sora, system-ui, sans-serif; padding-bottom: 8px; border-bottom: 1px solid var(--strong); }
+.held .go { color: var(--green); font-weight: 600; }
+@container (max-width: 600px) {
+  .cols { display: none; }
+  .items { border-top: 1px solid var(--strong); }
+  .row { grid-template-columns: 126px minmax(0, 1fr) auto; padding: 14px 0; }
+  .row .what { grid-column: 1 / 3; grid-row: 1; padding-top: 0; }
+  .row .what .link { margin: 0; }
+  .row .sum { grid-column: 3; grid-row: 1; padding-top: 0; }
+  .row .qty { grid-column: 1; grid-row: 2; margin-top: 12px; }
+  .row .price { grid-column: 2 / 4; grid-row: 2; margin-top: 12px; display: flex; flex-direction: row-reverse; align-items: center; gap: 12px; }
+  .row .what:has(.link) ~ .qty, .row .what:has(.link) ~ .price { margin-top: 0; }
+  .row .price .input { flex: none; width: 112px; }
+  .row .price s { padding: 0; }
+  .free { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 330px) { .row .price s { display: none; } }
+
+/* Summary */
+.big { display: flex; align-items: baseline; gap: 8px; }
+.big span { font: 600 20px/28px var(--display); }
+.person { display: flex; gap: 12px; align-items: center; }
+.person .who { flex: 1; }
+.person .who > * { display: block; }
+.side .drop .person { min-height: 56px; padding: 8px 12px; }
+.pay button { padding: 6px 4px; }
+.cash .mono { font-size: 14px; }
+.discount { display: grid; grid-template-columns: minmax(0, 1fr) 128px; gap: 12px; }
+.give { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.give b { font: 600 24px/32px var(--display); white-space: nowrap; }
+.foot { position: sticky; z-index: 2; bottom: 0; padding: 0 0 16px; background: #fff; }
+.foot .btn { width: 100%; padding: 9px 12px; }
+.foot .btn.tall { min-height: 56px; }
+.foot .link { font-size: 14px; }
+.lines .mono { flex: none; }
+.lines > li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.done-lines li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.done-lines { border-top: 1px solid var(--strong); margin-top: 32px; }
+
+/* Bar and sheet on a phone */
+.bar, .veil { display: none; }
+/* All the products, from the right */
+dialog { position: fixed; inset: 0 0 0 auto; width: min(520px, 100vw); max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; border-left: 1px solid var(--strong); background: #fff; color: #000; }
+dialog::backdrop, .veil { background: rgb(0 0 0 / .25); }
+.all { display: flex; flex-direction: column; height: 100%; }
+.all header { padding: 24px 24px 16px; border-bottom: 1px solid var(--line); }
+.all header .between { margin-bottom: 12px; }
+.all .list { flex: 1; overflow-y: auto; padding: 0 24px 24px; }
+.all h3 { position: sticky; top: 0; z-index: 1; padding: 20px 0 8px; background: #fff; border-bottom: 1px solid var(--strong); font: 600 16px/24px Sora, system-ui, sans-serif; }
+.all .list button { width: 100%; padding: 8px 0; background: none; border: 0; border-bottom: 1px solid var(--line); text-align: left; min-height: 56px; }
+.all .list .hit { grid-template-columns: minmax(0, 1fr) auto 84px; }
+.all .list button:hover:enabled { background: var(--panel); }
+.all footer { padding: 12px 24px; border-top: 1px solid var(--line); }
+.all footer .btn { width: 100%; }
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] { animation: from-right .2s ease-out; }
+  @keyframes from-right { from { transform: translateX(100%); } }
+  @keyframes from-bottom { from { transform: translateY(100%); } }
+}
+@media (min-width: 1400px) { .vente { grid-template-columns: minmax(0, 1fr) 360px; } .left { padding: 32px 40px; } .side { padding: 32px 32px 0; } }
+@media (max-width: 1240px), (pointer: coarse) { .hint { display: none; } }
+@media (max-width: 1100px) and (min-width: 901px) { .left { padding: 32px 24px; } .bests ul { grid-template-columns: repeat(3, minmax(0, 1fr)); } .bests li { margin-top: -1px; } }
+@media (max-width: 900px) {
+  .only-phone { display: block; }
+  .vente { display: block; }
+  .left { padding: 20px 16px 104px; }
+  .top { margin-bottom: 12px; }
+  .search .input { font-size: 16px; }
+  .bests ul { display: flex; overflow-x: auto; margin: 0 -16px; padding: 0 16px 0 17px; scrollbar-width: none; }
+  .bests li { flex: 0 0 140px; }
+  .status:not(:empty):not(.sr) { position: fixed; z-index: 3; inset: auto 0 132px; min-height: 45px; padding: 0 16px; justify-content: space-between; background: #fff; border-top: 1px solid var(--line); }
+  .status .link { margin: 0; }
+  .bar { position: fixed; z-index: 4; inset: auto 0 60px; display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 72px; padding: 8px 16px; background: #fff; border-top: 1px solid var(--line); }
+  .bar .btn.main { width: auto; padding: 9px 28px; }
+  .bar .title { display: block; line-height: 28px; white-space: nowrap; }
+  .side { display: none; }
+  .sheet .side { position: fixed; z-index: 7; inset: auto 0 0; display: block; min-height: 0; max-height: 92dvh; padding: 12px 16px 0; border: 0; border-top: 1px solid var(--strong); }
+  .sheet .side > * + * { margin-top: 20px; }
+  .sheet .veil { display: block; position: fixed; z-index: 6; inset: 0; }
+  .finished { display: flex; flex-direction: column; }
+  .finished .side { display: block; order: -1; position: static; min-height: 0; max-height: none; padding: 20px 16px 0; border: 0; }
+  .finished .left { padding: 0 16px 24px; }
+  .finished .left > .top h1, .finished .left > .combo { display: none; }
+  .finished .top { min-height: 0; margin: 0; }
+  .finished .status:not(:empty):not(.sr) { bottom: 60px; }
+  .finished .done-lines { margin-top: 16px; }
+  .finished .foot { position: static; }
+  dialog { inset: auto 0 0; width: 100vw; height: 92dvh; border: 0; border-top: 1px solid var(--strong); }
+  .all header { padding: 16px; } .all .list { padding: 0 16px 16px; } .all footer { padding: 12px 16px; }
+  .hit { grid-template-columns: minmax(0, 1fr) 64px 68px; gap: 12px; padding: 8px 12px; }
+  .all .list .hit { grid-template-columns: minmax(0, 1fr) 68px; gap: 4px 12px; }
+  .all .hit > :nth-child(2) { grid-row: 2; justify-self: start; } .all .hit > :nth-child(3) { grid-row: 1 / 3; grid-column: 2; }
+  #done-title { margin-bottom: 8px; }
+  .held button { grid-template-columns: 20px minmax(0, 1fr) auto; gap: 0 12px; }
+  .held button > :nth-child(-n+2) { grid-row: 1 / 3; } .held .go { grid-column: 3; text-align: right; }
+}
+@media (max-width: 900px) and (prefers-reduced-motion: no-preference) {
+  .sheet .side, dialog[open] { animation: from-bottom .2s ease-out; }
+}
+@media (max-width: 359px) { .bar .btn.main { padding: 9px 16px; } .bar .title { font-size: 20px; } }
+@media (prefers-reduced-motion: reduce) { .flash-a, .flash-b { animation: none; } }
+</style>
+</head>
+<body>
+<div class="app"><div class="menu"></div><main class="page vente" id="main"></main></div>
+<dialog id="all" aria-labelledby="all-title"></dialog>
+<script src="base.js"></script>
+<script>
+{
+  const { esc, num, money, icon } = V;
+  const main = document.getElementById('main'), all = document.getElementById('all');
+  const mouse = matchMedia('(pointer: fine)').matches;
+  const phone = matchMedia('(max-width: 900px)');
+  const fresh = () => ({ combo: null, q: '', at: 0, who: '', serial: null, free: null, freeError: '', discount: false, other: false, sheet: false, problem: null, sent: '', tel: '', telError: false });
+  const ui = { ...fresh(), type: '', msg: '', undo: null, silent: false, flash: null, blink: 0 };
+  const plain = (t) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const digits = (t) => Number(t.replace(/\D/g, '').slice(0, 9));
+  const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
+  const $ = (selector) => document.querySelector(selector);
+
+  /* ---------- Words and small sums ---------- */
+  const say = (msg, undo = null, silent = false) => {
+    ui.msg = msg; ui.silent = silent; ui.undo = undo; clearTimeout(say.timer);
+    say.timer = setTimeout(() => { ui.msg = ''; ui.undo = null; render(); }, undo ? 9000 : 5000);
+  };
+  const results = () => {
+    const ref = V.products.filter((p) => plain(p.ref) === plain(ui.q.trim()));
+    return ui.q.trim() ? (ref.length ? ref : V.find(ui.q)) : [];
+  };
+  const people = () => {
+    const asked = plain(ui.who.trim()), tel = asked.replace(/\s/g, '');
+    return V.customers.filter((c) => plain(c.name).includes(asked) || (/^\d+$/.test(tel) && c.phone.replace(/\s/g, '').includes(tel)));
+  };
+  const days = () => V.sale.days ?? (V.customer(V.sale.customer)?.days || 30);
+  /** Keeps "8 Go" and "USB-C" in one piece when a long name takes two lines. */
+  const units = (name) => name.replace(/(\d) (?=(m|W|Go|ml|VA|mAh|pouces|SIM)\b)/g, '$1\u00a0').replace(/SSD (?=\d)/g, 'SSD\u00a0');
+  const nice = (name) => esc(units(name).replace(/(\w)-(?=\w)/g, '$1\u2060-\u2060'));
+  /** The letters typed, in bold in the name. */
+  const bold = (name) => {
+    const asked = plain(ui.q).split(/\s+/).filter(Boolean);
+    return units(name).split(/([\s,’]+)/).map((word) => {
+      const hit = asked.filter((a) => plain(word).startsWith(a)).sort((a, b) => b.length - a.length)[0];
+      return hit ? `<b>${esc(word.slice(0, hit.length))}</b>${esc(word.slice(hit.length))}` : esc(word);
+    }).join('');
+  };
+  const heldName = (h) => V.customer(h.customer)?.name ?? h.lines[0].name + (h.lines.length > 1 ? ` et ${plural(h.lines.length - 1, 'autre', 'autres')}` : '');
+  const heldTotal = (h) => { const g = h.lines.reduce((s, l) => s + l.price * l.qty, 0); return g - Math.min(g, h.discountUnit === '%' ? Math.round(g * h.discount / 100) : h.discount); };
+  const problemAt = (where, key) => ui.problem?.where === where && (key === undefined || ui.problem.key === key) ? `<p class="small bad" id="problem-${where}">${esc(ui.problem.text)}</p>` : '';
+
+  /* ---------- Left: search and sale ---------- */
+  const searchBox = () => {
+    const list = results(), open = ui.combo === 'p' && ui.q.trim(), serial = V.serialOf(ui.q);
+    return `<div class="combo">
+      <div class="search">${icon('search')}
+        <input class="input" id="q" type="text" role="combobox" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="Chercher un produit" aria-expanded="${Boolean(open)}" aria-controls="hits" aria-autocomplete="list"
+          ${open ? `aria-activedescendant="hit-${ui.at}"` : ''} placeholder="${phone.matches ? 'Produit ou numéro de série' : 'Nom, référence ou numéro de série'}" value="${esc(ui.q)}">
+        ${ui.q ? `<button class="icon" data-do="clear" aria-label="Effacer la recherche">${icon('x')}</button>` : ''}
+      </div>
+      ${open ? `<div class="drop" data-key="drop">${list.length ? '' : `<p class="none">Aucun produit pour «&nbsp;${esc(ui.q.trim())}&nbsp;».</p>`}
+        <ul id="hits" role="listbox" aria-label="Produits trouvés">${list.length ? list.map((p, i) => `
+          <li class="hit ${p.stock ? '' : 'off'}" id="hit-${i}" role="option" aria-selected="${i === ui.at}" data-do="pick" data-arg="${p.id}">
+            <span>${bold(p.name)}<span class="small grey">${serial ? `N° ${esc(serial.serial)}` : esc(p.type)}</span></span>
+            <span class="small ${p.stock ? 'grey' : ''}">${p.stock ? `Reste ${p.stock}` : 'Épuisé'}</span><span class="num right">${num(p.price)}</span></li>`).join('')
+          : `<li class="offer" id="hit-0" role="option" aria-selected="true" data-do="offer">${icon('plus')}<span>Ajouter «&nbsp;${esc(ui.q.trim())}&nbsp;» avec son prix</span></li>`}</ul></div>` : ''}
+      <div class="gap8" data-key="problem">${problemAt('search')}</div>
+    </div>`;
+  };
+  const bests = () => `<section class="bests" data-key="bests" aria-label="Meilleures ventes">
+      <div class="between"><h2 class="small grey">Meilleures ventes</h2><button class="link" data-do="all">Voir tous les produits</button></div>
+      <ul>${V.products.slice(0, 6).map((p) => `<li><button data-do="add" data-arg="${p.id}" class="${V.qtyOf(p.id) ? 'in' : ''}" ${p.stock ? '' : 'disabled'}><span>${nice(p.name)}</span><span class="mono grey">${p.stock ? num(p.price) : 'Épuisé'}</span></button></li>`).join('')}</ul>
+    </section>`;
+  const serialPicker = (l) => {
+    const p = V.product(l.id), left = l.qty - l.serials.length;
+    return `<div class="wide serials" id="serials-${l.key}">
+      ${problemAt('serial', l.key) || `<p class="small">${l.qty > 1 ? `Choisissez ${l.qty} numéros de série${left ? `, encore ${left}` : ''}` : 'Quel numéro de série vendez-vous\u00a0?'}</p>`}
+      <div class="choices" role="group" aria-label="Numéros de série, ${esc(l.name)}">${p.serials.map((s) => `<button data-do="serial" data-arg="${l.key}" data-serial="${esc(s)}" aria-pressed="${l.serials.includes(s)}">${esc(s)}</button>`).join('')}</div></div>`;
+  };
+  const row = (l) => {
+    const p = l.id ? V.product(l.id) : null, max = p ? p.stock : 99, name = esc(l.name);
+    const picking = p?.serials && (V.needsSerial(l) || ui.serial === l.key);
+    return `<li class="row ${ui.flash === l.key ? `flash-${'ab'[ui.blink % 2]}` : ''}" data-key="l${l.key}">
+      <div class="what"><span class="strong">${nice(l.name)}</span>
+        ${p?.serials && l.serials.length ? `<button class="link" data-do="serials" data-arg="${l.key}" aria-expanded="${Boolean(picking)}" aria-label="Changer le numéro de série, ${name}"><span class="mono" style="white-space:normal;text-align:left">N° ${l.serials.map((s) => `<span style="white-space:nowrap">${esc(s)}</span>`).join(', ')}</span>${icon('down')}</button>` : ''}</div>
+      <div class="qty"><div class="stepper" role="group" aria-label="Quantité, ${name}">
+        <button data-do="less" data-arg="${l.key}" aria-label="${l.qty === 1 ? 'Retirer' : 'Un de moins'}, ${name}">${l.qty === 1 ? icon('x') : '−'}</button><span class="num">${l.qty}</span>
+        <button data-do="more" data-arg="${l.key}" aria-label="Un de plus, ${name}" ${l.qty >= max ? 'disabled' : ''}>+</button></div></div>
+      <div class="price"><input class="input num" inputmode="numeric" autocomplete="off" data-price="${l.key}" aria-label="Prix unitaire, ${name}" value="${num(l.price)}">${p && p.price !== l.price ? `<s class="mono"><span class="sr">Prix habituel </span>${num(p.price)}</s>` : ''}</div>
+      <div class="sum num"><span class="sr">Total </span>${num(l.price * l.qty)}</div>
+      ${V.loses(l) ? '<p class="wide small"><span class="tag amber" style="white-space:normal">Moins cher que votre prix d’achat</span></p>' : ''}
+      ${picking ? serialPicker(l) : ''}</li>`;
+  };
+  const freeForm = () => `<form class="free" data-key="free">
+      <label><span class="label">Article ou service</span><input class="input" id="free-name" autocomplete="off" placeholder="Réparation, installation…" value="${esc(ui.free.name)}"></label>
+      <label><span class="label">Prix en FCFA</span><input class="input num" id="free-price" inputmode="numeric" autocomplete="off" value="${esc(ui.free.price)}"></label>
+      <div class="end"><button class="btn" type="submit">Ajouter</button><button class="link quiet" type="button" data-do="free-close">Annuler</button></div>
+      ${ui.freeError ? `<p class="wide small bad" role="alert">${ui.freeError}</p>` : ''}</form>`;
+  const held = () => V.held.length ? `<section class="held" data-key="held" aria-labelledby="held-title"><h2 id="held-title">En attente</h2><ul>${V.held.map((h, i) => `
+      <li><button data-do="resume" data-arg="${i}">${icon('pause')}<span>${nice(heldName(h))}<span class="small grey">Depuis ${h.at.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span></span><span class="num">${num(heldTotal(h))}</span><span class="go">Reprendre</span></button></li>`).join('')}</ul></section>` : '';
+  const left = () => `<div class="left" data-key="left" ${ui.sheet ? 'inert' : ''}>
+      <div class="top"><h1>Nouvelle vente</h1>
+        <div class="status small ${ui.silent ? 'sr' : ''}" role="status">${ui.msg ? `<span>${esc(ui.msg)}</span>${ui.undo ? '<button class="link" data-do="undo">Remettre</button>' : ''}` : ''}</div>
+        <p class="hint small grey">Tapez pour chercher, Entrée pour ajouter, F2 pour encaisser</p></div>
+      ${searchBox()}${bests()}
+      <section class="sale" data-key="sale" aria-label="Vente en cours">
+        ${V.sale.lines.length ? `<div class="cols" data-key="cols" aria-hidden="true"><span>Produit</span><span>Quantité</span><span class="right">Prix unitaire</span><span class="right">Total</span></div><ul class="items" data-key="items">${V.sale.lines.map(row).join('')}</ul>`
+          : '<p class="empty grey" data-key="empty">La vente est vide. Cherchez un produit ou touchez une des meilleures ventes.</p>'}
+        ${ui.free ? freeForm() : `<div class="last between" data-key="last"><button class="link" data-do="free">${icon('plus')}Autre article ou service</button>${V.sale.lines.length ? '<button class="link quiet small" data-do="empty">Vider la vente</button>' : ''}</div>`}
+      </section>${held()}</div>`;
+
+  /* ---------- Right: customer, total, payment ---------- */
+  const customerBox = () => {
+    const c = V.customer(V.sale.customer);
+    if (c) {
+      const debt = [c.owes ? `<span class="${c.late ? 'bad' : ''}">Doit ${money(c.owes)}${c.late ? `, dont ${plural(c.late, 'facture', 'factures')} en retard` : ''}.</span>` : c.limit ? 'Ne doit rien.' : '', c.limit ? `Peut devoir jusqu’à ${money(c.limit)}.` : ''].filter(Boolean).join(' ');
+      return `<section data-key="client" aria-label="Client"><div class="person"><span class="initials" aria-hidden="true">${esc(V.initials(c.name))}</span><span class="who"><span class="strong">${esc(c.name)}</span><span class="small grey">${c.phone}</span></span><button class="icon" data-do="nobody" aria-label="Retirer le client">${icon('x')}</button></div>
+        ${debt ? `<p class="small gap8 grey">${debt}</p>` : ''}</section>`;
+    }
+    const list = people(), open = ui.combo === 'c';
+    return `<section data-key="nobody"><label class="between" for="who"><span class="label">Client</span><span class="small grey">Facultatif</span></label>
+      ${ui.problem?.where === 'client' ? `<div class="gap8" data-key="problem">${problemAt('client')}</div>` : ''}<div class="combo gap8" data-key="combo"><input class="input" id="who" role="combobox" autocomplete="off" aria-expanded="${open}" aria-controls="people" aria-autocomplete="list" ${open && list.length ? `aria-activedescendant="person-${ui.at}"` : ''} ${ui.problem?.where === 'client' ? 'aria-invalid="true" aria-describedby="problem-client"' : ''} placeholder="Nom ou téléphone" value="${esc(ui.who)}">
+      ${open ? `<div class="drop"><ul id="people" role="listbox" aria-label="Clients">${list.map((p, i) => `<li class="person" id="person-${i}" role="option" aria-selected="${i === ui.at}" data-do="choose" data-arg="${p.id}"><span class="initials" aria-hidden="true">${esc(V.initials(p.name))}</span><span class="who"><span>${esc(p.name)}</span><span class="small grey">${p.phone}</span></span></li>`).join('')}</ul>${list.length ? '' : '<p class="none small">Aucun client trouvé. Vous pouvez vendre sans client.</p>'}</div>` : ''}</div>
+</section>`;
+  };
+  const totalBox = (s) => `<section data-key="total" aria-label="Total">
+      ${s.off ? `<ul class="small"><li class="between"><span class="grey">Avant remise</span><span class="mono">${num(s.gross)}</span></li><li class="between"><span class="grey">Remise${V.sale.discountUnit === '%' ? ` de ${V.sale.discount}&nbsp;%` : ''}</span><span class="mono">−${num(s.off)}</span></li></ul>` : ''}
+      <div class="between" style="min-height:44px"><span class="label">Total</span>${s.gross ? `<button class="link small" data-do="discount" aria-expanded="${ui.discount}">${s.off ? 'Changer la remise' : '+ Remise'}</button>` : ''}</div>
+      <p class="amount big">${num(s.total)}<span>FCFA</span></p>
+      ${ui.discount ? `<div class="discount gap12"><input class="input num" id="discount" inputmode="numeric" autocomplete="off" aria-label="Remise sur le total" placeholder="0" value="${V.sale.discount || ''}"><div class="choices" style="--cols:2" role="group" aria-label="Remise en">${['%', 'FCFA'].map((u) => `<button data-do="unit" data-arg="${u}" aria-pressed="${V.sale.discountUnit === u}">${u}</button>`).join('')}</div></div>` : ''}</section>`;
+  const payBox = (s) => {
+    const sale = V.sale, cash = sale.method === 'Espèces', notes = V.notes(s.total), n = notes.length + 1;
+    const amount = `<input class="input num gap12" id="given" inputmode="numeric" autocomplete="off" aria-label="Montant reçu en FCFA" placeholder="Montant reçu" value="${sale.paidNow === null ? '' : num(sale.paidNow)}">`;
+    return `<section data-key="pay" aria-label="Paiement"><span class="label">Paiement</span>
+      <div class="choices pay gap8" data-key="methods" role="group" aria-label="Moyen de paiement">${V.methods.map((m) => `<button data-do="method" data-arg="${m}" aria-pressed="${sale.method === m}">${m}</button>`).join('')}</div>
+      ${!s.total ? '' : cash ? `<p class="small grey gap16">Montant reçu</p><div class="choices cash gap8" data-key="notes" style="--cols:${n === 4 || n === 2 ? 2 : 3}" role="group" aria-label="Montant reçu">${notes.map((x) => `<button class="mono" data-do="note" data-arg="${x}" aria-pressed="${!ui.other && s.given === x}">${num(x)}</button>`).join('')}<button data-do="other" aria-pressed="${ui.other}" ${n === 5 ? 'style="grid-column:span 2"' : ''}>Autre montant</button></div>${ui.other ? amount : ''}`
+        : ui.other ? `<p class="small grey gap16">Montant reçu</p>${amount.replace('gap12', 'gap8')}` : ''}
+      ${s.total && s.paid && /Money|Wave/.test(sale.method) ? `<p class="small gap12">Vérifiez l’arrivée des <b>${money(s.paid)}</b> dans votre téléphone avant de valider.</p>` : ''}
+      ${s.total && !cash && !ui.other ? '<button class="link small" data-do="other">Payer une partie seulement</button>' : ''}
+      ${s.change ? `<p class="note green give gap12"><span>À rendre</span><b>${money(s.change)}</b></p>` : ''}
+      ${s.rest ? `<div class="gap12" id="rest"><p class="note amber small">Reste à payer <b>${money(s.rest)}</b>, pour le ${V.due(days()).replace(' ', '\u00a0')}</p>
+        <div class="choices gap8" role="group" aria-label="Payer le reste dans">${[7, 15, 30].map((d) => `<button data-do="days" data-arg="${d}" aria-pressed="${days() === d}">${d} jours</button>`).join('')}</div><div class="gap8" data-key="problem">${problemAt('rest')}</div></div>` : ''}</section>`;
+  };
+  const side = () => {
+    const s = V.sums(), some = V.sale.lines.length > 0;
+    // Nothing to charge yet: a white button that leads to the search, never a green "0 FCFA".
+    const button = !some ? '<button class="btn tall" id="charge" data-do="charge">Ajoutez un produit</button>'
+      : `<button class="btn main" id="charge" data-do="charge">${!s.total ? 'Valider la vente' : s.paid ? `Encaisser ${money(s.paid)}` : 'Enregistrer à crédit'}</button>`;
+    return `<aside class="side" data-key="side" aria-label="Paiement et client" ${ui.sheet ? 'role="dialog" aria-modal="true"' : ''}>
+      <div class="only-phone" data-key="close"><div class="between"><h2 class="title">Encaisser</h2><button class="icon" id="close-sheet" data-do="close-sheet" aria-label="Fermer">${icon('x')}</button></div></div>
+      ${customerBox()}${totalBox(s)}${payBox(s)}
+      <div class="foot" data-key="foot">${button}
+        ${some ? '<div class="between"><button class="link" data-do="hold">Mettre en attente</button><button class="link" data-do="quote">Faire un devis</button></div>' : ''}</div></aside>`;
+  };
+  const bar = () => V.sale.lines.length && !ui.sheet ? `<div class="bar" data-key="bar"><div><span class="small grey">Total</span><span class="title">${money(V.sums().total)}</span></div><button class="btn main" data-do="open-sheet">Encaisser</button></div>` : '';
+
+  /* ---------- After the sale ---------- */
+  const doneLeft = (d) => `<div class="left" data-key="left">
+      <div class="top"><h1>${d.kind === 'devis' ? 'Devis enregistré' : 'Vente enregistrée'}</h1><div class="status small ${ui.silent ? 'sr' : ''}" role="status">${ui.msg ? `<span>${esc(ui.msg)}</span>` : ''}</div><p class="hint small grey">Tapez pour commencer la vente suivante</p></div>
+      ${searchBox()}
+      <ul class="done-lines" data-key="done">${d.lines.map((l) => `<li><span class="strong">${nice(l.name)}</span><span class="num">${num(l.price * l.qty)}</span><span class="small grey">${l.qty} × ${num(l.price)}${l.serials.length ? `, <span class="mono" style="white-space:normal">N° ${l.serials.map(esc).join(', ')}</span>` : ''}</span></li>`).join('')}</ul>${held()}</div>`;
+  const doneSide = (d) => {
+    const quote = d.kind === 'devis', back = !quote && d.change > 0, paper = quote ? 'devis' : 'reçu';
+    const facts = quote ? [] : [back && ['Total', money(d.total)], d.paid > 0 && [`Reçu, ${d.method}`, money(d.given)], d.rest > 0 && [`Reste à payer, pour le ${d.due.replace(' ', '\u00a0')}`, money(d.rest)]].filter(Boolean);
+    return `<aside class="side" data-key="side" aria-label="${quote ? 'Devis' : 'Vente'} ${d.number}">
+      <div data-key="who"><h2 class="title only-phone" tabindex="-1" id="done-title">${quote ? 'Devis enregistré' : 'Vente enregistrée'}</h2><p class="strong">${quote ? 'Devis' : 'Facture'} ${d.number.replace(' ', '\u00a0')}</p><p class="small grey">${esc(d.customerName ?? 'Client de passage')}</p></div>
+      <div data-key="amount"><span class="label">${back ? 'À rendre au client' : 'Total'}</span><p class="amount big">${num(back ? d.change : d.total)}<span>FCFA</span></p>
+      ${facts.length ? `<ul class="lines small gap12">${facts.map(([a, b]) => `<li><span class="grey">${a}</span><span class="mono">${b}</span></li>`).join('')}</ul>` : ''}</div>
+      ${d.customer || ui.sent ? '' : `<div data-key="tel"><label for="tel" class="between"><span class="label">WhatsApp du client</span><span class="small grey">Facultatif</span></label><input class="input gap8" id="tel" type="tel" autocomplete="off" placeholder="70 00 00 00" value="${esc(ui.tel)}" ${ui.telError ? 'aria-invalid="true" aria-describedby="tel-error"' : ''}>${ui.telError ? '<p class="small bad gap8" id="tel-error">Écrivez les 8 chiffres du numéro pour envoyer.</p>' : ''}</div>`}
+      <div class="foot" data-key="after">${ui.sent ? `<p class="note green small" role="status">${esc(ui.sent)}</p>` : `<button class="btn main" data-do="whatsapp">Envoyer le ${paper} par WhatsApp</button>`}
+        <button class="btn ${ui.sent ? 'main' : ''} gap12" data-do="next">Nouvelle vente</button>
+        <button class="link" data-do="print">${icon('print')}Imprimer</button></div></aside>`;
+  };
+
+  /* ---------- All the products ---------- */
+  const allPanel = () => `<div class="all"><header><div class="between"><h2 class="title" id="all-title">Tous les produits</h2><button class="icon" data-do="all-close" aria-label="Fermer">${icon('x')}</button></div>
+      <label><span class="sr">Type de produit</span><select class="input" id="type"><option value="">Tous les types</option>${V.types.map((t) => `<option ${ui.type === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label></header>
+      <div class="list">${V.types.filter((t) => !ui.type || t === ui.type).map((t) => `<section data-key="${esc(t)}"><h3>${esc(t)}</h3>${V.find('', t).map((p) => { const q = V.qtyOf(p.id); return `<button class="hit ${p.stock ? '' : 'off'}" data-do="add" data-arg="${p.id}" ${p.stock ? '' : 'disabled style="background:none"'}><span>${nice(p.name)}</span>${q ? `<span class="tag green">${q} dans la vente</span>` : `<span class="small grey">${p.stock ? `Reste ${p.stock}` : 'Épuisé'}</span>`}<span class="num right">${num(p.price)}</span></button>`; }).join('')}</section>`).join('')}</div>
+      <footer><button class="btn" data-do="all-close">Terminé</button></footer></div>`;
+
+  /* ---------- Drawing: only what changed is touched, so the focus and the field being typed in stay ---------- */
+  const same = (a, b) => a.nodeType === b.nodeType && a.nodeName === b.nodeName && (a.dataset?.key ?? '') === (b.dataset?.key ?? '');
+  const patch = (old, next) => {
+    if (old.nodeType === 3) { if (old.data !== next.data) old.data = next.data; return; }
+    if (old.nodeType !== 1) return;
+    for (const { name } of [...old.attributes]) if (!next.hasAttribute(name)) old.removeAttribute(name);
+    for (const { name, value } of next.attributes) if (old.getAttribute(name) !== value) old.setAttribute(name, value);
+    if (old.nodeName === 'INPUT' && old !== document.activeElement) old.value = next.getAttribute('value') ?? '';
+    children(old, next);
+  };
+  const children = (old, next) => {
+    let here = old.firstChild;
+    for (const want of [...next.childNodes]) {
+      let found = here;
+      while (found && !same(found, want)) found = found.nextSibling;
+      if (!found) { old.insertBefore(want, here); continue; }
+      while (here !== found) { const gone = here; here = here.nextSibling; gone.remove(); }
+      patch(found, want); here = found.nextSibling;
+    }
+    while (here) { const gone = here; here = here.nextSibling; gone.remove(); }
+  };
+  const draw = (where, html) => { const t = document.createElement('template'); t.innerHTML = html.replace(/>\s*\n\s*</g, '><'); children(where, t.content); };
+  let total = 0;
+  const render = () => {
+    const d = V.last, now = V.sums().total;
+    // The total moved: a note tapped before no longer fits, back to the exact amount.
+    if (now !== total && !ui.other) V.sale.paidNow = null;
+    total = now;
+    if (ui.problem && ui.problem.text !== V.problem()) ui.problem = null;
+    main.classList.toggle('finished', Boolean(d)); main.classList.toggle('sheet', ui.sheet);
+    draw(main, d ? doneLeft(d) + doneSide(d) : left() + (ui.sheet ? '<div class="veil" data-key="veil" data-do="close-sheet"></div>' : '') + side() + bar());
+    $('.menu').inert = ui.sheet; document.body.style.overflow = ui.sheet ? 'hidden' : '';
+    if (all.open) draw(all, allPanel());
+  };
+  V.onChange(render);
+  const focus = (selector) => { const el = $(selector); el?.focus(); el?.select?.(); };
+  /** Ready for the next product. On a phone this would open the keyboard, so not there. */
+  const ready = () => { if (mouse && !phone.matches && !all.open) $('#q')?.focus(); };
+  const reset = () => Object.assign(ui, fresh());
+
+  /* ---------- What the shopkeeper does ---------- */
+  const added = (id, ok, serial) => {
+    const p = V.product(id), line = V.sale.lines.find((l) => l.id === id);
+    if (ok) { ui.flash = line.key; ui.blink++; }
+    say(ok ? (V.needsSerial(line) ? 'Ajouté. Choisissez le numéro de série.' : `Ajouté\u00a0: ${p.name}`) : serial ? `Le numéro ${serial} est déjà dans la vente.` : p.stock ? `Il n’en reste pas plus\u00a0: ${p.name}` : `Épuisé\u00a0: ${p.name}`);
+  };
+  /** The question about the serial number is never left below the fold. */
+  const toSerials = () => { const l = V.sale.lines.find(V.needsSerial); if (l && !all.open) $(`#serials-${l.key}`)?.closest('.row').scrollIntoView({ block: phone.matches ? 'center' : 'nearest' }); };
+  const add = (id, serial) => {
+    if (V.last) reset();
+    const line = V.sale.lines.find((l) => l.id === id), twice = serial && line?.serials.includes(serial);
+    let ok = true;
+    if (serial && line && V.needsSerial(line) && !twice) V.toggleSerial(line.key, serial); // scanned to answer the question
+    else ok = V.add(id, serial);
+    added(id, ok, twice && serial);
+  };
+  const clearSearch = () => { ui.q = ''; ui.at = 0; const q = $('#q'); if (q) q.value = ''; };
+  const pick = (id) => { const s = V.serialOf(ui.q); add(id, s?.product.id === id ? s.serial : undefined); clearSearch(); render(); ready(); toSerials(); };
+  const openFree = (name = '') => { if (V.last) { reset(); V.next(); } ui.free = { name, price: '' }; ui.freeError = ''; clearSearch(); ui.combo = null; render(); focus(name ? '#free-price' : '#free-name'); $('.free')?.scrollIntoView({ block: phone.matches ? 'center' : 'nearest' }); };
+  const undoable = (msg, act) => {
+    const before = { ...V.sale, lines: V.sale.lines.map((l) => ({ ...l, serials: [...l.serials] })) }, other = ui.other;
+    act(); say(msg, () => { ui.other = other; total = -1; V.set(before); V.set({ paidNow: before.paidNow }); });
+  };
+  const show = (text) => {
+    const line = V.sale.lines.find(V.needsSerial), s = V.sums();
+    const where = !V.sale.lines.length ? 'search' : line ? 'serial' : s.rest && !V.sale.customer ? 'client' : 'rest';
+    ui.problem = { text, where, key: line?.key }; ui.msg = ''; ui.undo = null;
+    ui.sheet = phone.matches && (where === 'client' || where === 'rest');
+    render();
+    const target = { search: '#q', serial: `#serials-${line?.key} button`, client: '#who', rest: '#given' }[where];
+    focus(target); $(target)?.scrollIntoView({ block: 'center' });
+  };
+  const finish = (kind) => {
+    reset(); ui.msg = ''; ui.undo = null; V.finish(kind);
+    say(`${kind === 'devis' ? 'Devis enregistré' : 'Vente enregistrée'}\u00a0: ${V.last.number}`, null, true); render(); scrollTo(0, 0);
+    if (phone.matches) $('#done-title')?.focus(); else ready();
+  };
+  const charge = () => {
+    const problem = V.problem();
+    if (problem) return show(problem);
+    if (V.sums().rest) V.sale.days = days();
+    finish('vente');
+  };
+
+  const actions = {
+    clear() { clearSearch(); render(); focus('#q'); },
+    pick, offer() { openFree(ui.q.trim()); },
+    add(id) { add(id); clearSearch(); render(); ready(); toSerials(); },
+    all() { ui.type = ''; ui.combo = null; draw(all, allPanel()); all.showModal(); },
+    'all-close'() { all.close(); },
+    less(key) { const l = V.line(+key); if (l.qty > 1) V.setQty(l.key, l.qty - 1); else { undoable(`Retiré\u00a0: ${l.name}`, () => V.setQty(l.key, 0)); render(); ready(); } },
+    more(key) { const l = V.line(+key); V.setQty(l.key, l.qty + 1); const p = l.id && V.product(l.id); if (p?.serials?.length === l.qty) { l.serials = [...p.serials]; render(); } },
+    serials(key) { ui.serial = ui.serial === +key ? null : +key; render(); },
+    serial(key, el) {
+      const l = V.line(+key), s = el.dataset.serial;
+      if (!(l.qty === 1 && l.serials[0] === s)) V.toggleSerial(l.key, s);
+      ui.serial = V.needsSerial(l) ? l.key : null; render();
+      if (!V.needsSerial(l)) ready();
+    },
+    free() { openFree(); }, 'free-close'() { ui.free = null; render(); ready(); },
+    empty() { undoable('Vente vidée.', () => { reset(); V.empty(); }); render(); scrollTo(0, 0); ready(); },
+    undo() { const back = ui.undo; ui.msg = ''; ui.undo = null; back?.(); render(); ready(); },
+    choose(id) { ui.combo = null; ui.who = ''; V.choose(id); if (phone.matches) $('#charge')?.focus(); else ready(); },
+    nobody() { V.choose(null); focus('#who'); },
+    discount() { ui.discount = !ui.discount; render(); if (ui.discount) focus('#discount'); },
+    unit(u) { V.set({ discountUnit: u, discount: u === '%' && V.sale.discount > 100 ? 0 : V.sale.discount }); focus('#discount'); },
+    method(m) { if (V.sums().change || !ui.other) { ui.other = false; V.sale.paidNow = null; } V.set({ method: m }); },
+    note(x) { ui.other = false; V.set({ paidNow: +x === V.sums().total ? null : +x }); },
+    other() { ui.other = true; V.set({ paidNow: null }); focus('#given'); },
+    days(d) { V.set({ days: +d }); },
+    'open-sheet'() { if (V.sale.lines.some(V.needsSerial)) return show(V.problem()); ui.sheet = true; ui.combo = null; render(); $('#close-sheet').focus(); },
+    'close-sheet'() { ui.sheet = false; ui.combo = null; render(); $('.bar .btn')?.focus(); },
+    charge,
+    hold() { const s = V.sums().total; reset(); V.hold(); say(`Vente de ${money(s)} mise en attente.`); render(); scrollTo(0, 0); ready(); },
+    resume(i) {
+      const swap = V.sale.lines.length > 0, paid = V.held[+i].paidNow; reset(); if (V.last) V.next();
+      V.resume(+i); total = V.sums().total;
+      if (paid !== null) { V.sale.paidNow = paid; ui.other = !V.notes(total).includes(paid); }
+      say(swap ? 'Vente reprise. L’autre est mise en attente.' : 'Vente reprise.'); render(); scrollTo(0, 0); ready();
+    },
+    quote() { V.sale.paidNow = null; finish('devis'); },
+    whatsapp() {
+      const d = V.last;
+      if (!d.customer && ui.tel.replace(/\D/g, '').length < 8) { ui.telError = true; render(); return focus('#tel'); }
+      ui.sent = `${d.kind === 'devis' ? 'Devis' : 'Reçu'} prêt pour WhatsApp${d.customer ? '' : `, au ${ui.tel.trim()}`}. L’envoi est simulé dans cet exemple.`; render(); $('[data-do=next]').focus();
+    },
+    print() { say('L’impression est simulée dans cet exemple.'); render(); },
+    next() { reset(); ui.msg = ''; V.next(); scrollTo(0, 0); ready(); },
+  };
+  document.addEventListener('click', (e) => { const el = e.target.closest?.('[data-do]'); if (el && !el.disabled) actions[el.dataset.do](el.dataset.arg, el); });
+  document.addEventListener('mousedown', (e) => { if (e.target.closest('.drop')) e.preventDefault(); }); // the field keeps the focus
+  all.addEventListener('click', (e) => { if (e.target === all) all.close(); });
+  all.addEventListener('close', () => { render(); ready(); toSerials(); });
+  all.addEventListener('change', (e) => { if (e.target.id === 'type') { ui.type = e.target.value; render(); $('.all .list').scrollTop = 0; } });
+
+  let priceBefore = 0;
+  document.addEventListener('focusin', (e) => {
+    const el = e.target, kind = { q: 'p', who: 'c' }[el.id] ?? null;
+    if (el.dataset?.price) { priceBefore = V.line(+el.dataset.price).price; el.select(); }
+    if (ui.combo !== kind) { ui.combo = kind; ui.at = 0; render(); }
+  });
+  document.addEventListener('focusout', (e) => {
+    const el = e.target, line = el.dataset?.price && V.line(+el.dataset.price);
+    if (line && !el.value.trim()) V.setPrice(line.key, priceBefore);
+    setTimeout(() => { if (document.activeElement === document.body && ui.combo) ui.combo = null; if (el.nodeName === 'INPUT') render(); });
+  });
+  document.addEventListener('input', (e) => {
+    const el = e.target;
+    if (el.dataset.price) return V.setPrice(+el.dataset.price, digits(el.value));
+    if (el.id === 'q') { ui.q = el.value; ui.at = 0; ui.combo = 'p'; render(); $('.drop')?.scrollTo(0, 0); }
+    if (el.id === 'who') { ui.who = el.value; ui.at = 0; ui.combo = 'c'; render(); }
+    if (el.id === 'free-name') ui.free.name = el.value;
+    if (el.id === 'free-price') ui.free.price = el.value;
+    if (el.id === 'tel') { ui.tel = el.value; if (ui.telError) { ui.telError = false; render(); } }
+    // More than 100 can only be an amount: never 100 % off by mistake.
+    if (el.id === 'discount') { const n = digits(el.value); V.set({ discount: n, discountUnit: n > 100 ? 'FCFA' : V.sale.discountUnit }); }
+    if (el.id === 'given') V.set({ paidNow: el.value.trim() ? digits(el.value) : null });
+  });
+  document.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const typed = ui.free.name.trim(), name = typed.charAt(0).toUpperCase() + typed.slice(1), price = digits(ui.free.price);
+    if (!name || !price) { ui.freeError = name ? 'Écrivez le prix.' : 'Écrivez le nom de l’article ou du service.'; render(); return focus(name ? '#free-price' : '#free-name'); }
+    ui.free = null; V.addFree(name, price); ui.flash = V.sale.lines.at(-1).key; ui.blink++; say(`Ajouté\u00a0: ${name}`); render(); ready();
+  });
+  document.addEventListener('keydown', (e) => {
+    const el = e.target, typing = /^(INPUT|SELECT|TEXTAREA)$/.test(el.nodeName);
+    if (all.open) return;
+    if (e.key === 'F2') { e.preventDefault(); if (!V.last && !e.repeat) charge(); return; }
+    if (e.key === 'Escape') {
+      if (ui.combo === 'p' && ui.q) { clearSearch(); return render(); }
+      if (ui.combo === 'c') { ui.combo = null; ui.who = ''; el.value = ''; return render(); }
+      if (el.dataset.price) { V.setPrice(+el.dataset.price, priceBefore); el.blur(); return ready(); }
+      if (ui.sheet) return actions['close-sheet']();
+      if (ui.free) return actions['free-close']();
+      if (ui.discount || ui.serial) { ui.discount = false; ui.serial = null; render(); ready(); }
+      return;
+    }
+    if (el.id === 'q' || el.id === 'who') {
+      const product = el.id === 'q', list = product ? results() : people();
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        if (!list.length) return;
+        e.preventDefault(); ui.combo = product ? 'p' : 'c';
+        ui.at = (ui.at + (e.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length; render();
+        $(`#${product ? 'hit' : 'person'}-${ui.at}`)?.scrollIntoView({ block: 'nearest' });
+      }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (!product) { if (ui.combo === 'c' && list[ui.at]) actions.choose(list[ui.at].id); return; }
+        if (ui.q.trim()) list.length ? pick(list[ui.at].id) : openFree(ui.q.trim());
+      }
+      return;
+    }
+    if (e.key === 'Enter' && el.id === 'tel') return actions.whatsapp();
+    if (e.key === 'Enter' && el.nodeName === 'INPUT' && !el.closest('form')) { e.preventDefault(); el.blur(); return ui.sheet || el.id === 'given' ? $('#charge').focus() : ready(); }
+    if (typing || ui.sheet || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === '/') { e.preventDefault(); focus('#q'); }
+    else if (e.key.length === 1 && /[\p{L}\p{N}]/u.test(e.key)) $('#q').focus(); // the letter then lands in the field
+  });
+  phone.addEventListener('change', () => { ui.sheet = false; render(); });
+
+  /* ---------- The sale already under way ---------- */
+  V.menu();
+  V.add('pc14', V.product('pc14').serials[1]);
+  V.setPrice(V.sale.lines[0].key, 240000);
+  V.add('sacoche');
+  V.addFree('Installation de Windows et des logiciels', 10000);
+  render(); ready();
+}
+</script>
+</body>
+</html>

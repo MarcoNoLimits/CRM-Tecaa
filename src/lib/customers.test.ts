@@ -40,10 +40,10 @@ describe('customerRows', () => {
   it('puts debts first in their own order, then the others, archived last', () => {
     const rows = customerRows(
       [contact('a', 'Abdou', 'archived'), contact('b', 'Binta'), contact('c', 'Coumba')],
-      [company('x', 'Restaurant Badala'), company('y', 'Sans dette')],
+      [company('x', 'Cybercafé Badala'), company('y', 'Sans dette')],
       debts(debt({ company_id: 'x', owed: '500.00' as never }), debt({ contact_id: 'c' }), debt({ name: 'Ancien client' })),
     );
-    expect(rows.map((row) => row.name)).toEqual(['Restaurant Badala', 'Coumba', 'Ancien client', 'Binta', 'Abdou']);
+    expect(rows.map((row) => row.name)).toEqual(['Cybercafé Badala', 'Coumba', 'Ancien client', 'Binta', 'Abdou']);
     expect(rows[0]).toMatchObject({ to: '/companies/x', owed: 500 });
     expect(rows[2]).toMatchObject({ to: '/documents?filter=unpaid', terms: null });
   });
@@ -71,14 +71,14 @@ describe('purchases', () => {
     ({ type, status, total, created_at, document_items }) as DocumentWithDetails;
   it('counts invoices only, without the cancelled ones, and keeps the latest price', () => {
     const { total, count, products } = purchases([
-      doc('invoice', 'issued', 1800, '2026-12-20', item('r', 'Riz', 2, 1800)),
-      doc('credit_note', 'issued', 999, '2026-12-19', item('r', 'Riz', 9, 999)),
-      doc('invoice', 'cancelled', 999, '2026-12-18', item('r', 'Riz', 9, 999)),
-      doc('quote', 'issued', 999, '2026-12-17', item('r', 'Riz', 9, 999)),
-      doc('invoice', 'issued', 1500, '2026-12-01', item('r', 'Riz', 1, 1000), item(null, 'Livraison', 1, 500)),
+      doc('invoice', 'issued', 1800, '2026-12-20', item('r', 'Clé', 2, 1800)),
+      doc('credit_note', 'issued', 999, '2026-12-19', item('r', 'Clé', 9, 999)),
+      doc('invoice', 'cancelled', 999, '2026-12-18', item('r', 'Clé', 9, 999)),
+      doc('quote', 'issued', 999, '2026-12-17', item('r', 'Clé', 9, 999)),
+      doc('invoice', 'issued', 1500, '2026-12-01', item('r', 'Clé', 1, 1000), item(null, 'Livraison', 1, 500)),
     ]);
     expect({ total, count }).toEqual({ total: 3300, count: 2 });
-    expect(products[0]).toMatchObject({ name: 'Riz', quantity: 3, lastPrice: 900, lastDate: '2026-12-20' });
+    expect(products[0]).toMatchObject({ name: 'Clé', quantity: 3, lastPrice: 900, lastDate: '2026-12-20' });
     expect(products[1]).toMatchObject({ productId: null, name: 'Livraison', quantity: 1 });
   });
 });

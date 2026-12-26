@@ -26,7 +26,8 @@ export default function Layout() {
           <DemoBanner />
           <Topbar />
           {/* scroll-pb keeps what has the focus above the bars at the bottom of a phone. */}
-          <main id="content" tabIndex={-1} className="flex-1 scroll-pb-36 overflow-auto pb-16 outline-none lg:scroll-pb-0 lg:pb-0">
+          {/* relative: hidden texts for screen readers inside must scroll with it, not make the whole page longer. */}
+          <main id="content" tabIndex={-1} className="relative flex-1 scroll-pb-36 overflow-auto pb-16 outline-none lg:scroll-pb-0 lg:pb-0">
             <Suspense fallback={<PageLoading />}>
               <Outlet />
             </Suspense>

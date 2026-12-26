@@ -18,6 +18,7 @@ the rules, what is done and what comes next. Where it differs from older section
 | `src/lib/pricing.ts` | Discounts and rounding, only as a preview: the saved total is the database's |
 | `src/lib/documents.ts`, `src/lib/pdf.ts` | Names, numbers, WhatsApp texts; the A4 PDF |
 | `src/routes/{dashboard,till,products,documents,restock,reports}` | The shop screens, each with its own folder in `src/components/` |
+| `src/lib/cart.ts`, `src/lib/find-product.ts`, `src/components/till/` | The sale page: a search that forgives mistakes, lines, payment. Each piece has one serial number and nobody chooses it: the piece scanned, else the next in stock |
 | `src/lib/barcode.ts`, `src/components/shop/scanner.tsx` | Name lookup by barcode; camera scanner |
 | `src/lib/i18n.ts`, `src/lib/locales/fr/` | `t('English text')`, French by default, one file of texts per area; the test fails when one is missing |
 | `src/lib/demo/` | The demo. `shop.ts` mirrors the SQL functions: change both together. `parity.test.ts` runs both and compares |

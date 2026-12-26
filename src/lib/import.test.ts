@@ -71,20 +71,20 @@ describe('parseExcel', () => {
   it('reads shared strings, inline strings, formulas and gaps', async () => {
     const table = await parseExcel(
       zip({
-        'xl/sharedStrings.xml': strings('<t>Nom</t>', '<t>Prix</t>', '<r><t>Riz </t></r><r><t xml:space="preserve">25 kg</t></r><rPh sb="0" eb="1"><t>phon</t></rPh>', '<t>Sel &amp; poivre &#233;&#xE9; &lt;b&gt;</t>'),
+        'xl/sharedStrings.xml': strings('<t>Nom</t>', '<t>Prix</t>', '<r><t>Clé </t></r><r><t xml:space="preserve">USB 64 Go</t></r><rPh sb="0" eb="1"><t>phon</t></rPh>', '<t>Clavier &amp; souris &#233;&#xE9; &lt;b&gt;</t>'),
         'xl/worksheets/sheet1.xml': sheet(
           '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="C1" t="s"><v>1</v></c></row><row r="2"/>' +
             '<row r="3"><c r="A3" t="s"><v>2</v></c><c r="B3" s="4"/><c r="C3"><f>1+1</f><v>14800</v></c></row>' +
             '<row r="4"><c r="A4" t="s"><v>3</v></c><c r="C4" t="str"><f>A1</f><v>a&amp;b</v></c></row>' +
-            '<row r="5"><c r="A5" t="inlineStr"><is><t>Café</t></is></c><c r="C5"><v>1.25</v></c></row>',
+            '<row r="5"><c r="A5" t="inlineStr"><is><t>Écran</t></is></c><c r="C5"><v>1.25</v></c></row>',
         ),
       }),
     );
     expect(table).toEqual([
       ['Nom', '', 'Prix'],
-      ['Riz 25 kg', '', '14800'],
-      ['Sel & poivre éé <b>', '', 'a&b'],
-      ['Café', '', 1.25],
+      ['Clé USB 64 Go', '', '14800'],
+      ['Clavier & souris éé <b>', '', 'a&b'],
+      ['Écran', '', 1.25],
     ]);
   });
 
@@ -101,19 +101,19 @@ describe('parseExcel', () => {
       ),
       'xl/worksheets/sheet1.xml': sheet(''),
       'xl/worksheets/sheet2.xml': sheet('<row><c t="inlineStr"><is><t>secret</t></is></c></row>'),
-      'xl/worksheets/sheet9.xml': sheet('<row><c t="inlineStr"><is><t>Riz</t></is></c></row>'),
+      'xl/worksheets/sheet9.xml': sheet('<row><c t="inlineStr"><is><t>Clé</t></is></c></row>'),
     };
-    expect(await parseExcel(zip(files))).toEqual([['Riz']]);
+    expect(await parseExcel(zip(files))).toEqual([['Clé']]);
   });
 
   it('reads files whose tags have a prefix', async () => {
-    const xml = '<x:worksheet xmlns:x="m"><x:sheetData><x:row><x:c r="B1" t="inlineStr"><x:is><x:t>Riz</x:t></x:is></x:c></x:row></x:sheetData></x:worksheet>';
-    expect(await parseExcel(zip({ 'xl/worksheets/sheet1.xml': xml }))).toEqual([['', 'Riz']]);
+    const xml = '<x:worksheet xmlns:x="m"><x:sheetData><x:row><x:c r="B1" t="inlineStr"><x:is><x:t>Clé</x:t></x:is></x:c></x:row></x:sheetData></x:worksheet>';
+    expect(await parseExcel(zip({ 'xl/worksheets/sheet1.xml': xml }))).toEqual([['', 'Clé']]);
   });
 
   it('reads the example that people download', async () => {
-    const rows = [['Nom', 'Référence', 'Code-barres'], ['Sel & <poivre>', '', '6130012011028'], ['Riz', 'R', 12]];
-    expect(await readFile(file(makeWorkbook('Produits', rows)))).toEqual([rows[0], rows[1], ['Riz', 'R', '12']]);
+    const rows = [['Nom', 'Référence', 'Code-barres'], ['Clavier & <souris>', '', '6130012011028'], ['Clé', 'R', 12]];
+    expect(await readFile(file(makeWorkbook('Produits', rows)))).toEqual([rows[0], rows[1], ['Clé', 'R', '12']]);
   });
 });
 
@@ -147,7 +147,7 @@ describe('hostile and wrong files', () => {
     const row = '<row><c><v>1</v></c></row>';
     await expect(readSheetXml(sheet(row.repeat(MAX_ROWS + 2)))).rejects.toThrow(IMPORT_ERRORS.tooLong);
     expect(await readSheetXml(sheet(row + '<row><c s="1"/></row>'.repeat(100_000)))).toHaveLength(1);
-    expect(() => parseText('Riz;1\n'.repeat(MAX_ROWS + 2))).toThrow(IMPORT_ERRORS.tooLong);
+    expect(() => parseText('Clé;1\n'.repeat(MAX_ROWS + 2))).toThrow(IMPORT_ERRORS.tooLong);
   });
 
   it('says what is wrong with other files', async () => {
@@ -169,11 +169,11 @@ describe('hostile and wrong files', () => {
 
 describe('parseText', () => {
   it.each([[';'], [','], ['\t']])('finds the separator %j', (separator) => {
-    expect(parseText(`Nom${separator}Prix\r\nRiz${separator}500\r\n`)).toEqual([['Nom', 'Prix'], ['Riz', '500']]);
+    expect(parseText(`Nom${separator}Prix\r\nClé${separator}500\r\n`)).toEqual([['Nom', 'Prix'], ['Clé', '500']]);
   });
 
   it('keeps separators, quotes and new lines inside quoted cells', () => {
-    expect(parseText('Nom;Prix\n"Riz ""long""; 25 kg\nsac bleu";14800\n')).toEqual([['Nom', 'Prix'], ['Riz "long"; 25 kg\nsac bleu', '14800']]);
+    expect(parseText('Nom;Prix\n"Clé ""mini""; 64 Go\nboîte bleue";14800\n')).toEqual([['Nom', 'Prix'], ['Clé "mini"; 64 Go\nboîte bleue', '14800']]);
   });
 
   it('copes with inches and quotes that never close', () => {
@@ -181,12 +181,12 @@ describe('parseText', () => {
   });
 
   it('drops the byte mark, empty lines and the sep= line', () => {
-    expect(parseText('\ufeffsep=;\r\nNom;Prix\r\n;\r\n\r\nRiz;5\r\n  ;  \r\n')).toEqual([['Nom', 'Prix'], ['Riz', '5']]);
+    expect(parseText('\ufeffsep=;\r\nNom;Prix\r\n;\r\n\r\nClé;5\r\n  ;  \r\n')).toEqual([['Nom', 'Prix'], ['Clé', '5']]);
   });
 
   it('reads UTF-8, Windows-1252 and UTF-16', async () => {
-    const text = 'Désignation;Prix\nThé à la menthe;500';
-    const expected = [['Désignation', 'Prix'], ['Thé à la menthe', '500']];
+    const text = 'Désignation;Prix\nCâble à fibre;500';
+    const expected = [['Désignation', 'Prix'], ['Câble à fibre', '500']];
     expect(await readFile(file(text))).toEqual(expected);
     expect(await readFile(file(cp1252(text)))).toEqual(expected);
     expect(await readFile(file(new Uint8Array(Buffer.from(`\ufeff${text}`, 'utf16le'))))).toEqual(expected);
@@ -231,17 +231,17 @@ describe('readList', () => {
   });
 
   it.each(['Type', 'CATÉGORIE', 'Categorie', 'Category', 'famille', 'Rayon'])('takes the column "%s" for the type', (title) => {
-    expect(readList([['Nom', title, 'PV'], ['Riz', 'Alimentation', '500']]).columns.category).toBe(1);
+    expect(readList([['Nom', title, 'PV'], ['Clé', 'Accessoires', '500']]).columns.category).toBe(1);
   });
 
   it('skips a heading above the titles', () => {
-    const list = readList([['Stock de décembre'], ['Produit', 'PV'], ['Riz', '500']]);
+    const list = readList([['Stock de décembre'], ['Produit', 'PV'], ['Clé', '500']]);
     expect(list.titles).toEqual(['Produit', 'PV']);
-    expect(list.lines).toEqual([['Riz', '500']]);
+    expect(list.lines).toEqual([['Clé', '500']]);
   });
 
   it('keeps every line when there are no titles', () => {
-    const list = readList([['Riz', '500'], ['Sucre', '600', '3']]);
+    const list = readList([['Clé', '500'], ['Souris', '600', '3']]);
     expect(list).toMatchObject({ titles: ['', '', ''], columns: { name: 0, price: null } });
     expect(list.lines).toHaveLength(2);
   });
@@ -253,19 +253,19 @@ describe('readList', () => {
 });
 
 describe('toLines and changeColumn', () => {
-  const list = readList([['Nom', 'Réf', 'PA', 'PV', 'Qté', 'PV gros'], ['Riz\n25 kg', 'riz-1', 333.333, '14.500', 1.125, '13000']]);
+  const list = readList([['Nom', 'Réf', 'PA', 'PV', 'Qté', 'PV gros'], ['Clé\nUSB 64 Go', 'cle-1', 333.333, '14.500', 1.125, '13000']]);
 
   it('shows numbers the way they were understood', () => {
     const [line] = toLines(list);
-    expect(line).toMatchObject({ name: 'Riz 25 kg', reference: 'RIZ-1', cost: '333', price: '14\u00a0500', quantity: '1,1250' });
+    expect(line).toMatchObject({ name: 'Clé USB 64 Go', reference: 'CLE-1', cost: '333', price: '14\u00a0500', quantity: '1,1250' });
     expect(parseNumber(line.quantity)).toBe(1.125);
     expect(toLines(list, 'EUR')[0].cost).toBe('333,33');
   });
 
   it('changes one column and keeps corrections and added lines', () => {
-    const lines = [{ ...toLines(list)[0], name: 'Riz corrigé' }, { ...emptyLine(9), price: '5' }];
+    const lines = [{ ...toLines(list)[0], name: 'Clé corrigé' }, { ...emptyLine(9), price: '5' }];
     const changed = changeColumn(lines, list, 'price', 5);
-    expect(changed.map((line) => [line.name, line.price])).toEqual([['Riz corrigé', '13\u00a0000'], ['', '5']]);
+    expect(changed.map((line) => [line.name, line.price])).toEqual([['Clé corrigé', '13\u00a0000'], ['', '5']]);
     expect(changeColumn(lines, list, 'price', null)[0].price).toBe('');
   });
 });
@@ -273,8 +273,8 @@ describe('toLines and changeColumn', () => {
 // ── The check ───────────────────────────────────────────────────────────────
 
 const PRODUCTS: KnownProduct[] = [
-  { id: 'rice', name: 'Riz 25 kg', reference: 'RIZ-001', barcode: '6130012004518', price: 14500, cost: 12600 },
-  { id: 'sugar', name: 'Sucre 1 kg', reference: 'SUC-001', barcode: null, price: 650, cost: 540 },
+  { id: 'key', name: 'Clé USB 64 Go', reference: 'CLE-001', barcode: '6130012004518', price: 14500, cost: 12600 },
+  { id: 'mouse', name: 'Souris USB', reference: 'SOU-001', barcode: null, price: 650, cost: 540 },
 ];
 let id = 0;
 const line = (values: Partial<Line>): Line => ({ ...emptyLine(id++), ...values });
@@ -284,7 +284,7 @@ describe('checkLines', () => {
   it('checks the example list', () => {
     const checked = checkLines(toLines(readList(EXAMPLE_LISTS.fr)), PRODUCTS);
     expect(checked.map((c) => c.problem ?? c.status)).toEqual(['existing', 'new', 'new', 'new', 'noPrice', 'new', 'existing', 'new', 'badBarcode', 'loss', 'new']);
-    expect(checked[1].reference).toBe('TOM-001');
+    expect(checked[1].reference).toBe('SUP-001');
     // The same problems on the same lines in English.
     const english = checkLines(toLines(readList(EXAMPLE_LISTS.en)), PRODUCTS);
     expect(english.map((c) => c.problem)).toEqual(checked.map((c) => c.problem));
@@ -299,7 +299,7 @@ describe('checkLines', () => {
     [{ name: 'A', price: '5', quantity: '-2' }, 'badQuantity', 'quantity'],
     [{ name: 'A', price: '5', barcode: '2E+12' }, 'badBarcode', 'barcode'],
     [{ name: 'A', price: '5', barcode: '2E12' }, 'badBarcode', 'barcode'],
-    [{ name: 'A', price: '5', barcode: '6130012004518', reference: 'SUC-001' }, 'otherProduct', 'reference'],
+    [{ name: 'A', price: '5', barcode: '6130012004518', reference: 'SOU-001' }, 'otherProduct', 'reference'],
   ])('%j is %s', (values, problem, field) => {
     expect(check(values)[0]).toMatchObject({ status: 'fix', problem, field });
     expect(check(values)[0].row).toBeUndefined();
@@ -311,35 +311,35 @@ describe('checkLines', () => {
 
   it('finds duplicates by name, reference, barcode or product, and keeps the first', () => {
     const statuses = (...values: Array<Partial<Line>>) => check(...values).map((c) => c.problem ?? c.status);
-    expect(statuses({ name: 'Thé', price: '5' }, { name: ' THE ', price: '6' })).toEqual(['new', 'duplicate']);
+    expect(statuses({ name: 'Câble', price: '5' }, { name: ' CABLE ', price: '6' })).toEqual(['new', 'duplicate']);
     expect(statuses({ name: 'A', price: '5', reference: 'X' }, { name: 'B', price: '6', reference: 'X' })).toEqual(['new', 'duplicate']);
     expect(statuses({ name: 'A', price: '5', barcode: '1 23' }, { name: 'B', price: '6', barcode: '123' })).toEqual(['new', 'duplicate']);
-    expect(statuses({ name: 'Riz', price: '5', reference: 'RIZ-001' }, { name: 'Sac', price: '6', barcode: '6130012004518' })).toEqual(['existing', 'duplicate']);
+    expect(statuses({ name: 'Clé', price: '5', reference: 'CLE-001' }, { name: 'Boîte', price: '6', barcode: '6130012004518' })).toEqual(['existing', 'duplicate']);
     // A line that will not be saved does not block the good one.
-    expect(statuses({ name: 'Thé' }, { name: 'Thé', price: '6' })).toEqual(['noPrice', 'new']);
+    expect(statuses({ name: 'Câble' }, { name: 'Câble', price: '6' })).toEqual(['noPrice', 'new']);
   });
 
   it('gives new references that nobody uses, in the list or in the shop', () => {
-    const checked = check({ name: 'Riz long', price: '5' }, { name: 'Riz rond', price: '5' }, { name: 'Autre', price: '5', reference: 'RIZ-002' });
-    expect(checked.map((c) => c.reference)).toEqual(['RIZ-003', 'RIZ-004', 'RIZ-002']);
+    const checked = check({ name: 'Clé longue', price: '5' }, { name: 'Clé ronde', price: '5' }, { name: 'Autre', price: '5', reference: 'CLE-002' });
+    expect(checked.map((c) => c.reference)).toEqual(['CLE-003', 'CLE-004', 'CLE-002']);
   });
 
   it('never sends a quantity for a product already in the shop', () => {
-    const [known, fresh] = check({ name: 'riz 25 KG', price: '14 800', quantity: '10' }, { name: 'Sel', price: '100', cost: '80', quantity: '2,5' });
-    expect(known.row).toEqual({ product_id: 'rice', name: 'riz 25 KG', reference: 'RIZ-001', barcode: null, category: null, cost: null, price: 14800, quantity: null });
-    expect(fresh.row).toEqual({ product_id: null, name: 'Sel', reference: 'SEL-001', barcode: null, category: null, cost: 80, price: 100, quantity: 2.5 });
+    const [known, fresh] = check({ name: 'clé usb 64 GO', price: '14 800', quantity: '10' }, { name: 'Hub', price: '100', cost: '80', quantity: '2,5' });
+    expect(known.row).toEqual({ product_id: 'key', name: 'clé usb 64 GO', reference: 'CLE-001', barcode: null, category: null, cost: null, price: 14800, quantity: null });
+    expect(fresh.row).toEqual({ product_id: null, name: 'Hub', reference: 'HUB-001', barcode: null, category: null, cost: 80, price: 100, quantity: 2.5 });
   });
 
   it('sends the type without extra spaces, and nothing for an empty one', () => {
-    const list = readList([['Nom', 'Rayon', 'PV'], ['Sel', ' Produits  secs ', '100'], ['Thé', ' ', '200']]);
-    expect(checkLines(toLines(list), PRODUCTS).map((c) => c.row?.category)).toEqual(['Produits secs', null]);
+    const list = readList([['Nom', 'Rayon', 'PV'], ['Hub', ' Petit  matériel ', '100'], ['Câble', ' ', '200']]);
+    expect(checkLines(toLines(list), PRODUCTS).map((c) => c.row?.category)).toEqual(['Petit matériel', null]);
   });
 
   it('saves nothing for empty lines, lines to correct and prices that did not change', () => {
-    const checked = check({}, { name: 'X' }, { name: 'Riz 25 kg', price: '14500' }, { name: 'Sucre 1 kg', price: '650', cost: '500' }, { name: 'Sel', price: '100' });
+    const checked = check({}, { name: 'X' }, { name: 'Clé USB 64 Go', price: '14500' }, { name: 'Souris USB', price: '650', cost: '500' }, { name: 'Hub', price: '100' });
     expect(checked[0].status).toBe('empty');
-    expect(rowsToSave(checked, true).map((row) => row.name)).toEqual(['Sucre 1 kg', 'Sel']);
-    expect(rowsToSave(checked, false).map((row) => row.name)).toEqual(['Sel']);
+    expect(rowsToSave(checked, true).map((row) => row.name)).toEqual(['Souris USB', 'Hub']);
+    expect(rowsToSave(checked, false).map((row) => row.name)).toEqual(['Hub']);
   });
 
   it('reads and checks 2000 rows quickly', async () => {

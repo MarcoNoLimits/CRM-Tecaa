@@ -190,13 +190,17 @@ export function reminderText(name: string, owed: number, org: Org): string {
   ]);
 }
 
+const digitsOf = (phone: string | null | undefined) => (phone ?? '').replace(/\D/g, '').replace(/^00(?!0)/, '');
+/** Whether WhatsApp can open a chat with this number. */
+export const canReceive = (phone: string | null | undefined) => digitsOf(phone).length >= 8 && !digitsOf(phone).startsWith('0');
+
 /**
  * Opens WhatsApp with the message ready. Without a usable number WhatsApp asks who
  * to send it to, which is also what happens with the demo's made-up numbers.
  */
 export function whatsappLink(phone: string | null | undefined, text: string): string {
-  const digits = (phone ?? '').replace(/\D/g, '').replace(/^00(?!0)/, '');
-  const usable = digits.length >= 8 && !digits.startsWith('0');
+  const digits = digitsOf(phone);
+  const usable = canReceive(phone);
   // Eight digits is a number typed the local way, without Mali's 223 in front.
   const full = digits.length === 8 ? `223${digits}` : digits;
   return `https://wa.me/${usable ? full : ''}?text=${encodeURIComponent(text)}`;

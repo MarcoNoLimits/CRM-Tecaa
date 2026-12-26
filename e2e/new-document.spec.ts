@@ -39,27 +39,27 @@ test.describe('Nouveau document', () => {
     await page.getByRole('button', { name: 'Créer la facture', exact: true }).click();
     await expect(page.getByText('Ajoutez au moins un produit ou un service.')).toBeVisible();
 
-    await add(page, 'RIZ-001');
-    await add(page, 'riz 25');
-    const rice = line(page, 'Riz 25 kg');
-    await expect(rice.getByLabel('Quantité')).toHaveValue('2');
+    await add(page, 'CLE-001');
+    await add(page, 'cle usb 64');
+    const key = line(page, 'Clé USB 64 Go');
+    await expect(key.getByLabel('Quantité')).toHaveValue('2');
     // Typing over a price replaces it, also when the field is reached with the Tab key.
-    await rice.getByLabel('Quantité').focus();
+    await key.getByLabel('Quantité').focus();
     await page.keyboard.press('Tab');
-    await page.keyboard.type('13000');
-    await expect(rice.getByLabel('Prix unitaire')).toHaveValue('13000');
-    await expect(rice.getByText(/Prix normal\s:\s14\s500\sFCFA/)).toBeVisible();
-    await rice.getByLabel('Prix unitaire').fill('12000');
-    await expect(rice.getByText(/Vous perdez de l’argent à ce prix/)).toBeVisible();
-    await rice.getByRole('button', { name: 'Remettre le prix normal' }).click();
-    await expect(rice.getByLabel('Prix unitaire')).toBeFocused();
-    await rice.getByLabel('Remise').fill('10');
-    await expect(rice.getByLabel('Prix unitaire')).toHaveValue(/14\s500/);
+    await page.keyboard.type('5000');
+    await expect(key.getByLabel('Prix unitaire')).toHaveValue('5000');
+    await expect(key.getByText(/Prix normal\s:\s6\s000\sFCFA/)).toBeVisible();
+    await key.getByLabel('Prix unitaire').fill('4000');
+    await expect(key.getByText(/Vous perdez de l’argent à ce prix/)).toBeVisible();
+    await key.getByRole('button', { name: 'Remettre le prix normal' }).click();
+    await expect(key.getByLabel('Prix unitaire')).toBeFocused();
+    await key.getByLabel('Remise').fill('10');
+    await expect(key.getByLabel('Prix unitaire')).toHaveValue(/6\s000/);
 
     await page.getByRole('button', { name: 'Ajouter un service ou autre chose' }).click();
     await line(page, 'Service').getByLabel('Produit ou service').fill('Livraison');
     await line(page, 'Livraison').getByLabel('Prix unitaire').fill('1900');
-    await expect(panel(page).getByText('28 000 FCFA')).toBeVisible();
+    await expect(panel(page).getByText('12 700 FCFA')).toBeVisible();
 
     await panel(page).getByRole('combobox', { name: 'Client' }).fill('Client Nouveau');
     await page.keyboard.press('Enter');
@@ -74,7 +74,7 @@ test.describe('Nouveau document', () => {
     await expect(page.getByRole('button', { name: 'Envoyer sur WhatsApp' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Créer un autre document' }).click();
-    await expect(line(page, 'Riz 25 kg')).toHaveCount(0);
+    await expect(line(page, 'Clé USB 64 Go')).toHaveCount(0);
     await expect(page.getByRole('combobox', { name: 'Client' })).toBeVisible();
   });
 
@@ -95,12 +95,12 @@ test.describe('Nouveau document', () => {
     await page.goto('/documents/new?type=grouped&contact=demo-contact-1');
     await expect(page.getByRole('checkbox')).toHaveCount(3);
     await page.getByRole('button', { name: 'Tout cocher' }).click();
-    // Three times 2 bags of rice and 3 cans of oil.
-    await expect(line(page, 'Riz 25 kg').getByLabel('Quantité')).toHaveValue('6');
-    await expect(line(page, 'Huile 5 L').getByLabel('Quantité')).toHaveValue('9');
-    await expect(panel(page).locator('.type-title')).toHaveText(/145\s500\sFCFA/);
+    // Three times 2 reams of paper and 3 bottles of ink.
+    await expect(line(page, 'Papier A4, 500 feuilles').getByLabel('Quantité')).toHaveValue('6');
+    await expect(line(page, 'Encre noire 70 ml').getByLabel('Quantité')).toHaveValue('9');
+    await expect(panel(page).locator('.type-title')).toHaveText(/79\s500\sFCFA/);
     await page.getByRole('checkbox').first().click();
-    await expect(line(page, 'Riz 25 kg').getByLabel('Quantité')).toHaveValue('4');
+    await expect(line(page, 'Papier A4, 500 feuilles').getByLabel('Quantité')).toHaveValue('4');
     await page.getByRole('button', { name: 'Créer la facture groupée' }).click();
     await expect(page.getByText(/^Facture groupée prête pour/)).toBeVisible();
 
@@ -110,8 +110,8 @@ test.describe('Nouveau document', () => {
 
   test('livre et facture une commande en deux fois, avec sa remise', async ({ page }) => {
     await page.goto('/documents/new?type=order&contact=demo-contact-1');
-    await add(page, 'RIZ-001');
-    await line(page, 'Riz 25 kg').getByLabel('Quantité').fill('10');
+    await add(page, 'CLE-001');
+    await line(page, 'Clé USB 64 Go').getByLabel('Quantité').fill('10');
     await panel(page).getByRole('button', { name: 'Passer en FCFA' }).click();
     await panel(page).getByLabel('Remise sur le total').fill('1000');
     await page.getByRole('button', { name: 'Enregistrer la commande' }).click();
@@ -120,14 +120,14 @@ test.describe('Nouveau document', () => {
 
     await page.goto(invoice);
     await expect(panel(page).getByLabel('Remise sur le total')).toHaveValue(/^1\s000$/);
-    await line(page, 'Riz 25 kg').getByLabel('Quantité').fill('4');
+    await line(page, 'Clé USB 64 Go').getByLabel('Quantité').fill('4');
     await expect(panel(page).getByLabel('Remise sur le total')).toHaveValue('400');
     await page.getByRole('button', { name: 'Créer la facture', exact: true }).click();
     await expect(page.getByText(/^Facture prête pour/)).toBeVisible();
 
     await page.goto(invoice);
     await expect(page.getByText(/^Seulement ce qui reste de/)).toBeVisible();
-    await expect(line(page, 'Riz 25 kg').getByLabel('Quantité')).toHaveValue('6');
+    await expect(line(page, 'Clé USB 64 Go').getByLabel('Quantité')).toHaveValue('6');
     await expect(panel(page).getByLabel('Remise sur le total')).toHaveValue('600');
     await page.getByRole('button', { name: 'Créer la facture', exact: true }).click();
     await expect(page.getByText(/^Facture prête pour/)).toBeVisible();
@@ -138,21 +138,21 @@ test.describe('Nouveau document', () => {
     await page.goto(order);
     await expect(page.getByRole('link', { name: 'Facturer' })).toHaveCount(0);
     await page.getByRole('link', { name: 'Bon de livraison' }).click();
-    await expect(line(page, 'Riz 25 kg').getByLabel('Quantité')).toHaveValue('10');
+    await expect(line(page, 'Clé USB 64 Go').getByLabel('Quantité')).toHaveValue('10');
   });
 
   test('prévient quand la quantité dépasse le stock', async ({ page }) => {
     await page.goto('/documents/new?contact=demo-contact-1');
-    await add(page, 'RIZ-001');
+    await add(page, 'CLE-001');
     await expect(page.getByText(/^Seulement \d+\sen stock/)).toHaveCount(0);
-    await line(page, 'Riz 25 kg').getByLabel('Quantité').fill('9000');
+    await line(page, 'Clé USB 64 Go').getByLabel('Quantité').fill('9000');
     await expect(page.getByText(/^Seulement \d+\sen stock/)).toBeVisible();
   });
 
   test('refuse de dépasser le plafond du client', async ({ page }) => {
     await page.goto('/documents/new?contact=demo-contact-49');
-    await add(page, 'RIZ-001');
-    await line(page, 'Riz 25 kg').getByLabel('Quantité').fill('30');
+    await add(page, 'CLE-001');
+    await line(page, 'Clé USB 64 Go').getByLabel('Quantité').fill('90');
     await expect(panel(page).getByText(/^Dépasse le plafond de/)).toBeVisible();
     await page.getByRole('button', { name: 'Créer la facture', exact: true }).click();
     await expect(page.getByText('Cette vente dépasse le plafond du client')).toBeVisible();
@@ -191,18 +191,18 @@ test.describe('Nouveau document', () => {
     }
     await page.goto('/documents/new');
     await add(page, '2000000000015');
-    await expect(line(page, 'Riz 25 kg')).toBeVisible();
+    await expect(line(page, 'Clé USB 64 Go')).toBeVisible();
     const field = page.getByRole('combobox', { name: 'Client' });
     await field.fill('badala');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('listbox')).toHaveCount(0);
-    await choose(page, 'Restaurant Badala');
+    await choose(page, 'Cybercafé Badala');
   });
 
   test('écrit une note, envoie et imprime depuis l’écran de fin', async ({ page }) => {
     await page.goto('/documents/new?type=quote&contact=demo-contact-1');
-    await add(page, 'RIZ-001');
+    await add(page, 'CLE-001');
     await page.getByLabel('Note pour le client').fill('Livraison samedi matin');
     await page.getByRole('button', { name: 'Créer le devis' }).click();
     await expect(page.getByText(/^Devis prêt pour/)).toBeVisible();
@@ -229,7 +229,7 @@ test.describe('Nouveau document', () => {
   test('propose les bons tant qu’il reste à livrer', async ({ page }) => {
     const links = (name: string) => page.getByLabel('Paiement et suite').getByRole('link', { name });
     await page.goto('/documents/new?type=order&contact=demo-contact-1');
-    await add(page, 'RIZ-001');
+    await add(page, 'CLE-001');
     await page.getByRole('button', { name: 'Enregistrer la commande' }).click();
     const order = (await page.getByRole('link', { name: 'Voir le document' }).getAttribute('href')) as string;
 
@@ -260,7 +260,7 @@ test.describe('Nouveau document', () => {
     }
     await page.getByRole('button', { name: 'Tout cocher' }).click();
     // Something more is charged: the deliveries are still done.
-    await add(page, 'Sucre 1 kg');
+    await add(page, 'Souris USB');
     await page.getByRole('button', { name: 'Créer la facture groupée' }).click();
     await page.getByRole('link', { name: 'Voir le document' }).click();
     await expect(page.getByText(/^Document facturé/).first()).toBeVisible();

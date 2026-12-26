@@ -74,7 +74,7 @@ test.describe('Importer des produits', () => {
     await expect(page.getByRole('alert')).toContainText('ancien format');
     await file.setInputFiles({ name: 'liste.xlsx', mimeType: '', buffer: readFileSync(await download.path()) });
     await expect(page.getByText('Toutes les colonnes ont été reconnues.')).toBeVisible();
-    await expect(input(page, 'Code-barres, Spaghetti 500 g')).toHaveValue('6130012011035');
-    await expect(input(page, 'Type, Spaghetti 500 g')).toHaveValue('Alimentation');
+    await expect(input(page, 'Code-barres, Souris USB')).toHaveValue('6130012011035');
+    await expect(input(page, 'Type, Souris USB')).toHaveValue('Accessoires');
   });
 });

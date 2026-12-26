@@ -371,7 +371,7 @@ export interface Org {
 export interface Product {
   id: string;
   name: string;
-  /** Unique in the shop. Left empty, the database makes one: RIZ-001. */
+  /** Unique in the shop. Left empty, the database makes one: CLE-001. */
   reference: string;
   category: string | null;
   barcode: string | null;

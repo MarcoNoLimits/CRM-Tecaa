@@ -10,8 +10,8 @@ describe('matches', () => {
 
   it('looks at the beginning of words, so rice does not bring up Horizon', () => {
     expect(matches('riz', 'Banque Horizon')).toBe(false);
-    expect(matches('riz-001', 'Riz 25 kg', 'RIZ-001')).toBe(true);
-    expect(matches(' / ', 'Riz 25 kg')).toBe(false);
+    expect(matches('cle-001', 'Clé USB 64 Go', 'CLE-001')).toBe(true);
+    expect(matches(' / ', 'Clé USB 64 Go')).toBe(false);
   });
 
   it('finds a phone number typed without its spaces', () => {
@@ -20,6 +20,6 @@ describe('matches', () => {
   });
 
   it('does not join the digits of a name when few are typed', () => {
-    expect(matches('255', 'Riz 25 5 kg')).toBe(false);
+    expect(matches('255', 'Clé 25 5 Go')).toBe(false);
   });
 });

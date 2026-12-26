@@ -1,5 +1,6 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
+import { fetchAll } from './fetch-all';
 import type {
   CashDay,
   DayClosing,
@@ -151,6 +152,45 @@ export function useSerials(productId: string | null | undefined) {
     },
     enabled: Boolean(productId),
   });
+}
+
+const IDS = 100;
+
+/** The numbers of the pieces in the shop, by product. The first ones to arrive come first. */
+export function useSerialsInStock(productIds: string[]) {
+  const ids = [...productIds].sort();
+  return useQuery({
+    queryKey: ['serials', 'in stock', ids],
+    queryFn: async () => {
+      const found = new Map<string, string[]>();
+      // The ids travel in the address of the request, which cannot be endless.
+      for (let start = 0; start < ids.length; start += IDS) {
+        const rows = await fetchAll<Pick<Serial, 'product_id' | 'serial'>>((from, to) =>
+          supabase
+            .from('serials')
+            .select('product_id, serial')
+            .in('product_id', ids.slice(start, start + IDS))
+            .is('document_id', null)
+            .order('created_at', { ascending: true })
+            .order('serial', { ascending: true })
+            .order('id', { ascending: true })
+            .range(from, to),
+        );
+        for (const { product_id, serial } of rows) found.set(product_id, [...(found.get(product_id) ?? []), serial]);
+      }
+      return found;
+    },
+    enabled: ids.length > 0,
+    // Adding a second phone must not hide the number of the first one.
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** The products that have a piece with this serial number in stock. Two makers can use the same number. */
+export async function findSerial(serial: string): Promise<string[]> {
+  const { data, error } = await supabase.from('serials').select('product_id').eq('serial', serial).is('document_id', null);
+  if (error) throw error;
+  return (data as unknown as Pick<Serial, 'product_id'>[]).map(({ product_id }) => product_id);
 }
 
 export interface ImportRow {
@@ -402,9 +442,13 @@ export class SavedError extends Error {
   }
 }
 
+/** Tells a screen opened since then that a sale is still on its way. */
+export const CREATE_DOCUMENT = ['create_document'];
+
 /** The one door for every sale and document. */
 export const useCreateDocument = () =>
   useMutation({
+    mutationKey: CREATE_DOCUMENT,
     mutationFn: async (doc: NewDocument) => {
       const id = await callShop<string>('create_document', doc);
       try {

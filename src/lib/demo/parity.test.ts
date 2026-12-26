@@ -95,17 +95,17 @@ beforeAll(async () => {
   demo.orgs = [{ id: 'org', name: 'TECAA', currency: 'XOF', phone: null, address: null, tax_id: null, tax_rate: 18, receipt_note: null }];
   const now = new Date().toISOString();
   for (const [key, name, price, cost, serials] of [
-    ['rice', 'Riz 25 kg', 14500, 12600, false],
-    ['basmati', 'Riz basmati 5 kg', 5900, 4900, false],
-    ['oil', 'Huile 5 L', 6500, 5400, false],
-    ['bulb', 'Éclairage 9 W', 333, 200, false],
+    ['key64', 'Clé USB 64 Go', 14500, 12600, false],
+    ['key32', 'Clé USB 32 Go', 5900, 4900, false],
+    ['ink', 'Encre noire 70 ml', 6500, 5400, false],
+    ['earphones', 'Écouteurs', 333, 200, false],
     ['phone', 'Téléphone', 68000, 55000, true],
   ] as const) {
     const [row] = await pg.as(USERS.shop, 'INSERT INTO crm.products (name, price, cost, has_serials) VALUES ($1, $2, $3, $4) RETURNING id', [name, price, cost, serials]);
     product[key] = row.id;
     demo.products.push(checkProduct(demo, { ...NEW_PRODUCT, id: row.id, name, price, cost, has_serials: serials, created_at: now, updated_at: now }));
   }
-  const [company] = await pg.as(USERS.shop, `INSERT INTO crm.companies (name, credit_limit) VALUES ('Restaurant Badala', 60000) RETURNING *`);
+  const [company] = await pg.as(USERS.shop, `INSERT INTO crm.companies (name, credit_limit) VALUES ('Cybercafé Badala', 60000) RETURNING *`);
   person.company = company.id;
   demo.companies.push({ ...company, credit_limit: 60000 });
   for (const [key, first, last, days, limit, companyId] of [
@@ -132,7 +132,7 @@ const invoice = (n: number, args: Record<string, unknown>) => both('create_docum
 describe('the demo follows the same rules as the database', () => {
   it('gives the same references', async () => {
     await sameState();
-    expect(demo.products.map((p) => p.reference)).toEqual(['RIZ-001', 'RIZ-002', 'HUI-001', 'ECL-001', 'TEL-001']);
+    expect(demo.products.map((p) => p.reference)).toEqual(['CLE-001', 'CLE-002', 'ENC-001', 'ECO-001', 'TEL-001']);
   });
 
   it('receives goods and changes both prices', async () => {
@@ -141,9 +141,9 @@ describe('the demo follows the same rules as the database', () => {
       p_supplier: person.supplier,
       p_supplier_invoice: 'F-77',
       p_items: [
-        { product_id: product.rice, quantity: 30, unit_cost: 12700, unit_price: 14600 },
-        { product_id: product.oil, quantity: 20.5, unit_cost: 5400.5 },
-        { product_id: product.bulb, quantity: 100, unit_cost: 200, unit_price: 333 },
+        { product_id: product.key64, quantity: 30, unit_cost: 12700, unit_price: 14600 },
+        { product_id: product.ink, quantity: 20.5, unit_cost: 5400.5 },
+        { product_id: product.earphones, quantity: 100, unit_cost: 200, unit_price: 333 },
         { product_id: product.phone, quantity: 2, unit_cost: 55000, unit_price: 68000, serials: ['T1', ' T2 '] },
       ],
       p_paid: false,
@@ -164,9 +164,9 @@ describe('the demo follows the same rules as the database', () => {
   it('works out discounts on lines and on the total', async () => {
     await invoice(10, {
       p_items: [
-        line('rice', 2, 14000, { discount: 5, discount_unit: 'percent' }),
-        line('bulb', 3, 333, { discount: 12.5, discount_unit: 'percent' }),
-        line('oil', 1.5, 6500, { discount: 250, discount_unit: 'amount' }),
+        line('key64', 2, 14000, { discount: 5, discount_unit: 'percent' }),
+        line('earphones', 3, 333, { discount: 12.5, discount_unit: 'percent' }),
+        line('ink', 1.5, 6500, { discount: 250, discount_unit: 'amount' }),
       ],
       p_discount: 7,
       p_discount_unit: 'percent',
@@ -176,14 +176,14 @@ describe('the demo follows the same rules as the database', () => {
     });
     expect(demo.documents[0]).toMatchObject({ gross: 38749, total: 34386, discount: 2588, owed: 386 });
     expect(demo.document_items[0]).toMatchObject({ list_price: 14600, unit_price: 14000, discount: 1400, total: 26600 });
-    expect((await invoice(11, { p_items: [line('oil', 1, 6500, { discount: 101, discount_unit: 'percent' })] })).error).toBe('The discount is larger than the total');
-    expect((await invoice(11, { p_items: [line('oil', 1, 6500, { discount: 6501 })] })).error).toBe('The discount is larger than the total');
-    expect((await invoice(11, { p_items: [line('oil', 1, 6500, { discount: -1 })] })).error).toBe('Invalid discount');
-    expect((await invoice(11, { p_items: [line('oil', 1, 6500)], p_discount: 7000 })).error).toBe('The discount is larger than the total');
+    expect((await invoice(11, { p_items: [line('ink', 1, 6500, { discount: 101, discount_unit: 'percent' })] })).error).toBe('The discount is larger than the total');
+    expect((await invoice(11, { p_items: [line('ink', 1, 6500, { discount: 6501 })] })).error).toBe('The discount is larger than the total');
+    expect((await invoice(11, { p_items: [line('ink', 1, 6500, { discount: -1 })] })).error).toBe('Invalid discount');
+    expect((await invoice(11, { p_items: [line('ink', 1, 6500)], p_discount: 7000 })).error).toBe('The discount is larger than the total');
   });
 
   it('records a sale once, however often it is sent', async () => {
-    const sale = { p_items: [line('oil', 1, 6500)], p_paid: 6500, p_method: 'orange_money' };
+    const sale = { p_items: [line('ink', 1, 6500)], p_paid: 6500, p_method: 'orange_money' };
     await invoice(12, sale);
     const stock = demo.products[2].stock;
     expect((await invoice(12, sale)).real).toBe(id(12));
@@ -193,21 +193,21 @@ describe('the demo follows the same rules as the database', () => {
 
   it('refuses the same mistakes', async () => {
     expect((await invoice(13, { p_items: [] })).error).toBe('The document is empty');
-    expect((await invoice(13, { p_items: [line('oil', 1, 6500)] })).error).toBe('Choose a customer');
-    expect((await invoice(13, { p_items: [line('oil', 1, 6500)], p_paid: 7000, p_method: 'cash' })).error).toBe('Invalid amount paid');
-    expect((await invoice(13, { p_items: [line('oil', 1, 6500)], p_paid: 6500 })).error).toBe('Choose a payment method');
-    expect((await invoice(13, { p_items: [line('oil', 1, 6500)], p_contact: id(999) })).error).toBe('Customer not found');
-    expect((await both('create_document', { p_type: 'credit_note', p_items: [line('oil', 1, 1)] })).error).toBe('Unknown document type');
+    expect((await invoice(13, { p_items: [line('ink', 1, 6500)] })).error).toBe('Choose a customer');
+    expect((await invoice(13, { p_items: [line('ink', 1, 6500)], p_paid: 7000, p_method: 'cash' })).error).toBe('Invalid amount paid');
+    expect((await invoice(13, { p_items: [line('ink', 1, 6500)], p_paid: 6500 })).error).toBe('Choose a payment method');
+    expect((await invoice(13, { p_items: [line('ink', 1, 6500)], p_contact: id(999) })).error).toBe('Customer not found');
+    expect((await both('create_document', { p_type: 'credit_note', p_items: [line('ink', 1, 1)] })).error).toBe('Unknown document type');
   });
 
   it('applies the payment delay and the credit limit', async () => {
-    await invoice(20, { p_items: [line('rice', 3, 14600)], p_contact: person.awa });
+    await invoice(20, { p_items: [line('key64', 3, 14600)], p_contact: person.awa });
     expect(demo.documents.find((d) => d.id === id(20))?.due_date).toBeTruthy();
-    expect((await invoice(21, { p_items: [line('oil', 1, 6500)], p_contact: person.awa })).error).toBe('This goes over the credit limit');
-    await invoice(21, { p_items: [line('oil', 1, 6500)], p_contact: person.awa, p_paid: 500, p_method: 'cash' });
-    await invoice(22, { p_items: [line('oil', 1, 6500)], p_contact: person.awa, p_paid: 6500, p_method: 'cash' });
-    await invoice(23, { p_items: [line('rice', 4, 14600)], p_contact: person.chef, p_company: person.company });
-    expect((await invoice(24, { p_items: [line('oil', 1, 6500)], p_contact: person.chef, p_company: person.company })).error).toBe('This goes over the credit limit');
+    expect((await invoice(21, { p_items: [line('ink', 1, 6500)], p_contact: person.awa })).error).toBe('This goes over the credit limit');
+    await invoice(21, { p_items: [line('ink', 1, 6500)], p_contact: person.awa, p_paid: 500, p_method: 'cash' });
+    await invoice(22, { p_items: [line('ink', 1, 6500)], p_contact: person.awa, p_paid: 6500, p_method: 'cash' });
+    await invoice(23, { p_items: [line('key64', 4, 14600)], p_contact: person.chef, p_company: person.company });
+    expect((await invoice(24, { p_items: [line('ink', 1, 6500)], p_contact: person.chef, p_company: person.company })).error).toBe('This goes over the credit limit');
   });
 
   it('takes part payments and remembers reminders', async () => {
@@ -219,12 +219,12 @@ describe('the demo follows the same rules as the database', () => {
 
   it('charges several delivery notes and their order on one invoice, once', async () => {
     const who = { p_contact: person.moussa };
-    await both('create_document', { p_id: id(30), p_type: 'order', p_items: [line('rice', 4, 14600)], ...who });
+    await both('create_document', { p_id: id(30), p_type: 'order', p_items: [line('key64', 4, 14600)], ...who });
     for (const n of [31, 32]) {
-      await both('create_document', { p_id: id(n), p_type: 'delivery_note', p_items: [line('rice', 2, 14600)], p_source: id(30), p_deliver_to: ' Badala ', ...who });
+      await both('create_document', { p_id: id(n), p_type: 'delivery_note', p_items: [line('key64', 2, 14600)], p_source: id(30), p_deliver_to: ' Badala ', ...who });
     }
-    await both('create_document', { p_id: id(33), p_type: 'transport_note', p_items: [line('oil', 1, 6500)], p_contact: person.awa, p_vehicle: 'BA 1', p_route: 'Kati' });
-    const items = [line('rice', 4, 14600)];
+    await both('create_document', { p_id: id(33), p_type: 'transport_note', p_items: [line('ink', 1, 6500)], p_contact: person.awa, p_vehicle: 'BA 1', p_route: 'Kati' });
+    const items = [line('key64', 4, 14600)];
     expect((await invoice(34, { p_items: items, p_sources: [id(31), id(33)], ...who })).error).toBe('These documents are for different customers');
     await invoice(34, { p_items: items, p_sources: [id(31), id(32)], ...who });
     expect(demo.documents.filter((d) => [id(30), id(31), id(32)].includes(d.id)).map((d) => d.status)).toEqual(['invoiced', 'invoiced', 'invoiced']);
@@ -241,7 +241,7 @@ describe('the demo follows the same rules as the database', () => {
     await expect(
       pg.as(USERS.shop, "INSERT INTO crm.contacts (first_name, last_name, company_id) VALUES ('a', 'b', $1)", [theirs.id]),
     ).rejects.toThrow(/foreign key/);
-    await expect(pg.rpc(USERS.shop, 'adjust_stock', { p_product: product.oil, p_change: 'NaN', p_reason: 'correction' })).rejects.toThrow(
+    await expect(pg.rpc(USERS.shop, 'adjust_stock', { p_product: product.ink, p_change: 'NaN', p_reason: 'correction' })).rejects.toThrow(
       /check constraint/,
     );
     await pg.as(USERS.otherShop, 'DELETE FROM crm.companies WHERE id = $1', [theirs.id]);
@@ -265,19 +265,19 @@ describe('the demo follows the same rules as the database', () => {
   });
 
   it('changes stock by hand', async () => {
-    await both('adjust_stock', { p_product: product.oil, p_change: 5, p_reason: 'restock' });
-    await both('adjust_stock', { p_product: product.oil, p_change: -2, p_reason: 'removal', p_note: 'Bidons percés' });
-    expect((await both('adjust_stock', { p_product: product.oil, p_change: -500, p_reason: 'removal' })).error).toBe('There is not that much in stock');
-    expect((await both('adjust_stock', { p_product: product.oil, p_change: 2, p_reason: 'removal' })).error).toBe('Invalid stock change');
-    await both('count_stock', { p_product: product.oil, p_counted: 11, p_note: '' });
-    expect((await both('count_stock', { p_product: product.oil, p_counted: -1 })).error).toBe('Invalid stock change');
+    await both('adjust_stock', { p_product: product.ink, p_change: 5, p_reason: 'restock' });
+    await both('adjust_stock', { p_product: product.ink, p_change: -2, p_reason: 'removal', p_note: 'Flacons percés' });
+    expect((await both('adjust_stock', { p_product: product.ink, p_change: -500, p_reason: 'removal' })).error).toBe('There is not that much in stock');
+    expect((await both('adjust_stock', { p_product: product.ink, p_change: 2, p_reason: 'removal' })).error).toBe('Invalid stock change');
+    await both('count_stock', { p_product: product.ink, p_counted: 11, p_note: '' });
+    expect((await both('count_stock', { p_product: product.ink, p_counted: -1 })).error).toBe('Invalid stock change');
   });
 
   it('imports everything or nothing, and undoes it while unused', async () => {
     const rows = [
-      { name: 'Savon', price: 500, cost: 360, quantity: 12, barcode: '2000000000017', category: 'Maison' },
-      { name: 'Savon noir', price: 700, reference: 'noir-1' },
-      { product_id: product.basmati, name: 'x', price: 6100, cost: 5000, quantity: 99 },
+      { name: 'Souris', price: 500, cost: 360, quantity: 12, barcode: '2000000000017', category: 'Accessoires' },
+      { name: 'Souris noire', price: 700, reference: 'noir-1' },
+      { product_id: product.key32, name: 'x', price: 6100, cost: 5000, quantity: 99 },
     ];
     expect((await both('import_products', { p_rows: [...rows, { name: 'Copie', price: 1, reference: 'NOIR-1' }] })).error).toBe('Two products have the same reference or barcode');
     expect((await both('import_products', { p_rows: [...rows, { name: ' ', price: 1 }] })).error).toBe('A line has no name or no price');
@@ -298,13 +298,13 @@ describe('the demo follows the same rules as the database', () => {
     expect(first.real).toMatchObject({ added: 2, updated: 1 });
     // The type is saved with a new product. A product already there keeps its own, whatever the list says.
     const type = (name: string) => demo.products.find((p) => p.name === name)?.category;
-    expect([type('Savon'), type('Savon noir')]).toEqual(['Maison', null]);
-    await pg.as(USERS.shop, `UPDATE crm.products SET category = 'Alimentation' WHERE id = $1`, [product.basmati]);
-    demo.products = demo.products.map((p) => (p.id === product.basmati ? { ...p, category: 'Alimentation' } : p));
+    expect([type('Souris'), type('Souris noire')]).toEqual(['Accessoires', null]);
+    await pg.as(USERS.shop, `UPDATE crm.products SET category = 'Stockage' WHERE id = $1`, [product.key32]);
+    demo.products = demo.products.map((p) => (p.id === product.key32 ? { ...p, category: 'Stockage' } : p));
     for (const category of ['', null, 'Autre']) {
       const again = await both('import_products', { p_rows: [{ ...rows[2], category }], p_update_prices: true });
       expect(again.real).toMatchObject({ updated: 1 });
-      expect(type('Riz basmati 5 kg')).toBe('Alimentation');
+      expect(type('Clé USB 32 Go')).toBe('Stockage');
       expect(await undo(again)).toBeUndefined();
     }
     expect(await undo(first)).toBeUndefined();
@@ -337,19 +337,19 @@ describe('one shop never sees or changes another', () => {
 
   it('refuses every function on its rows', async () => {
     const calls: Array<[name: string, args: Record<string, unknown>]> = [
-      ['create_document', { p_type: 'invoice', p_items: [line('oil', 1, 1)], p_paid: 1, p_method: 'cash' }],
+      ['create_document', { p_type: 'invoice', p_items: [line('ink', 1, 1)], p_paid: 1, p_method: 'cash' }],
       ['create_document', { p_type: 'quote', p_items: [{ name: 'x', quantity: 1, unit_price: 1 }], p_contact: person.awa }],
       ['create_document', { p_type: 'invoice', p_items: [{ name: 'x', quantity: 1, unit_price: 1 }], p_paid: 1, p_method: 'cash', p_sources: [id(33)] }],
       ['add_payment', { p_document: id(20), p_method: 'cash', p_amount: 1 }],
       ['cancel_invoice', { p_document: id(20), p_reason: '' }],
       ['log_reminder', { p_documents: [id(20)] }],
       ['left_on', { p_documents: [id(30)], p_type: 'invoice' }],
-      ['adjust_stock', { p_product: product.oil, p_change: 1, p_reason: 'restock' }],
-      ['count_stock', { p_product: product.oil, p_counted: 1 }],
-      ['receive_delivery', { p_items: [{ product_id: product.oil, quantity: 1, unit_cost: 1 }] }],
-      ['receive_delivery', { p_items: [{ product_id: product.oil, quantity: 1, unit_cost: 1 }], p_supplier: person.supplier }],
+      ['adjust_stock', { p_product: product.ink, p_change: 1, p_reason: 'restock' }],
+      ['count_stock', { p_product: product.ink, p_counted: 1 }],
+      ['receive_delivery', { p_items: [{ product_id: product.ink, quantity: 1, unit_cost: 1 }] }],
+      ['receive_delivery', { p_items: [{ product_id: product.ink, quantity: 1, unit_cost: 1 }], p_supplier: person.supplier }],
       ['pay_delivery', { p_delivery: id(1) }],
-      ['import_products', { p_rows: [{ product_id: product.oil, name: 'x', price: 1 }] }],
+      ['import_products', { p_rows: [{ product_id: product.ink, name: 'x', price: 1 }] }],
       ['undo_import', { p_import: id(1) }],
     ];
     for (const [name, args] of calls) {
@@ -367,7 +367,7 @@ describe('one shop never sees or changes another', () => {
       `INSERT INTO crm.day_closings (org_id, day) VALUES (crm.my_org(), '2020-01-01')`,
       'UPDATE crm.documents SET total = 0',
       'DELETE FROM crm.reminders',
-      `SELECT crm.move_stock(crm.my_org(), '${product.oil}', 5, 'restock')`,
+      `SELECT crm.move_stock(crm.my_org(), '${product.ink}', 5, 'restock')`,
       `SELECT crm.cash_taken(crm.my_org(), '2020-01-01', 'UTC')`,
     ]) {
       await expect(pg.as(USERS.shop, sql), sql).rejects.toThrow();

@@ -27,18 +27,18 @@ test.describe('Prospects, tâches et activités', () => {
   };
 
   test('takes a lead from new to won, with its next step or its menu', async ({ page }) => {
-    await addLead(page, 'Riz pour un mariage');
-    const card = (name: string) => column(page, name).getByRole('article').filter({ hasText: 'Riz pour un mariage' });
+    await addLead(page, 'Trois ordinateurs pour un bureau');
+    const card = (name: string) => column(page, name).getByRole('article').filter({ hasText: 'Trois ordinateurs pour un bureau' });
     await expect(card('Nouveau')).toContainText(/217\s500\sFCFA/);
     await card('Nouveau').getByRole('button', { name: 'Contacter' }).click();
-    await expect(card('En discussion').getByRole('button', { name: 'Riz pour un mariage', exact: true })).toBeFocused();
+    await expect(card('En discussion').getByRole('button', { name: 'Trois ordinateurs pour un bureau', exact: true })).toBeFocused();
     await expect(card('En discussion').getByRole('link', { name: 'Envoyer un devis' })).toHaveAttribute(
       'href',
       /^\/documents\/new\?type=quote&deal=[\w-]+$/,
     );
 
     // With the keyboard only.
-    await card('En discussion').getByRole('button', { name: 'Déplacer Riz pour un mariage' }).press('Enter');
+    await card('En discussion').getByRole('button', { name: 'Déplacer Trois ordinateurs pour un bureau' }).press('Enter');
     await page.getByRole('menuitem', { name: 'Devis envoyé' }).press('Enter');
     await card('Devis envoyé').getByRole('button', { name: 'Marquer gagné' }).click();
     await expect(card('Gagné')).toContainText('Devenu client');
@@ -47,42 +47,42 @@ test.describe('Prospects, tâches et activités', () => {
   });
 
   test('moves a lead with the mouse', async ({ page }) => {
-    await addLead(page, 'Vingt bidons');
+    await addLead(page, 'Vingt souris');
     const from = (await column(page, 'Nouveau').getByRole('article').first().boundingBox())!;
     const to = (await column(page, 'Gagné').boundingBox())!;
     await page.mouse.move(from.x + 40, from.y + 30);
     await page.mouse.down();
     await page.mouse.move(to.x + 100, to.y + 60, { steps: 12 });
     await page.mouse.up();
-    await expect(column(page, 'Gagné').getByRole('article').first()).toContainText('Vingt bidons');
+    await expect(column(page, 'Gagné').getByRole('article').first()).toContainText('Vingt souris');
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
   test('keeps lost leads apart and brings one back', async ({ page }) => {
-    await addLead(page, 'Ampoules');
+    await addLead(page, 'Onduleurs');
     await expect(column(page, 'Perdu')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Déplacer Ampoules' }).click();
+    await page.getByRole('button', { name: 'Déplacer Onduleurs' }).click();
     await page.getByRole('menuitem', { name: 'Perdu' }).click();
     await page.getByRole('link', { name: '13 prospects perdus' }).click();
     await expect(page.getByRole('heading', { name: 'Prospects perdus' })).toBeVisible();
-    await page.getByRole('button', { name: 'Reprendre avec Ampoules' }).click();
-    await expect(page.getByRole('rowheader', { name: 'Ampoules' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Reprendre avec Onduleurs' }).click();
+    await expect(page.getByRole('rowheader', { name: 'Onduleurs' })).toHaveCount(0);
     await page.locator('#content').getByRole('link', { name: 'Prospects', exact: true }).click();
-    await expect(column(page, 'Nouveau').getByRole('article').first()).toContainText('Ampoules');
+    await expect(column(page, 'Nouveau').getByRole('article').first()).toContainText('Onduleurs');
   });
 
   test('edits then deletes a lead', async ({ page }) => {
-    await addLead(page, 'Savon');
-    await page.getByRole('button', { name: 'Savon', exact: true }).click();
+    await addLead(page, 'Toners');
+    await page.getByRole('button', { name: 'Toners', exact: true }).click();
     const drawer = page.getByRole('dialog');
-    await drawer.getByLabel('Ce que le client veut').fill('Savon, 40 cartons');
+    await drawer.getByLabel('Ce que le client veut').fill('Toners, 40 pièces');
     await drawer.getByLabel('Étape').selectOption({ label: 'En discussion' });
     await drawer.getByRole('button', { name: 'Enregistrer', exact: true }).click();
-    await column(page, 'En discussion').getByRole('button', { name: 'Savon, 40 cartons', exact: true }).click();
+    await column(page, 'En discussion').getByRole('button', { name: 'Toners, 40 pièces', exact: true }).click();
     await drawer.getByRole('button', { name: 'Supprimer' }).click();
     await drawer.getByRole('button', { name: 'Cliquez encore pour supprimer' }).click();
     await expect(drawer).toBeHidden();
-    await expect(page.getByText('Savon, 40 cartons')).toHaveCount(0);
+    await expect(page.getByText('Toners, 40 pièces')).toHaveCount(0);
   });
 
   test('adds, finishes and reopens a task', async ({ page }) => {
@@ -115,8 +115,8 @@ test.describe('Prospects, tâches et activités', () => {
       await drawer.getByRole('button', { name: 'Enregistrer', exact: true }).click();
       await expect(drawer).toBeHidden();
     };
-    await note('A demandé le prix du riz');
-    await expect(column(page, 'Historique').getByRole('listitem').first()).toContainText('A demandé le prix du riz');
+    await note('A demandé le prix d’une imprimante');
+    await expect(column(page, 'Historique').getByRole('listitem').first()).toContainText('A demandé le prix d’une imprimante');
     await note('Visite du dépôt', '2099-01-01T10:00');
     const planned = column(page, 'Prévu');
     await planned.getByRole('button', { name: 'Afficher plus' }).click();

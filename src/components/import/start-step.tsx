@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Download, Upload } from 'lucide-react';
 import { type Cell, type Table, ImportError, IMPORT_ERRORS, parseText, readFile, readList, type ProductList } from '../../lib/import';
+import { amount } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import { cn } from '../../lib/utils';
 import { Button, Message, TableBox, Textarea } from '../ui';
@@ -11,8 +12,8 @@ const card = 'flex flex-col gap-4 px-6 py-8';
 function downloadTemplate() {
   const rows: Cell[][] = [
     [t('Name'), t('Reference'), t('Barcode'), t('Type'), t('Buying price'), t('Selling price'), t('Quantity')],
-    ['Spaghetti 500 g', 'SPA-001', '6130012011035', t('Food'), 350, 500, 60],
-    ['Eau minérale 1,5 L', '', '6130012011066', t('Drinks'), 250, 350, 96],
+    ['Souris USB', 'SOU-001', '6130012011035', t('Accessories'), 1400, 2500, 60],
+    ['SSD 512 Go SATA', '', '6130012011066', t('Components and storage'), 30000, 37500, 8],
   ];
   const type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   const url = URL.createObjectURL(new Blob([makeWorkbook(t('Products'), rows) as BlobPart], { type }));
@@ -145,22 +146,22 @@ export function StartStep({ onList, onEmptyTable }: StartStepProps) {
             </thead>
             <tbody>
               <tr>
-                <th scope="row">Spaghetti 500 g</th>
-                <td className="type-mono">SPA-001</td>
+                <th scope="row">Souris USB</th>
+                <td className="type-mono">SOU-001</td>
                 <td className="type-mono">6130012011035</td>
-                <td>{t('Food')}</td>
-                <td className="num type-mono">350</td>
-                <td className="num type-mono">500</td>
+                <td>{t('Accessories')}</td>
+                <td className="num type-mono">{amount(1400)}</td>
+                <td className="num type-mono">{amount(2500)}</td>
                 <td className="num type-mono">60</td>
               </tr>
               <tr>
-                <th scope="row">Eau minérale 1,5 L</th>
+                <th scope="row">SSD 512 Go SATA</th>
                 <td className="text-text-tertiary">{t('Created for you')}</td>
                 <td className="type-mono">6130012011066</td>
-                <td>{t('Drinks')}</td>
-                <td className="num type-mono">250</td>
-                <td className="num type-mono">350</td>
-                <td className="num type-mono">96</td>
+                <td>{t('Components and storage')}</td>
+                <td className="num type-mono">{amount(30000)}</td>
+                <td className="num type-mono">{amount(37500)}</td>
+                <td className="num type-mono">8</td>
               </tr>
             </tbody>
           </table>

@@ -62,7 +62,7 @@ Titles are upright. Amounts in tables align right. Numbers use a non-breaking sp
 | Screen | Route | Notes |
 |---|---|---|
 | `Today` | `/dashboard` | Three key figures, two charts with one period switch, unpaid with Relancer, to reorder, latest sales |
-| `Sell` | `/till` | Tap a product to add it. After payment, the receipt goes to WhatsApp |
+| `Sell` | `/till` | Replaced by the owner's choice `design/vente/liste.html`: search first, lines in a table, payment on the right |
 | `PhoneScan`, `PhoneReceipt` | `/till` on a phone | |
 | `Products` | `/products` | Name, reference, barcode, price, quantity, status |
 | `ProductNew` | `/products/new` | Reference created automatically. Extra details hidden behind one link |

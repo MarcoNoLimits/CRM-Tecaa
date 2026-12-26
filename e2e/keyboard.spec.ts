@@ -21,18 +21,20 @@ test.describe('Au clavier', () => {
 
   test('un lecteur de codes-barres ajoute à la vente et n’ouvre jamais un formulaire', async ({ page }) => {
     await page.goto('/till');
-    await button(page, /^Riz 25 kg/).click();
+    const best = button(page, /^Câble USB-C 1 m/);
+    const quantity = (name: string) => page.getByLabel(`Quantité de ${name}`);
+    await best.click();
     const before = await demo(page);
-    for (const [code, name] of [['THE-001', 'Thé vert 250 g'], ['CAF-001', 'Café soluble 50 g']]) {
-      await button(page, /^Riz 25 kg/).focus();
+    for (const [code, name] of [['TON-001', 'Toner noir compatible'], ['CAS-001', 'Casque Bluetooth']]) {
+      await best.focus();
       await scan(page, code);
-      await expect(button(page, new RegExp(`^${name}`))).toContainText('1 dans la vente');
+      await expect(quantity(name)).toHaveValue('1');
     }
-    await expect(button(page, /^Riz 25 kg/)).toContainText('1 dans la vente');
+    await expect(quantity('Câble USB-C 1 m')).toHaveValue('1');
 
     await page.goto('/products');
     await page.getByRole('link', { name: 'Importer une liste' }).focus();
-    await page.keyboard.type('THE-001', { delay: 5 });
+    await page.keyboard.type('TON-001', { delay: 5 });
     await page.waitForTimeout(400);
     await expect(page.getByRole('dialog')).toHaveCount(0);
     const after = await demo(page);
@@ -46,11 +48,10 @@ test.describe('Au clavier', () => {
   test('la vente garde le clavier du début à la fin', async ({ page }) => {
     await page.goto('/till');
     const search = page.getByLabel('Chercher un produit');
-    await expect(button(page, /^Riz 25 kg/)).toBeVisible();
     await expect(search).toBeFocused();
-    await scan(page, 'THE-001');
-    await scan(page, 'CAF-001');
-    const quantity = page.getByLabel(/^Quantité de Thé/);
+    await scan(page, 'TON-001');
+    await scan(page, 'CAS-001');
+    const quantity = page.getByLabel(/^Quantité de Toner/);
     await quantity.focus();
     await page.keyboard.type('3');
     await page.keyboard.press('Enter');
@@ -58,13 +59,14 @@ test.describe('Au clavier', () => {
     await expect(quantity).toBeFocused();
     await page.keyboard.type('0');
     await page.keyboard.press('Enter');
-    await expect(page.getByLabel(/^Quantité de Café/)).toBeFocused();
+    // The offer to put the line back takes its place.
+    await expect(button(page, 'Remettre')).toBeFocused();
     await button(page, 'Vider la vente').focus();
     await page.keyboard.press('Enter');
     await page.keyboard.press('Enter');
     await expect(search).toBeFocused();
 
-    await scan(page, 'THE-001');
+    await scan(page, 'TON-001');
     await button(page, /^Encaisser/).focus();
     await page.keyboard.press('Enter');
     await button(page, 'Changer le mode de paiement').focus();
@@ -95,14 +97,14 @@ test.describe('Au clavier', () => {
   test('retirer une ligne passe à la suivante, puis à l’ajout d’un produit', async ({ page }) => {
     await page.goto('/documents/new?type=quote');
     const add = page.getByRole('combobox', { name: 'Ajouter un produit' });
-    for (const name of ['riz 25', 'sucre']) {
+    for (const name of ['cle usb 64', 'souris usb']) {
       await add.fill(name);
       await add.press('Enter');
     }
-    await button(page, /^Retirer Riz/).focus();
+    await button(page, /^Retirer Clé/).focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('region', { name: /^Sucre/ }).getByLabel('Quantité')).toBeFocused();
-    await button(page, /^Retirer Sucre/).focus();
+    await expect(page.getByRole('region', { name: /^Souris/ }).getByLabel('Quantité')).toBeFocused();
+    await button(page, /^Retirer Souris/).focus();
     await page.keyboard.press('Enter');
     await expect(add).toBeFocused();
   });
@@ -111,15 +113,14 @@ test.describe('Au clavier', () => {
     await expect(page).toHaveTitle('Aujourd’hui · CRM Tecaa');
     await page.goto('/products');
     await expect(page).toHaveTitle('Produits · CRM Tecaa');
-    await page.getByRole('link', { name: /^Balai/ }).focus();
+    await page.getByRole('link', { name: /^Casque/ }).focus();
     await page.keyboard.press('Enter');
-    await expect(page).toHaveTitle('Balai · CRM Tecaa');
+    await expect(page).toHaveTitle('Casque Bluetooth · CRM Tecaa');
     await expect(page.locator('#content')).toBeFocused();
   });
 
   test('fermer le scanner rend le clavier au bouton', async ({ page }) => {
     await page.goto('/till');
-    await expect(button(page, /^Riz 25 kg/)).toBeVisible();
     await button(page, 'Scanner').focus();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('dialog')).toBeVisible();

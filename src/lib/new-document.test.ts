@@ -23,9 +23,9 @@ import {
 import { documentTotals } from './pricing';
 
 const product = (values: Partial<Product>) =>
-  ({ id: 'p1', name: 'Thé vert 250 g', reference: 'THE-001', barcode: '2000000000017', price: 1000, cost: 780, stock: 5, ...values }) as Product;
+  ({ id: 'p1', name: 'Écran 22 pouces', reference: 'ECR-001', barcode: '2000000000017', price: 1000, cost: 780, stock: 5, ...values }) as Product;
 const item = (values: Partial<DocumentItem>) =>
-  ({ id: crypto.randomUUID(), product_id: 'p1', name: 'Riz 25 kg', quantity: 2, unit_price: 14500, discount_value: 0, discount_unit: 'amount', ...values }) as DocumentItem;
+  ({ id: crypto.randomUUID(), product_id: 'p1', name: 'Clé USB 64 Go', quantity: 2, unit_price: 14500, discount_value: 0, discount_unit: 'amount', ...values }) as DocumentItem;
 const note = (items: DocumentItem[], values: Partial<DocumentWithDetails> = {}) =>
   ({ id: crypto.randomUUID(), type: 'delivery_note', status: 'issued', discount: 0, discount_value: 0, document_items: items, ...values }) as DocumentWithDetails;
 const line = (values: Partial<Line>): Line => ({ ...freeLine('Livraison', '5000'), ...values });
@@ -51,13 +51,13 @@ describe('lines', () => {
 
   it('puts the same product at the same price of several notes on one line', () => {
     const notes = [
-      note([item({}), item({ product_id: 'p2', name: 'Huile 5 L', unit_price: 6500 })]),
+      note([item({}), item({ product_id: 'p2', name: 'Souris USB', unit_price: 6500 })]),
       note([item({ quantity: 3 }), item({ quantity: 1, unit_price: 14000 })]),
     ];
     expect(mergeNotes(notes).map(({ name, quantity, price }) => [name, quantity, price])).toEqual([
-      ['Riz 25 kg', '5', '14500'],
-      ['Huile 5 L', '2', '6500'],
-      ['Riz 25 kg', '1', '14000'],
+      ['Clé USB 64 Go', '5', '14500'],
+      ['Souris USB', '2', '6500'],
+      ['Clé USB 64 Go', '1', '14000'],
     ]);
   });
 
@@ -87,8 +87,8 @@ describe('an order taken in several times', () => {
     discount_unit: 'amount',
   });
   const left = (a: number, b: number): LeftOn[] => [
-    { document_id: order.id, product_id: 'p1', name: 'Riz 25 kg', quantity: a },
-    { document_id: order.id, product_id: 'p2', name: 'Riz 25 kg', quantity: b },
+    { document_id: order.id, product_id: 'p1', name: 'Clé USB 64 Go', quantity: a },
+    { document_id: order.id, product_id: 'p2', name: 'Clé USB 64 Go', quantity: b },
   ];
   /** Takes these quantities of what is left, as the form does. */
   const take = (rest: LeftOn[], counts: Record<string, number>, currency: string) => {
@@ -166,16 +166,16 @@ describe('the customer', () => {
 });
 
 describe('finding a product', () => {
-  const tea = product({});
-  const rice = product({ id: 'p2', name: 'Riz 25 kg', reference: 'RIZ-001', barcode: '2000000000024' });
-  const all = [tea, rice];
+  const screen = product({});
+  const key = product({ id: 'p2', name: 'Clé USB 64 Go', reference: 'CLE-001', barcode: '2000000000024' });
+  const all = [screen, key];
   it('ignores accents, case and word order', () => {
-    expect(findProducts(all, 'vert THE')).toEqual([tea]);
+    expect(findProducts(all, '22 ECRAN')).toEqual([screen]);
     expect(findProducts(all, '  ')).toEqual(all);
     expect(findProducts(all, 'savon')).toEqual([]);
   });
   it('gives one product for an exact barcode or reference', () => {
-    expect(findProducts(all, '2000000000024')).toEqual([rice]);
-    expect(findProducts(all, 'the-001')).toEqual([tea]);
+    expect(findProducts(all, '2000000000024')).toEqual([key]);
+    expect(findProducts(all, 'ecr-001')).toEqual([screen]);
   });
 });

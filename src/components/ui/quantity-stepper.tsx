@@ -1,4 +1,4 @@
-import { Minus, Plus } from 'lucide-react';
+import { Minus, Plus, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { quantity } from '../../lib/documents';
 import { t } from '../../lib/i18n';
@@ -8,10 +8,14 @@ interface QuantityStepperProps {
   name: string;
   value: number;
   onChange: (value: number) => void;
+  /** One less than 1 takes the line away: a cross says so. */
+  removes?: boolean;
 }
 
 /** One bordered box: − 2 +. The number can be typed too. Reaching 0 is up to the caller (usually: remove the line). */
-export function QuantityStepper({ name, value, onChange }: QuantityStepperProps) {
+export function QuantityStepper({ name, value, onChange, removes }: QuantityStepperProps) {
+  const last = removes && value <= 1;
+  const Less = last ? X : Minus;
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!field.current) return;
@@ -28,8 +32,8 @@ export function QuantityStepper({ name, value, onChange }: QuantityStepperProps)
   const step = 'flex size-11 items-center justify-center hover:bg-bg-surface-2';
   return (
     <div className="inline-flex shrink-0 border border-border-strong bg-bg-surface">
-      <button type="button" className={step} aria-label={t('One less: {name}', { name })} onClick={() => onChange(Math.max(0, value - 1))}>
-        <Minus size={20} strokeWidth={1.5} aria-hidden />
+      <button type="button" className={step} aria-label={last ? t('Remove {name}', { name }) : t('One less: {name}', { name })} onClick={() => onChange(Math.max(0, value - 1))}>
+        <Less size={20} strokeWidth={1.5} aria-hidden />
       </button>
       <input
         ref={field}

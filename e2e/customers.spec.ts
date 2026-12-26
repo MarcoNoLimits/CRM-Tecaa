@@ -55,12 +55,12 @@ test.describe('Customers', () => {
     await page.getByRole('button', { name: 'Modifier' }).click();
     const drawer = page.getByRole('dialog', { name: 'Modifier le client' });
     await drawer.getByLabel('Nom').fill('Zuleïca Changée');
-    await drawer.getByLabel('Entreprise').selectOption({ label: 'Restaurant Badala' });
+    await drawer.getByLabel('Entreprise').selectOption({ label: 'Cybercafé Badala' });
     await drawer.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(page.getByRole('heading', { name: 'Zuleïca Changée' })).toBeVisible();
     await page.reload();
-    await page.getByRole('link', { name: 'Restaurant Badala' }).click();
-    await expect(page.getByRole('heading', { name: 'Restaurant Badala' })).toBeVisible();
+    await page.getByRole('link', { name: 'Cybercafé Badala' }).click();
+    await expect(page.getByRole('heading', { name: 'Cybercafé Badala' })).toBeVisible();
     await page.getByRole('link', { name: /Zuleïca Changée/ }).click();
 
     await page.getByRole('button', { name: 'Supprimer le client' }).click();

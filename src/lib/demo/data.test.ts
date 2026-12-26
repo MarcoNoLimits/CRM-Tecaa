@@ -1,7 +1,19 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Debts, ShopReport, ShopSummary } from '../../types/schema';
+import { fr } from '../locales/fr';
+import { demo } from '../locales/fr/demo';
 import { createDemoData } from './data';
 import { localDay, runShopFunction } from './shop';
+
+const translated = vi.hoisted(() => new Set<string>());
+vi.mock('../i18n', async (original) => {
+  const i18n = await original<typeof import('../i18n')>();
+  const t = (...args: Parameters<typeof i18n.t>) => {
+    translated.add(args[0]);
+    return i18n.t(...args);
+  };
+  return { ...i18n, t };
+});
 
 // Whatever the time of day, the sample shop has something to show on every screen.
 const at = (hour: number) => {
@@ -50,8 +62,25 @@ describe('the sample shop', () => {
       expect(types.size).toBe(7);
       expect(data.day_closings).toHaveLength(30);
       expect(data.reminders.length).toBeGreaterThan(0);
-      expect(data.serials.some((s) => !s.document_id)).toBe(true);
+      // Every machine in the shop has its number, and many were sold with theirs.
+      for (const product of data.products.filter((p) => p.has_serials)) {
+        expect(data.serials.filter((s) => s.product_id === product.id && !s.document_id), product.name).toHaveLength(product.stock);
+      }
+      expect(data.serials.filter((s) => s.document_id).length).toBeGreaterThan(30);
       expect(data.contacts.length).toBeGreaterThanOrEqual(200);
     });
   }
+
+  it('has every text in French, and no text that nothing uses', () => {
+    translated.clear();
+    at(11);
+    expect([...translated].filter((text) => !(text in fr))).toEqual([]);
+    expect(Object.keys(demo).filter((text) => !translated.has(text))).toEqual([]);
+  });
+});
+
+it('shows nothing that has not happened yet, even at night', () => {
+  const now = new Date(2026, 11, 25, 1, 30).getTime();
+  const { activities } = createDemoData(now);
+  expect(activities.filter((a) => a.completed_at && Date.parse(a.completed_at) > now)).toEqual([]);
 });
